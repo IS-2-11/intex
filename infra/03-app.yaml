@@ -1,0 +1,445 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  SR&C app hosting (stack 3 of 3) - load-balanced Elastic Beanstalk on Node.js 24 with
+  least-privilege server access. One small ARM server normally runs to keep nonprofit costs low;
+  a second can start in either zone when the site is busy or being updated.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    arch: Stack 3 of 3. Uses the network stack's public subnets and firewalls, and the database stack's endpoint and app login secret.
+    must:
+      - Never put secret values in settings, parameters or the repository
+      - Do not collect logins or personal information until HTTPS and the HTTP redirect work
+      - Preview every stack update. App releases made outside this stack change the live version, so make sure an update will not bring back an old one
+
+Parameters:
+  NetworkStackName:
+    Type: String
+    Default: srac-prod-network
+    AllowedPattern: ^[A-Za-z][A-Za-z0-9-]{0,127}$
+    Description: Name of the network stack to import from
+  DatabaseStackName:
+    Type: String
+    Default: srac-prod-database
+    AllowedPattern: ^[A-Za-z][A-Za-z0-9-]{0,127}$
+    Description: Name of the database stack to import from
+  SourceBucket:
+    Type: String
+    AllowedPattern: ^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$
+    Description: S3 bucket with the first app ZIP. Must be this account's Beanstalk bucket in this region.
+  SourceKey:
+    Type: String
+    AllowedPattern: ^[A-Za-z0-9._/-]+\.zip$
+    Description: Path to the first app ZIP in the bucket
+  CnamePrefix:
+    Type: String
+    Default: srac-prod
+    AllowedPattern: ^[A-Za-z0-9][A-Za-z0-9-]{2,61}[A-Za-z0-9]$
+    Description: First part of the AWS web address. Must be available in this region. Changing it replaces the environment.
+  SolutionStackName:
+    Type: String
+    Default: 64bit Amazon Linux 2023 v6.12.4 running Node.js 24
+    AllowedPattern: ^64bit Amazon Linux 2023 v[0-9.]+ running Node\.js 24$
+    ConstraintDescription: Must be a Node.js 24 platform on Amazon Linux 2023
+    Description: Beanstalk platform. Platform updates may change the live version, so check it before changing this.
+  InstanceType:
+    Type: String
+    Default: t4g.micro
+    AllowedValues: [t4g.micro, t4g.small, t4g.medium]
+    Description: App server size (ARM)
+  MinServers:
+    Type: Number
+    Default: 1
+    MinValue: 1
+    MaxValue: 4
+    Description: Servers normally running
+  MaxServers:
+    Type: Number
+    Default: 2
+    MinValue: 1
+    MaxValue: 4
+    Description: Most servers when busy. Must be at least MinServers.
+  PlatformUpdates:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: Install platform security and bug fixes automatically each week
+  StreamLogs:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: Send server logs to CloudWatch (extra cost; logs may include personal information)
+  CertificateArn:
+    Type: String
+    Default: ""
+    AllowedPattern: ^$|^arn:aws[a-z-]*:acm:[a-z0-9-]+:[0-9]{12}:certificate/[a-f0-9-]+$
+    Description: HTTPS certificate ID in this region. Leave blank until the web address is ready. The HTTP redirect is set up separately.
+
+Conditions:
+  HasCertificate: !Not [!Equals [!Ref CertificateArn, ""]]
+
+Resources:
+  # ---------- Permissions ----------
+  ServiceRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Lets Beanstalk manage this environment, check its health and install platform updates. Uses AWS's recommended policies. App servers cannot use this role.
+        must:
+          - Only the Beanstalk service may use this role
+        mutable: review-required
+    Properties:
+      Description: Used by the Elastic Beanstalk service for SR&C
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: elasticbeanstalk.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                sts:ExternalId: elasticbeanstalk
+      ManagedPolicyArns:
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSElasticBeanstalkEnhancedHealth"
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/AWSElasticBeanstalkManagedUpdatesCustomerRolePolicy"
+
+  AppServerPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Smaller replacement for AWSElasticBeanstalkWebTier, which also allows AI model use and Marketplace subscriptions. Add photo and email access only when the app needs them.
+        must:
+          - Never allow access to the admin database secret
+          - Keep secret access limited to AppSecretArn
+        mutable: review-required
+    Properties:
+      Description: Minimum access for SR&C app servers
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: ReadAppDatabaseLogin
+            Effect: Allow
+            Action: secretsmanager:GetSecretValue
+            Resource:
+              Fn::ImportValue: !Sub "${DatabaseStackName}-AppSecretArn"
+          - Sid: FindBeanstalkFiles
+            Effect: Allow
+            Action:
+              - s3:ListBucket
+              - s3:GetBucketLocation
+            Resource:
+              - !Sub "arn:${AWS::Partition}:s3:::${SourceBucket}"
+              - !Sub "arn:${AWS::Partition}:s3:::elasticbeanstalk-*-${AWS::Region}"
+          - Sid: ReadBeanstalkFiles
+            Effect: Allow
+            Action:
+              - s3:GetObject
+              - s3:GetObjectVersion
+            Resource:
+              - !Sub "arn:${AWS::Partition}:s3:::${SourceBucket}/*"
+              - !Sub "arn:${AWS::Partition}:s3:::elasticbeanstalk-*-${AWS::Region}/*"
+          - Sid: SaveRequestedLogs
+            Effect: Allow
+            Action: s3:PutObject
+            Resource: !Sub "arn:${AWS::Partition}:s3:::${SourceBucket}/resources/environments/logs/*"
+          - Sid: ReportHealth
+            Effect: Allow
+            Action: elasticbeanstalk:PutInstanceStatistics
+            Resource:
+              - !Sub "arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:application/${Application}"
+              - !Sub "arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:environment/${Application}/*"
+          - Sid: SendServerLogs
+            Effect: Allow
+            Action:
+              - logs:CreateLogStream
+              - logs:PutLogEvents
+              - logs:DescribeLogStreams
+            Resource: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/elasticbeanstalk/*"
+          # AWS does not support limiting these actions to one resource
+          - Sid: AllowSessionManager
+            Effect: Allow
+            Action:
+              - ssm:UpdateInstanceInformation
+              - ssmmessages:CreateControlChannel
+              - ssmmessages:CreateDataChannel
+              - ssmmessages:OpenControlChannel
+              - ssmmessages:OpenDataChannel
+            Resource: "*"
+
+  AppServerRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: The only AWS access given to app servers
+        mutable: review-required
+    Properties:
+      Description: Used by SR&C app servers
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Ref AppServerPolicy
+
+  AppServerProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles:
+        - !Ref AppServerRole
+
+  # ---------- Beanstalk ----------
+  Application:
+    Type: AWS::ElasticBeanstalk::Application
+    Properties:
+      ApplicationName: !Ref AWS::StackName
+      Description: SR&C website, admin site and field app
+
+  FirstVersion:
+    Type: AWS::ElasticBeanstalk::ApplicationVersion
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Temporary test page. Needed at launch because the AWS sample app does not have /health/ready. The real app will be released through Beanstalk.
+        mutable: review-required
+    Properties:
+      ApplicationName: !Ref Application
+      Description: Temporary hosting test page
+      SourceBundle:
+        S3Bucket: !Ref SourceBucket
+        S3Key: !Ref SourceKey
+
+  Environment:
+    Type: AWS::ElasticBeanstalk::Environment
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: One ARM server normally keeps costs low; up to two allows growth and safer updates. Uses the network stack's firewalls instead of Beanstalk's defaults. SSH stays closed; use Session Manager.
+        must:
+          - Keep DisableDefaultEC2SecurityGroup true and use our load balancer firewall for both load balancer settings
+          - /health/ready must return 200 only when the app and database are ready
+          - Keep public IPs on for app servers; there is no NAT gateway
+        mutable: review-required
+        mutability:
+          CNAMEPrefix: must-never-change
+    Properties:
+      ApplicationName: !Ref Application
+      EnvironmentName: !Sub "${AWS::StackName}-web"
+      CNAMEPrefix: !Ref CnamePrefix
+      Description: Live SR&C website
+      SolutionStackName: !Ref SolutionStackName
+      VersionLabel: !Ref FirstVersion
+      Tier:
+        Name: WebServer
+        Type: Standard
+      OptionSettings:
+        # Roles
+        - Namespace: aws:elasticbeanstalk:environment
+          OptionName: ServiceRole
+          Value: !GetAtt ServiceRole.Arn
+        - Namespace: aws:autoscaling:launchconfiguration
+          OptionName: IamInstanceProfile
+          Value: !Ref AppServerProfile
+
+        # Network: two zones, with public IPs because there is no NAT gateway
+        - Namespace: aws:ec2:vpc
+          OptionName: VPCId
+          Value:
+            Fn::ImportValue: !Sub "${NetworkStackName}-VpcId"
+        - Namespace: aws:ec2:vpc
+          OptionName: Subnets
+          Value:
+            Fn::ImportValue: !Sub "${NetworkStackName}-PublicSubnetIds"
+        - Namespace: aws:ec2:vpc
+          OptionName: ELBSubnets
+          Value:
+            Fn::ImportValue: !Sub "${NetworkStackName}-PublicSubnetIds"
+        - Namespace: aws:ec2:vpc
+          OptionName: ELBScheme
+          Value: public
+        - Namespace: aws:ec2:vpc
+          OptionName: AssociatePublicIpAddress
+          Value: "true"
+
+        # Firewalls: only use the ones from the network stack
+        - Namespace: aws:autoscaling:launchconfiguration
+          OptionName: DisableDefaultEC2SecurityGroup
+          Value: "true"
+        - Namespace: aws:autoscaling:launchconfiguration
+          OptionName: SecurityGroups
+          Value:
+            Fn::ImportValue: !Sub "${NetworkStackName}-AppSecurityGroupId"
+        - Namespace: aws:elbv2:loadbalancer
+          OptionName: SecurityGroups
+          Value:
+            Fn::ImportValue: !Sub "${NetworkStackName}-LoadBalancerSecurityGroupId"
+        - Namespace: aws:elbv2:loadbalancer
+          OptionName: ManagedSecurityGroup
+          Value:
+            Fn::ImportValue: !Sub "${NetworkStackName}-LoadBalancerSecurityGroupId"
+
+        # Servers
+        - Namespace: aws:ec2:instances
+          OptionName: InstanceTypes
+          Value: !Ref InstanceType
+        - Namespace: aws:ec2:instances
+          OptionName: SupportedArchitectures
+          Value: arm64
+        - Namespace: aws:autoscaling:launchconfiguration
+          OptionName: RootVolumeType
+          Value: gp3
+        - Namespace: aws:autoscaling:launchconfiguration
+          OptionName: RootVolumeSize
+          Value: "10"
+        - Namespace: aws:autoscaling:launchconfiguration
+          OptionName: DisableIMDSv1
+          Value: "true"
+        - Namespace: aws:autoscaling:asg
+          OptionName: MinSize
+          Value: !Ref MinServers
+        - Namespace: aws:autoscaling:asg
+          OptionName: MaxSize
+          Value: !Ref MaxServers
+
+        # Scaling: add a server above 70% CPU and remove one below 25%
+        - Namespace: aws:autoscaling:trigger
+          OptionName: MeasureName
+          Value: CPUUtilization
+        - Namespace: aws:autoscaling:trigger
+          OptionName: Statistic
+          Value: Average
+        - Namespace: aws:autoscaling:trigger
+          OptionName: Unit
+          Value: Percent
+        - Namespace: aws:autoscaling:trigger
+          OptionName: UpperThreshold
+          Value: "70"
+        - Namespace: aws:autoscaling:trigger
+          OptionName: LowerThreshold
+          Value: "25"
+
+        # Load balancer and health checks
+        - Namespace: aws:elasticbeanstalk:environment
+          OptionName: EnvironmentType
+          Value: LoadBalanced
+        - Namespace: aws:elasticbeanstalk:environment
+          OptionName: LoadBalancerType
+          Value: application
+        - Namespace: aws:elasticbeanstalk:environment:process:default
+          OptionName: HealthCheckPath
+          Value: /health/ready
+        - Namespace: aws:elasticbeanstalk:environment:process:default
+          OptionName: MatcherHTTPCode
+          Value: "200"
+        - Namespace: aws:elasticbeanstalk:healthreporting:system
+          OptionName: SystemType
+          Value: enhanced
+
+        # HTTPS: added once there is a certificate. The HTTP redirect is a separate step.
+        - !If
+          - HasCertificate
+          - Namespace: aws:elbv2:listener:443
+            OptionName: Protocol
+            Value: HTTPS
+          - !Ref AWS::NoValue
+        - !If
+          - HasCertificate
+          - Namespace: aws:elbv2:listener:443
+            OptionName: SSLCertificateArns
+            Value: !Ref CertificateArn
+          - !Ref AWS::NoValue
+        - !If
+          - HasCertificate
+          - Namespace: aws:elbv2:listener:443
+            OptionName: SSLPolicy
+            Value: ELBSecurityPolicy-TLS13-1-2-2021-06
+          - !Ref AWS::NoValue
+
+        # App releases: start an extra server first, then update one at a time
+        - Namespace: aws:elasticbeanstalk:command
+          OptionName: DeploymentPolicy
+          Value: RollingWithAdditionalBatch
+        - Namespace: aws:elasticbeanstalk:command
+          OptionName: BatchSizeType
+          Value: Fixed
+        - Namespace: aws:elasticbeanstalk:command
+          OptionName: BatchSize
+          Value: "1"
+        # Server changes: start healthy replacements before removing the old servers
+        - Namespace: aws:autoscaling:updatepolicy:rollingupdate
+          OptionName: RollingUpdateEnabled
+          Value: "true"
+        - Namespace: aws:autoscaling:updatepolicy:rollingupdate
+          OptionName: RollingUpdateType
+          Value: Immutable
+
+        # Weekly platform fixes, Sunday 11:00 UTC (after the database update window)
+        - Namespace: aws:elasticbeanstalk:managedactions
+          OptionName: ManagedActionsEnabled
+          Value: !Ref PlatformUpdates
+        - Namespace: aws:elasticbeanstalk:managedactions
+          OptionName: PreferredStartTime
+          Value: Sun:11:00
+        - Namespace: aws:elasticbeanstalk:managedactions
+          OptionName: ServiceRoleForManagedUpdates
+          Value: AWSServiceRoleForElasticBeanstalkManagedUpdates
+        - Namespace: aws:elasticbeanstalk:managedactions:platformupdate
+          OptionName: UpdateLevel
+          Value: minor
+        - Namespace: aws:elasticbeanstalk:cloudwatch:logs
+          OptionName: StreamLogs
+          Value: !Ref StreamLogs
+
+        # App settings that are not secret
+        - Namespace: aws:elasticbeanstalk:application:environment
+          OptionName: NODE_ENV
+          Value: production
+        - Namespace: aws:elasticbeanstalk:application:environment
+          OptionName: PORT
+          Value: "8080"
+        - Namespace: aws:elasticbeanstalk:application:environment
+          OptionName: DB_HOST
+          Value:
+            Fn::ImportValue: !Sub "${DatabaseStackName}-DatabaseEndpoint"
+        - Namespace: aws:elasticbeanstalk:application:environment
+          OptionName: DB_PORT
+          Value:
+            Fn::ImportValue: !Sub "${DatabaseStackName}-DatabasePort"
+        - Namespace: aws:elasticbeanstalk:application:environment
+          OptionName: DB_NAME
+          Value:
+            Fn::ImportValue: !Sub "${DatabaseStackName}-DatabaseName"
+        - Namespace: aws:elasticbeanstalk:application:environment
+          OptionName: DB_SSL
+          Value: "true"
+
+        # Database login: Beanstalk stores the secret's ID and loads its values when a server starts
+        - Namespace: aws:elasticbeanstalk:application:environmentsecrets
+          OptionName: DB_USER
+          Value: !Join
+            - ":"
+            - - Fn::ImportValue: !Sub "${DatabaseStackName}-AppSecretArn"
+              - username
+        - Namespace: aws:elasticbeanstalk:application:environmentsecrets
+          OptionName: DB_PASSWORD
+          Value: !Join
+            - ":"
+            - - Fn::ImportValue: !Sub "${DatabaseStackName}-AppSecretArn"
+              - password
+
+Outputs:
+  ApplicationName:
+    Description: Beanstalk application name
+    Value: !Ref Application
+  EnvironmentName:
+    Description: Beanstalk environment name
+    Value: !Ref Environment
+  LoadBalancerAddress:
+    Description: Load balancer address. Use it when setting up the custom web address.
+    Value: !GetAtt Environment.EndpointURL
+  BeanstalkAddress:
+    Description: Beanstalk web address, for testing. IS 404 needs a custom address.
+    Value: !Sub "http://${CnamePrefix}.${AWS::Region}.elasticbeanstalk.com"

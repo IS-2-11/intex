@@ -1,0 +1,18 @@
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Installed packages and generated files
+node_modules/
+coverage/
+test-results/
+playwright-report/
+*.zip
+*.log
+
+# Computer files
+.DS_Store
+Thumbs.db

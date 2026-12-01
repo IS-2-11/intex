@@ -1,0 +1,205 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  SR&C database (stack 2 of 3) - private, encrypted RDS PostgreSQL with separate admin and app
+  logins. Starts with one small server in one zone to keep nonprofit running costs low and
+  predictable; it can be changed to Multi-AZ later.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    arch: Stack 2 of 3. Uses the network stack's private subnets and database firewall. The app stack uses the endpoint and app login secret.
+    must:
+      - Never put a password in this template, its parameters or the repository
+      - The app must use the app login, not the admin login
+      - Create the app login inside PostgreSQL after this stack; the secret alone does not create it
+
+Parameters:
+  NetworkStackName:
+    Type: String
+    Default: srac-prod-network
+    AllowedPattern: ^[A-Za-z][A-Za-z0-9-]{0,127}$
+    Description: Name of the network stack to import from
+  DatabaseName:
+    Type: String
+    Default: srac
+    AllowedPattern: ^[a-z][a-z0-9_]{0,62}$
+    Description: Name of the first database. Changing it later replaces the database server.
+  AdminUsername:
+    Type: String
+    Default: srac_admin
+    AllowedPattern: ^[a-z][a-z0-9_]{0,62}$
+    Description: Admin login for setup and repairs. Changing it later replaces the database server.
+  AppUsername:
+    Type: String
+    Default: srac_app
+    AllowedPattern: ^[a-z][a-z0-9_]{0,62}$
+    Description: Limited login for the app. Must match the login created in PostgreSQL.
+  EngineVersion:
+    Type: String
+    Default: "18.6"
+    AllowedPattern: ^18\.[0-9]+$
+    ConstraintDescription: Must be PostgreSQL 18. A new major version also needs a new parameter group.
+    Description: PostgreSQL version. Small updates install automatically, so check the live version before changing this.
+  InstanceClass:
+    Type: String
+    Default: db.t4g.micro
+    AllowedValues: [db.t4g.micro, db.t4g.small, db.t4g.medium]
+    Description: Database server size
+  MultiAz:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: Use true to keep a standby in another zone (about double the database cost)
+  StorageGb:
+    Type: Number
+    Default: 20
+    MinValue: 20
+    MaxValue: 1000
+    Description: Starting storage in GB. It can grow but not shrink.
+  MaxStorageGb:
+    Type: Number
+    Default: 50
+    MinValue: 20
+    MaxValue: 1000
+    Description: Automatic growth limit in GB. Use the same value as StorageGb to turn growth off.
+  BackupRetentionDays:
+    Type: Number
+    Default: 7
+    MinValue: 1
+    MaxValue: 35
+    Description: Days to keep automatic backups
+
+Conditions:
+  StorageCanGrow: !Not [!Equals [!Ref MaxStorageGb, !Ref StorageGb]]
+
+Resources:
+  DatabaseSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: RDS needs subnets in at least two zones, even for a single-zone database
+        must:
+          - Private subnets only
+        mutable: review-required
+    Properties:
+      DBSubnetGroupDescription: Private subnets for the SR&C database
+      SubnetIds: !Split
+        - ","
+        - Fn::ImportValue: !Sub "${NetworkStackName}-PrivateSubnetIds"
+
+  DatabaseParameters:
+    Type: AWS::RDS::DBParameterGroup
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Requires encrypted connections. This is already the PostgreSQL 18 default on RDS, but setting it here keeps it on if the default changes.
+        must:
+          - Keep rds.force_ssl set to 1
+          - Family must match the PostgreSQL major version
+        mutable: review-required
+    Properties:
+      Description: SR&C PostgreSQL 18 settings - requires encrypted connections
+      Family: postgres18
+      Parameters:
+        rds.force_ssl: "1"
+
+  AppDatabaseSecret:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Deleted with the stack so an unused secret does not keep costing money; an admin can reset the app password after a restore. Separate login so the app never uses admin access. No automatic password changes because Beanstalk only loads secrets when servers start; changes must be planned. Only has username and password, for Beanstalk to load as separate settings.
+        must:
+          - Password must match the app login in PostgreSQL. Change both, then reload the app servers.
+          - Do not change GenerateSecretString after setup; it can create a new password that does not match PostgreSQL
+        mutable: review-required
+        mutability:
+          GenerateSecretString: must-never-change
+    Properties:
+      Description: App login for the SR&C PostgreSQL database
+      GenerateSecretString:
+        SecretStringTemplate: !Sub '{"username":"${AppUsername}"}'
+        GenerateStringKey: password
+        PasswordLength: 32
+        ExcludePunctuation: true
+
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Regular RDS instead of Aurora Serverless for predictable cost and no wake-up delay. One zone at first to save about $14/month. RDS manages the admin password. Uses AWS-managed encryption keys, so there is no monthly key charge. Sunday updates avoid SR&C workdays.
+        must:
+          - Keep private, encrypted and protected from deletion
+          - Back up before changing EngineVersion
+          - Do not change DatabaseName, AdminUsername or encryption without a data migration plan
+        mutable: review-required
+        mutability:
+          DBName: must-never-change
+          MasterUsername: must-never-change
+          StorageEncrypted: must-never-change
+          DBInstanceIdentifier: must-never-change
+    Properties:
+      DBInstanceIdentifier: !Sub "${AWS::StackName}-postgres"
+      Engine: postgres
+      EngineVersion: !Ref EngineVersion
+      DBInstanceClass: !Ref InstanceClass
+      DBName: !Ref DatabaseName
+      Port: "5432"
+      # Login: RDS creates the admin password and keeps it in Secrets Manager
+      MasterUsername: !Ref AdminUsername
+      ManageMasterUserPassword: true
+      # Network
+      DBSubnetGroupName: !Ref DatabaseSubnetGroup
+      VPCSecurityGroups:
+        - Fn::ImportValue: !Sub "${NetworkStackName}-DatabaseSecurityGroupId"
+      PubliclyAccessible: false
+      MultiAZ: !Ref MultiAz
+      DBParameterGroupName: !Ref DatabaseParameters
+      # Storage
+      StorageType: gp3
+      AllocatedStorage: !Ref StorageGb
+      MaxAllocatedStorage: !If [StorageCanGrow, !Ref MaxStorageGb, !Ref AWS::NoValue]
+      StorageEncrypted: true
+      # Backups, updates and protection (times are UTC)
+      BackupRetentionPeriod: !Ref BackupRetentionDays
+      PreferredBackupWindow: 08:00-08:30
+      PreferredMaintenanceWindow: sun:10:00-sun:11:00
+      AutoMinorVersionUpgrade: true
+      AllowMajorVersionUpgrade: false
+      CopyTagsToSnapshot: true
+      DeletionProtection: true
+      # Free 7-day query insights
+      DatabaseInsightsMode: standard
+      EnablePerformanceInsights: true
+      PerformanceInsightsRetentionPeriod: 7
+
+Outputs:
+  DatabaseIdentifier:
+    Description: Database name in the RDS console. Use it to find the database for the IS 404 screenshot.
+    Value: !Ref Database
+  DatabaseEndpoint:
+    Description: Private address the app uses to connect
+    Value: !GetAtt Database.Endpoint.Address
+    Export:
+      Name: !Sub "${AWS::StackName}-DatabaseEndpoint"
+  DatabasePort:
+    Description: PostgreSQL port
+    Value: !GetAtt Database.Endpoint.Port
+    Export:
+      Name: !Sub "${AWS::StackName}-DatabasePort"
+  DatabaseName:
+    Description: Name of the first database
+    Value: !Ref DatabaseName
+    Export:
+      Name: !Sub "${AWS::StackName}-DatabaseName"
+  AppSecretArn:
+    Description: ID of the app login secret (not the password). Used by the app hosting stack.
+    Value: !Ref AppDatabaseSecret
+    Export:
+      Name: !Sub "${AWS::StackName}-AppSecretArn"
+  AdminSecretArn:
+    Description: ID of the admin login secret (not the password). For setup and repairs only; the app must not use it.
+    Value: !GetAtt Database.MasterUserSecret.SecretArn

@@ -1,0 +1,2 @@
+# Beanstalk servers run Linux, so use Linux line endings even on Windows
+* text=auto eol=lf

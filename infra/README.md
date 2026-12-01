@@ -1,0 +1,79 @@
+# AWS setup
+
+Three CloudFormation templates create SR&C's AWS setup. We split them up so that, for example, an
+app hosting change doesn't have to update the database stack.
+
+| Order | Template | Stack name | What it creates |
+|---|---|---|---|
+| 1 | `01-network.yaml` | `srac-prod-network` | Network across 2 zones, firewalls and an S3 endpoint, with no NAT gateway |
+| 2 | `02-database.yaml` | `srac-prod-database` | Private, encrypted RDS PostgreSQL 18, with separate admin and app logins |
+| 3 | `03-app.yaml` | `srac-prod-app` | Beanstalk on Node.js 24, a load balancer, 1-2 ARM servers and limited permissions |
+
+```
+Internet -> load balancer (public, 2 zones) -> app server (port 80) -> PostgreSQL (private, port 5432)
+```
+
+Each firewall only accepts traffic from the step before it. App servers have public IPs so they
+can reach the internet without a NAT gateway, but only the load balancer can connect to them.
+
+> **HTTPS isn't set up yet.** Until HTTPS and the HTTP redirect work, don't use the site to
+> collect logins or personal information. `test-app/` is a temporary test page that doesn't save
+> data.
+
+## Before creating the stacks
+
+The templates don't change these account settings. Turn them on first:
+
+1. **S3:** block all public access for the whole AWS account. Beanstalk creates its own bucket, so
+   check that all 4 public access blocks are on for that bucket too.
+2. **EC2:** turn on "EBS encryption by default" in your region. Beanstalk doesn't have its own
+   setting for encrypting server disks. Servers that are already running must be replaced.
+
+Also choose your budget alerts. An AWS project spend limit doesn't count credits, and reaching it
+**stops the whole project, including the live site**.
+
+## Create the stacks
+
+1. Check each template with `cfn-lint`. Create a change set (preview) for its stack, and read it
+   before running it.
+2. Create the stacks in order. If you change a stack's name, update the `NetworkStackName` and
+   `DatabaseStackName` settings that refer to it. The network's address range can't overlap any
+   network you plan to connect it to.
+3. Before creating stack 3, put the app's files in a ZIP, with `package.json` and `Procfile` at
+   the top level. Upload it to Beanstalk's bucket in the same region. Enter its location in
+   `SourceBucket` and `SourceKey`. Choose a `CnamePrefix` that's available. Stack 3 creates IAM
+   roles, so it needs `CAPABILITY_IAM`.
+4. Turn on deletion protection for each stack. The database also has its own.
+5. Create the app's login (`srac_app` by default) in PostgreSQL using the password from its
+   secret, and only give it the access it needs. **Creating the secret doesn't create the
+   login.** Connect through Session Manager. Never open port 5432 to the internet, and don't
+   put the password in commands, logs or files.
+
+## What the app needs
+
+- Node.js 24, with packages that work on ARM (`arm64`)
+- Listen on `PORT` (8080 on Beanstalk)
+- `GET /health/ready`: 200 when the app and database work; otherwise 503. The load balancer uses
+  this, so keep it fast and reuse each result for a few seconds.
+- `GET /health/live`: 200 when the app is running, even if the database is down
+- Beanstalk sets `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` and `DB_SSL`. The username
+  and password come from Secrets Manager when a server starts.
+- Encrypted database connections that check the RDS certificate. Never turn off certificate
+  checks.
+
+The test page only checks that its settings loaded, the database can be reached and encryption is
+available. It doesn't log in or check the certificate.
+
+## Updates and cleanup
+
+- **App releases:** use Beanstalk. It starts an extra server before updating the others.
+- **Stack updates:** always review a change set first. For `srac-prod-app`, stop if it would bring
+  back an older app version. Automatic updates can also make live versions newer than the ones
+  in the templates.
+- **App password:** change it in PostgreSQL and its secret, then reload the app servers. AWS
+  changes the admin password automatically. The app must never use the admin login.
+- **HTTPS:** get an ACM certificate in the same region for a web address you control, then add
+  its ID as `CertificateArn`. The HTTP-to-HTTPS redirect is a separate step that's still needed.
+- **Cleanup:** back up any data you need first. Turn off deletion protection, then delete the
+  stacks in reverse order: app, database, network. CloudFormation keeps a final database
+  snapshot, which may cost money. Check for leftover S3 files and snapshots.
