@@ -126,6 +126,14 @@ Resources:
             Resource:
               - !Sub "arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/${AppStackName}/*"
               - !Sub "arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/resources/environments/*"
+          # Found in the first release on 12-01. Beanstalk uses the caller's access to copy each version into its
+          # release folder, set its access and remove old copies. Public access is still blocked for the bucket.
+          - Sid: ManageReleaseFiles
+            Effect: Allow
+            Action:
+              - s3:DeleteObject
+              - s3:PutObjectAcl
+            Resource: !Sub "arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/resources/environments/*"
           # Beanstalk's own stack for the environment, not the srac-prod stacks
           - Sid: ReadBeanstalkStack
             Effect: Allow
