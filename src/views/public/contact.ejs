@@ -1,0 +1,26 @@
+<section class="wrap wrap--narrow">
+  <h1>Contact Solomon Rise</h1>
+  <p class="lead">Reach the right person on our team or send an inquiry online.</p>
+
+  <% if (contacts.length) { %>
+    <h2>Named contacts</h2>
+    <ul class="grid grid--three card-list">
+      <% contacts.forEach((c) => { %>
+        <li class="card">
+          <h3><%= c.first_name %> <%= c.last_name %></h3>
+          <p class="table-meta"><%= c.role_title %></p>
+          <% if (c.contact_topics) { %><p><%= c.contact_topics %></p><% } %>
+          <p><a href="mailto:<%= c.public_email %>"><%= c.public_email %></a></p>
+        </li>
+      <% }) %>
+    </ul>
+  <% } else { %>
+    <p class="notice notice--draft" role="note">Named staff contacts will appear here once published in the staff directory.</p>
+  <% } %>
+
+  <section class="card contact-cta">
+    <h2>Online inquiry form</h2>
+    <p>Questions about funding programs, university partnerships, business support, or volunteering? Use our inquiry form and our team will follow up within 5 business days.</p>
+    <p><a class="btn" href="/inquire?from=/contact">Open inquiry form</a></p>
+  </section>
+</section>

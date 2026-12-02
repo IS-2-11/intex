@@ -1,12 +1,13 @@
-// Staff home, user management (admin only) and the audit log viewer (admin only).
+// Staff home, impact dashboard (P-05), user management (admin only), and audit log (admin only).
 "use strict";
 
 const express = require("express");
 const { requireRole, requireCsrf } = require("../middleware/auth");
+const { getStaffDashboard } = require("../services/metrics");
 
 const PAGE_SIZE = 50;
 
-function createAdminRouter({ db, csrf, users, mailer }) {
+function createAdminRouter({ db, csrf, users, mailer, now = () => Date.now() }) {
   const router = express.Router();
   const staff = requireRole("admin", "editor", "viewer");
   const adminOnly = requireRole("admin");
@@ -19,16 +20,24 @@ function createAdminRouter({ db, csrf, users, mailer }) {
   });
 
   router.get("/", staff, async (req, res) => {
-    const [adminStatus, counts] = await Promise.all([
+    const [adminStatus, metrics] = await Promise.all([
       req.user.role_name === "admin" ? users.adminStatus() : null,
-      db("inquiry").where({ is_spam: false }).count({ total: "*", replied: "first_response_at" }).first(),
+      getStaffDashboard(db, new Date(now())),
     ]);
-    const inquiryTotal = Number(counts.total);
     res.render("admin/index", {
       title: "Staff area",
       adminStatus,
-      inquiryTotal,
-      awaitingReply: inquiryTotal - Number(counts.replied),
+      metrics,
+      inquiryTotal: metrics.inquiryTotal,
+      awaitingReply: metrics.awaitingReply,
+    });
+  });
+
+  router.get("/reports", staff, async (req, res) => {
+    const metrics = await getStaffDashboard(db, new Date(now()));
+    res.render("admin/reports", {
+      title: "Impact reports",
+      metrics,
     });
   });
 
@@ -40,7 +49,6 @@ function createAdminRouter({ db, csrf, users, mailer }) {
 
   router.get("/users", adminOnly, (req, res) => renderUsers(res));
 
-  // Runs an admin action; a RuleError (our own readable message) is shown on the page, anything else is a real error.
   const act = (fn, notice) => async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) return renderUsers(res, { status: 404, error: "User not found." });
@@ -56,7 +64,6 @@ function createAdminRouter({ db, csrf, users, mailer }) {
   router.post("/users", adminOnly, checkCsrf, async (req, res) => {
     try {
       const r = await users.create(req.user.user_id, { email: req.body.email, firstName: req.body.first_name, lastName: req.body.last_name, roleId: req.body.role_id });
-      // The temporary password is shown only on this response (never stored in plain text, never logged).
       return renderUsers(res, { status: 201, created: { email: String(req.body.email).trim().toLowerCase(), password: r.tempPassword } });
     } catch (err) {
       if (err instanceof users.RuleError) return renderUsers(res, { status: 422, error: err.message });

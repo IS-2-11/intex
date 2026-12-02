@@ -1,17 +1,53 @@
+<%
+  const params = [];
+  if (filters.status) params.push('status=' + encodeURIComponent(filters.status));
+  if (filters.type) params.push('type=' + encodeURIComponent(filters.type));
+  if (filters.pillar) params.push('pillar=' + encodeURIComponent(filters.pillar));
+  if (filters.owner) params.push('owner=' + encodeURIComponent(filters.owner));
+  if (filters.overdue) params.push('overdue=1');
+  const qs = params.length ? '&' + params.join('&') : '';
+  const exportQs = params.length ? '?' + params.join('&') : '';
+%>
 <section class="wrap">
   <div class="staff-heading">
     <h1>Inquiries</h1>
     <p><%= total %> inquir<%= total === 1 ? 'y' : 'ies' %>, newest first.</p>
   </div>
+
   <form class="inline-form staff-filter" method="get" action="/admin/inquiries">
-    <label for="f-status">Show</label>
+    <label for="f-status">Status</label>
     <select id="f-status" name="status">
       <option value="">All (not spam)</option>
-      <% statuses.forEach((s) => { %><option value="<%= s.status_id %>"<%- String(s.status_id) === status ? ' selected' : '' %>><%= s.status_name %></option><% }) %>
-      <option value="spam"<%- status === 'spam' ? ' selected' : '' %>>Marked as spam</option>
+      <% statuses.forEach((s) => { %><option value="<%= s.status_id %>"<%- String(s.status_id) === filters.status ? ' selected' : '' %>><%= s.status_name %></option><% }) %>
+      <option value="spam"<%- filters.status === 'spam' ? ' selected' : '' %>>Marked as spam</option>
     </select>
+
+    <label for="f-type">Type</label>
+    <select id="f-type" name="type">
+      <option value="">All types</option>
+      <% types.forEach((t) => { %><option value="<%= t.inquiry_type_id %>"<%- String(t.inquiry_type_id) === filters.type ? ' selected' : '' %>><%= t.type_name %></option><% }) %>
+    </select>
+
+    <label for="f-pillar">Pillar</label>
+    <select id="f-pillar" name="pillar">
+      <option value="">All pillars</option>
+      <% pillars.forEach((p) => { %><option value="<%= p.pillar_id %>"<%- String(p.pillar_id) === filters.pillar ? ' selected' : '' %>><%= p.pillar_name %></option><% }) %>
+    </select>
+
+    <label for="f-owner">Owner</label>
+    <select id="f-owner" name="owner">
+      <option value="">Anyone</option>
+      <option value="unassigned"<%- filters.owner === 'unassigned' ? ' selected' : '' %>>Unassigned</option>
+      <% staff.forEach((u) => { %><option value="<%= u.user_id %>"<%- String(u.user_id) === filters.owner ? ' selected' : '' %>><%= u.first_name %> <%= u.last_name %></option><% }) %>
+    </select>
+
+    <label class="check-inline"><input type="checkbox" name="overdue" value="1"<%- filters.overdue ? ' checked' : '' %>> Overdue (5+ bus. days)</label>
     <button class="btn btn--small" type="submit">Filter</button>
+    <% if (user.role_name === 'admin') { %>
+      <a class="btn btn--small btn--ghost" href="/admin/inquiries/export.csv<%= exportQs %>">Export CSV</a>
+    <% } %>
   </form>
+
   <div class="table-wrap" role="region" aria-label="Inquiry results" tabindex="0">
     <table class="table inquiry-table" role="table">
       <thead role="rowgroup">
@@ -20,6 +56,7 @@
           <th scope="col" role="columnheader">Received (UTC)</th>
           <th scope="col" role="columnheader">Type</th>
           <th scope="col" role="columnheader">Organization</th>
+          <th scope="col" role="columnheader">Owner</th>
           <th scope="col" role="columnheader">Status</th>
         </tr>
       </thead>
@@ -30,20 +67,25 @@
             <td role="cell"><span class="inquiry-table__label" aria-hidden="true">Received (UTC)</span><time datetime="<%= received %>"><%= received.slice(0, 16).replace('T', ' ') %></time></td>
             <td role="cell"><span class="inquiry-table__label" aria-hidden="true">Type</span><span><%= r.type_name %></span></td>
             <td role="cell"><span class="inquiry-table__label" aria-hidden="true">Organization</span><span><%= r.org_name || 'Individual' %></span></td>
+            <td role="cell"><span class="inquiry-table__label" aria-hidden="true">Owner</span><span><%= r.owner_first_name ? `${r.owner_first_name} ${r.owner_last_name}` : 'Unassigned' %></span></td>
             <td role="cell">
               <span class="inquiry-table__label" aria-hidden="true">Status</span>
-              <div><span class="status-label"><%= r.status_name %></span><% if (!r.first_response_at) { %><span class="table-meta">No reply yet</span><% } %></div>
+              <div>
+                <span class="status-label"><%= r.status_name %></span>
+                <% if (r.isOverdue) { %><span class="status-label status-label--warn">Overdue (5+ business days)</span><% } %>
+                <% if (!r.first_response_at && !r.isOverdue) { %><span class="table-meta">No reply yet</span><% } %>
+              </div>
             </td>
           </tr>
         <% }) %>
-        <% if (!rows.length) { %><tr role="row"><td role="cell" class="inquiry-table__empty" colspan="5">Nothing to show.</td></tr><% } %>
+        <% if (!rows.length) { %><tr role="row"><td role="cell" class="inquiry-table__empty" colspan="6">Nothing to show.</td></tr><% } %>
       </tbody>
     </table>
   </div>
+
   <nav class="pager" aria-label="Pages">
-    <% const q = status ? '&status=' + encodeURIComponent(status) : ''; %>
-    <% if (page > 1) { %><a href="/admin/inquiries?page=<%= page - 1 %><%= q %>">Newer</a><% } %>
+    <% if (page > 1) { %><a href="/admin/inquiries?page=<%= page - 1 %><%= qs %>">Newer</a><% } %>
     <span>Page <%= page %> of <%= pages %></span>
-    <% if (page < pages) { %><a href="/admin/inquiries?page=<%= page + 1 %><%= q %>">Older</a><% } %>
+    <% if (page < pages) { %><a href="/admin/inquiries?page=<%= page + 1 %><%= qs %>">Older</a><% } %>
   </nav>
 </section>

@@ -243,7 +243,44 @@ function createMailer({ db, config, transport, now = () => Date.now(), logger = 
     );
   }
 
-  return { enqueueInquiryEmails, enqueueStaffReply, processQueue, kick, start, stop, idle, notifyStaff, transport };
+  function notifyInquiryOwner({ ownerUserId, inquiryId, actorId }) {
+    return track(
+      (async () => {
+        let outcome = "failed";
+        try {
+          const [owner, inq] = await Promise.all([
+            db("staff_user").where({ user_id: ownerUserId, is_active: true }).first("email", "first_name"),
+            db("inquiry as i").join("contact as c", "c.contact_id", "i.contact_id").join("inquiry_type as it", "it.inquiry_type_id", "i.inquiry_type_id")
+              .where("i.inquiry_id", inquiryId).first("i.inquiry_id", "it.type_name", "c.first_name", "c.last_name"),
+          ]);
+          if (!owner || !inq) return;
+          if (!email.enabled) {
+            outcome = "skipped";
+          } else {
+            const content = templates.inquiryAssigned({
+              firstName: owner.first_name,
+              inquiryId,
+              typeName: inq.type_name,
+              contactName: `${inq.first_name} ${inq.last_name}`,
+              baseUrl: email.baseUrl,
+            });
+            try {
+              await withTimeout(transport.send({ to: owner.email, replyTo: email.replyTo || undefined, ...content }), SEND_TIMEOUT_MS);
+              outcome = "sent";
+            } catch (err) {
+              outcome = isSandboxRejection(err) ? "skipped" : "failed";
+              if (outcome === "failed") warn(`owner notice failed for ${maskAddress(owner.email)}`, err);
+            }
+          }
+          await audit(db, { userId: actorId, action: "update", tableName: "inquiry", recordId: inquiryId, details: { event: "owner_notified", owner_user_id: ownerUserId, outcome } });
+        } catch (err) {
+          warn("owner notice error", err);
+        }
+      })()
+    );
+  }
+
+  return { enqueueInquiryEmails, enqueueStaffReply, processQueue, kick, start, stop, idle, notifyStaff, notifyInquiryOwner, transport };
 }
 
 module.exports = { createMailer };

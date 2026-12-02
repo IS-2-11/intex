@@ -1,0 +1,199 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const crypto = require("node:crypto");
+const request = require("supertest");
+const { generateSync, generateSecret } = require("otplib");
+const { startTestDatabase } = require("./helpers/testdb");
+const { makeTestApp, extractToken } = require("./helpers/app");
+const { createPasswords } = require("../src/services/passwords");
+const { createMfa } = require("../src/services/mfa");
+const { createLocalStorage } = require("../src/services/photoStorage");
+
+let testDb;
+let ctx;
+let photoDir;
+let editorCreds;
+let viewerCreds;
+let photoId;
+let consentId;
+let storyId;
+
+const WEBP = Buffer.concat([Buffer.from("RIFF"), Buffer.from([0x1a, 0, 0, 0]), Buffer.from("WEBPVP8 "), Buffer.alloc(40)]);
+
+test.before(async () => {
+  testDb = await startTestDatabase();
+  photoDir = fs.mkdtempSync(path.join(os.tmpdir(), "srca-a03-"));
+  ctx = makeTestApp(testDb.env, { bcryptCost: 4 }, { photoStorage: createLocalStorage({ dir: photoDir }) });
+  const passwords = createPasswords({ cost: 4 });
+  const mfa = createMfa({ key: ctx.config.mfaKey, db: ctx.db });
+
+  const mkUser = async (email, roleName, first) => {
+    const role = await ctx.db("role").where({ role_name: roleName }).first("role_id");
+    const secret = generateSecret();
+    const [u] = await ctx.db("staff_user").insert({
+      email, first_name: first, last_name: "User", role_id: role.role_id,
+      password_hash: await passwords.hash("a long passphrase 123"), mfa_enabled: true,
+    }).returning("user_id");
+    await ctx.db("staff_user").where({ user_id: u.user_id }).update({ mfa_secret: mfa.encrypt(secret, u.user_id) });
+    return { userId: u.user_id, email, password: "a long passphrase 123", secret };
+  };
+
+  editorCreds = await mkUser("editor-a02@example.test", "editor", "Ed");
+  viewerCreds = await mkUser("viewer-a02@example.test", "viewer", "Vic");
+
+  // Seed one approved entry + uploaded photo + consent + story for A-03 tests.
+  const [pil] = await ctx.db("pillar").select("pillar_id").limit(1);
+  const [prov] = await ctx.db("province").select("province_id").limit(1);
+  const [prog] = await ctx.db("program").insert({
+    program_name: "Water Well", program_type: "project", pillar_id: pil.pillar_id,
+    description: "Clean water", province_id: prov.province_id, location_name: "Gizo",
+    latitude: -8.1, longitude: 156.8, program_status: "active",
+  }).returning("program_id");
+  const et = await ctx.db("entry_type").where({ type_name: "Visit" }).first("entry_type_id");
+  const rs = await ctx.db("review_status").where({ status_name: "Approved" }).first("review_status_id");
+  const [entry] = await ctx.db("field_entry").insert({
+    client_uuid: crypto.randomUUID(), program_id: prog.program_id, entry_type_id: et.entry_type_id,
+    entry_date: "2026-12-01", location_source: "program", gps_error: "timeout",
+    recorded_by_user_id: editorCreds.userId, review_status_id: rs.review_status_id,
+    reviewed_by_user_id: editorCreds.userId, reviewed_at: new Date(),
+    device_created_at: new Date(),
+  }).returning("entry_id");
+
+  const key = "field/2026/12/test-photo.webp";
+  await createLocalStorage({ dir: photoDir }).put({ key, body: WEBP, contentType: "image/webp" });
+  const [ph] = await ctx.db("photo").insert({
+    file_path: key, entry_id: entry.entry_id, photo_uuid: crypto.randomUUID(),
+    bytes: WEBP.length, width_px: 100, height_px: 100, shows_people: true, shows_minor: false,
+    upload_status: "uploaded", taken_at: new Date(),
+  }).returning("photo_id");
+  photoId = ph.photo_id;
+
+  const [con] = await ctx.db("consent").insert({
+    person_first: "Lina", person_last: "Soga", consent_method: "verbal",
+    recorded_by_user_id: editorCreds.userId,
+  }).returning("consent_id");
+  consentId = con.consent_id;
+  await ctx.db("photo_consent").insert({ photo_id: photoId, consent_id: consentId });
+
+  const [st] = await ctx.db("story").insert({
+    story_title: "Clean Water Story", body: "Community story", program_id: prog.program_id,
+    status: "published", published_by_user_id: editorCreds.userId, published_at: new Date(),
+  }).returning("story_id");
+  storyId = st.story_id;
+  await ctx.db("story_consent").insert({ story_id: storyId, consent_id: consentId });
+});
+
+test.after(async () => {
+  await ctx?.app.locals.mailer?.idle();
+  ctx?.app.locals.sessionStore?.close();
+  await ctx?.db.destroy();
+  await testDb?.stop();
+  fs.rmSync(photoDir, { recursive: true, force: true });
+});
+
+async function signIn(creds) {
+  const agent = request.agent(ctx.app);
+  const lp = await agent.get("/login");
+  await agent.post("/login").type("form").send({ _csrf: extractToken(lp.text), email: creds.email, password: creds.password });
+  const mp = await agent.get("/mfa/verify");
+  ctx.clock.t += 31000;
+  const code = generateSync({ secret: creds.secret, epoch: ctx.clock.t / 1000 });
+  const done = await agent.post("/mfa/verify").type("form").send({ _csrf: extractToken(mp.text), code });
+  assert.equal(done.status, 303);
+  return agent;
+}
+
+test("A-02 / A-06: site content drafts, publish (requirePublish), version restore, and /admin/help", async () => {
+  const editor = await signIn(editorCreds);
+  const viewer = await signIn(viewerCreds);
+
+  const help = await viewer.get("/admin/help");
+  assert.equal(help.status, 200);
+  assert.match(help.text, /Database backups &amp; restore policy/);
+
+  const page = await editor.get("/admin/content/about");
+  const csrf = extractToken(page.text);
+
+  // Viewer cannot save draft or publish.
+  const vPage = await viewer.get("/admin/content/about");
+  assert.equal((await viewer.post("/admin/content/about/publish").type("form").send({ _csrf: extractToken(vPage.text), title: "Hack", body: "Hack" })).status, 403);
+
+  // Draft is NOT shown on public /about yet.
+  const draft = await editor.post("/admin/content/about/draft").type("form").send({ _csrf: csrf, title: "Draft Headline", body: "Draft body text" });
+  assert.equal(draft.status, 200);
+  assert.doesNotMatch((await request(ctx.app).get("/about")).text, /Draft Headline/);
+
+  // Publish IS shown on /about.
+  const pub = await editor.post("/admin/content/about/publish").type("form").send({ _csrf: csrf, title: "Published Headline", body: "Published body text" });
+  assert.equal(pub.status, 200);
+  assert.match((await request(ctx.app).get("/about")).text, /Published Headline/);
+
+  // Restore v1 into draft v3.
+  const ver1 = await ctx.db("content_version").where({ version_num: 1 }).first("version_id");
+  const restored = await editor.post(`/admin/content/about/restore/${ver1.version_id}`).type("form").send({ _csrf: csrf });
+  assert.equal(restored.status, 200);
+  assert.match(restored.text, /Restored version v1/);
+});
+
+test("A-03: consent withdrawal immediately hides /photos/:id publicly and withdraws linked story", async () => {
+  const editor = await signIn(editorCreds);
+
+  // Before withdrawal: public visitor gets 200 image/webp.
+  const before = await request(ctx.app).get(`/photos/${photoId}`);
+  assert.equal(before.status, 200);
+  assert.equal(before.headers["content-type"], "image/webp");
+
+  const cPage = await editor.get("/admin/consent?q=Soga");
+  assert.equal(cPage.status, 200);
+  assert.match(cPage.text, /Lina Soga/);
+
+  const withdraw = await editor.post(`/admin/consent/${consentId}/withdraw`).type("form").send({
+    _csrf: extractToken(cPage.text), reason: "Person requested removal",
+  });
+  assert.equal(withdraw.status, 200);
+
+  // After withdrawal: public visitor gets 404, staff still sees 200, story becomes withdrawn.
+  const afterPublic = await request(ctx.app).get(`/photos/${photoId}`);
+  assert.equal(afterPublic.status, 404);
+  const afterStaff = await editor.get(`/photos/${photoId}`);
+  assert.equal(afterStaff.status, 200);
+  const st = await ctx.db("story").where({ story_id: storyId }).first("status");
+  assert.equal(st.status, "withdrawn");
+});
+
+test("A-04: generic CRUD creates, updates, enforces requirePublish, and deletes with audit", async () => {
+  const editor = await signIn(editorCreds);
+  const viewer = await signIn(viewerCreds);
+
+  const tmPage = await editor.get("/admin/data/team_member");
+  const csrf = extractToken(tmPage.text);
+
+  // Viewer cannot publish a document.
+  const vDoc = await viewer.get("/admin/data/document");
+  assert.equal((await viewer.post("/admin/data/document").type("form").send({ _csrf: extractToken(vDoc.text), title: "x" })).status, 403);
+
+  // Create team_member + check /contact.
+  const created = await editor.post("/admin/data/team_member").type("form").send({
+    _csrf: csrf, first_name: "Tomi", last_name: "Beni", role_title: "Field Lead",
+    member_group: "staff", is_public_contact: "1", public_email: "tomi@srca.example", sort_order: "5",
+  });
+  assert.equal(created.status, 201);
+  assert.match((await request(ctx.app).get("/contact")).text, /Tomi Beni/);
+
+  const row = await ctx.db("team_member").where({ public_email: "tomi@srca.example" }).first("member_id");
+  const updated = await editor.post(`/admin/data/team_member/${row.member_id}`).type("form").send({
+    _csrf: csrf, first_name: "Tomi", last_name: "Beni-Updated", role_title: "Director",
+    member_group: "leadership", is_public_contact: "1", public_email: "tomi@srca.example", sort_order: "5",
+  });
+  assert.equal(updated.status, 200);
+  assert.match(updated.text, /Beni-Updated/);
+
+  const del = await editor.post(`/admin/data/team_member/${row.member_id}/delete`).type("form").send({ _csrf: csrf });
+  assert.equal(del.status, 200);
+  assert.equal(await ctx.db("team_member").where({ member_id: row.member_id }).first(), undefined);
+});

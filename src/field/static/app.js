@@ -203,15 +203,34 @@ function buildTypeChoices() {
   }));
 }
 
+function buildPillarSelect() {
+  const sel = $("pillar");
+  if (!sel) return;
+  const pillars = app.lookups.pillars || [];
+  sel.replaceChildren(
+    el("option", { value: "", textContent: "All focus areas" }),
+    ...pillars.map((p) => el("option", { value: String(p.pillar_id), textContent: p.pillar_name }))
+  );
+  const currentProg = programOf(app.entry.program_id);
+  sel.value = currentProg?.pillar_id ? String(currentProg.pillar_id) : (app.entry.pillar_id ? String(app.entry.pillar_id) : "");
+}
+
 function buildProgramSelect() {
+  buildPillarSelect();
+  refreshProgramOptions();
+}
+
+function refreshProgramOptions() {
   const sel = $("program");
+  const pillarId = Number($("pillar")?.value) || null;
+  const pool = pillarId ? app.lookups.programs.filter((x) => x.pillar_id === pillarId) : app.lookups.programs;
   const group = (label, type) => {
     const g = el("optgroup", { label });
-    for (const p of app.lookups.programs.filter((x) => x.type === type)) g.append(el("option", { value: String(p.program_id), textContent: `${p.name} (${p.location_name})` }));
+    for (const p of pool.filter((x) => x.type === type)) g.append(el("option", { value: String(p.program_id), textContent: `${p.name} (${p.location_name})` }));
     return g.childElementCount ? g : null;
   };
   sel.replaceChildren(el("option", { value: "", textContent: "Choose..." }), ...[group("Projects", "project"), group("Businesses", "business")].filter(Boolean));
-  sel.value = app.entry.program_id ? String(app.entry.program_id) : "";
+  sel.value = app.entry.program_id && pool.some((p) => p.program_id === app.entry.program_id) ? String(app.entry.program_id) : "";
 }
 
 function renderMetrics() {
@@ -443,7 +462,18 @@ function onFormInput(ev) {
   const e = app.entry;
   const t = ev.target;
   if (t.closest("#photos")) return;
-  if (t.id === "program") { e.program_id = t.value ? Number(t.value) : null; renderGps(); }
+  if (t.id === "pillar") {
+    e.pillar_id = t.value ? Number(t.value) : null;
+    refreshProgramOptions();
+    if (!$("program").value) e.program_id = null;
+    renderGps();
+  }
+  else if (t.id === "program") {
+    e.program_id = t.value ? Number(t.value) : null;
+    const p = programOf(e.program_id);
+    if (p?.pillar_id && $("pillar")) { $("pillar").value = String(p.pillar_id); e.pillar_id = p.pillar_id; }
+    renderGps();
+  }
   else if (t.id === "date") e.entry_date = t.value;
   else if (t.id === "note") e.note = t.value;
   else if (t.name === "entry_type") {

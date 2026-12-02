@@ -19,15 +19,17 @@ class ApiError extends Error {
 
 // Everything the phone needs to build the form offline, plus id sets for validation.
 async function getFieldLookups(db) {
-  const [programs, entryTypes, metricTypes] = await Promise.all([
+  const [programs, pillars, entryTypes, metricTypes] = await Promise.all([
     db("program as p").join("province as pr", "pr.province_id", "p.province_id")
+      .join("pillar as pil", "pil.pillar_id", "p.pillar_id")
       .where((q) => q.whereNull("p.program_status").orWhereNot("p.program_status", "completed"))
       .orderBy("p.program_name")
-      .select("p.program_id", "p.program_name", "p.program_type", "p.location_name", "p.latitude", "p.longitude", "pr.province_name"),
+      .select("p.program_id", "p.program_name", "p.program_type", "p.pillar_id", "pil.pillar_name", "p.location_name", "p.latitude", "p.longitude", "pr.province_name"),
+    db("pillar").orderBy("pillar_id").select("pillar_id", "pillar_name"),
     db("entry_type").orderBy("entry_type_id").select("entry_type_id", "type_name"),
     db("metric_type").orderBy("metric_type_id").select("metric_type_id", "metric_name", "unit"),
   ]);
-  return { programs, entryTypes, metricTypes };
+  return { programs, pillars, entryTypes, metricTypes };
 }
 
 // Same data as sets/maps for the validator. Completed programs are still accepted (a late entry
@@ -44,9 +46,12 @@ async function getValidationLookups(db) {
 function lookupsForPhone(l) {
   const metricByName = new Map(l.metricTypes.map((m) => [m.metric_name, m.metric_type_id]));
   return {
+    pillars: l.pillars || [],
     programs: l.programs.map((p) => ({
-      program_id: p.program_id, name: p.program_name, type: p.program_type, location_name: p.location_name,
-      province: p.province_name, latitude: Number(p.latitude), longitude: Number(p.longitude),
+      program_id: p.program_id, name: p.program_name, type: p.program_type,
+      pillar_id: p.pillar_id, pillar_name: p.pillar_name,
+      location_name: p.location_name, province: p.province_name,
+      latitude: Number(p.latitude), longitude: Number(p.longitude),
     })),
     // metric_type_ids: which numbers to ask for. null = no rule, show all.
     entry_types: l.entryTypes.map((t) => ({

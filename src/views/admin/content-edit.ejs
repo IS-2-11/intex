@@ -1,0 +1,59 @@
+<section class="wrap">
+  <p><a href="/admin/content">Back to site content</a></p>
+  <h1>Edit page: <code><%= slug %></code></h1>
+  <% if (error) { %><div class="alert" role="alert"><p><%= error %></p></div><% } %>
+  <% if (notice) { %><div class="notice" role="status"><p><%= notice %></p></div><% } %>
+
+  <p>Current status: <span class="status-label"><%= page.status %></span></p>
+
+  <% if (canWrite) { %>
+    <form class="card form" method="post" action="/admin/content/<%= slug %>/draft">
+      <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+      <div class="field">
+        <label for="c-title">Heading / Title</label>
+        <input id="c-title" name="title" type="text" maxlength="150" value="<%= page.title %>" required>
+      </div>
+      <div class="field">
+        <label for="c-body">Body text</label>
+        <textarea id="c-body" name="body" rows="8" maxlength="20000" required><%= page.body %></textarea>
+      </div>
+      <div class="user-actions">
+        <button class="btn" type="submit">Save draft</button>
+        <% if (canPublish) { %>
+          <button class="btn btn--ghost" type="submit" formaction="/admin/content/<%= slug %>/publish">Publish live</button>
+        <% } %>
+      </div>
+    </form>
+  <% } else { %>
+    <article class="card">
+      <h2><%= page.title %></h2>
+      <p class="published-note__body"><%= page.body %></p>
+    </article>
+  <% } %>
+
+  <h2>Version history</h2>
+  <div class="table-wrap" role="region" aria-label="Version history" tabindex="0">
+    <table class="table">
+      <thead><tr><th scope="col">Version</th><th scope="col">Status</th><th scope="col">Saved by</th><th scope="col">Saved (UTC)</th><th scope="col">Restore</th></tr></thead>
+      <tbody>
+        <% versions.forEach((v) => { %>
+          <tr>
+            <td>v<%= v.version_num %></td>
+            <td><span class="status-label"><%= v.status %></span></td>
+            <td><%= v.first_name %> <%= v.last_name %></td>
+            <td><%= new Date(v.saved_at).toISOString().slice(0, 16).replace('T', ' ') %></td>
+            <td>
+              <% if (canWrite) { %>
+                <form class="inline-form" method="post" action="/admin/content/<%= slug %>/restore/<%= v.version_id %>">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+                  <button class="btn btn--small btn--ghost" type="submit">Restore to draft</button>
+                </form>
+              <% } %>
+            </td>
+          </tr>
+        <% }) %>
+        <% if (!versions.length) { %><tr><td colspan="5">No saved versions yet.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</section>
