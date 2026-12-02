@@ -19,10 +19,13 @@
 
   <header class="top">
     <div class="top__row">
-      <h1 class="top__title">SR&amp;C Field</h1>
+      <div class="field-brand">
+        <img src="/field/static/brand-mark.svg" alt="" width="40" height="32">
+        <h1 class="top__title">SR&amp;C Field</h1>
+      </div>
       <span id="net" class="pill pill--online" role="status">Online</span>
     </div>
-    <div class="top__row">
+    <div class="top__row top__sync">
       <span id="counts" class="top__counts" role="status">Nothing waiting</span>
       <button type="button" id="sync-now" class="btn btn--light">Send now</button>
     </div>
@@ -35,9 +38,9 @@
 
     <!-- HOME: new entry button and the lists -->
     <section id="view-home" class="wrap" aria-labelledby="home-h">
-      <h2 id="home-h" class="sr-only">Your entries</h2>
+      <h2 id="home-h">Your field reports</h2>
       <p id="hello" class="hello"></p>
-      <button type="button" id="new-entry" class="btn btn--big">+ New entry</button>
+      <button type="button" id="new-entry" class="btn btn--big">New field report</button>
       <h3 class="list-h">On this phone</h3>
       <ul id="local-list" class="cards"></ul>
       <p id="local-empty" class="hint">No entries on this phone yet.</p>
@@ -48,18 +51,18 @@
 
     <!-- FORM: one entry -->
     <section id="view-form" class="wrap" aria-labelledby="form-h" hidden>
-      <button type="button" id="back" class="linkbtn">&larr; Back to my entries</button>
-      <h2 id="form-h" tabindex="-1">Entry</h2>
+      <button type="button" id="back" class="linkbtn">Back to my reports</button>
+      <h2 id="form-h" tabindex="-1">New field report</h2>
       <div id="errors" class="errors" role="alert" tabindex="-1" hidden></div>
 
       <form id="entry-form" novalidate autocomplete="off">
         <fieldset class="step">
-          <legend><span class="num" aria-hidden="true">1</span> What kind of entry?</legend>
+          <legend>Report type</legend>
           <div id="type-choices" class="choices"></div>
         </fieldset>
 
         <fieldset class="step">
-          <legend><span class="num" aria-hidden="true">2</span> Where and when?</legend>
+          <legend>Visit details</legend>
           <label class="field">Project or business
             <select id="program"></select>
           </label>
@@ -73,13 +76,13 @@
         </fieldset>
 
         <fieldset class="step" id="step-numbers">
-          <legend><span class="num" aria-hidden="true">3</span> Numbers</legend>
+          <legend>Results</legend>
           <div id="metrics"></div>
           <p class="hint">Leave a box empty if you do not know. Numbers must be 0 or more.</p>
         </fieldset>
 
         <fieldset class="step">
-          <legend><span class="num" aria-hidden="true">4</span> Photos</legend>
+          <legend>Photos</legend>
           <p class="hint">Up to 5 photos. They are made smaller on your phone to save data.</p>
           <div class="row">
             <button type="button" id="photo-camera" class="btn btn--ghost">Take photo</button>
@@ -92,7 +95,7 @@
         </fieldset>
 
         <fieldset class="step">
-          <legend><span class="num" aria-hidden="true">5</span> Note</legend>
+          <legend>Notes</legend>
           <label class="field">What did you see or do? (optional)
             <textarea id="note" rows="4" maxlength="2000"></textarea>
           </label>
@@ -100,7 +103,7 @@
 
         <div class="actions">
           <button type="submit" class="btn btn--big">Save on phone</button>
-          <p id="autosave" class="hint" role="status">Your answers are saved on this phone as you type.</p>
+          <p id="autosave" class="hint" role="status">Your draft saves as you type. Reports send when you reconnect.</p>
         </div>
       </form>
     </section>
@@ -113,6 +116,7 @@
         <img class="photo__thumb" alt="Photo you took" width="96" height="96">
         <div>
           <p class="photo__meta"></p>
+          <p class="photo__storage"></p>
           <label class="check"><input type="checkbox" data-f="shows_people"> People are in this photo</label>
         </div>
       </div>

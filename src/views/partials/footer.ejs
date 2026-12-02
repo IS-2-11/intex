@@ -1,16 +1,17 @@
-<footer class="site-footer">
+<footer class="site-footer<%= staffLayout ? ' site-footer--compact' : '' %>">
   <div class="site-footer__inner">
-    <p class="site-footer__name">Solomon Rise &amp; Care Association</p>
-    <p>Education, basic needs and jobs for communities in the Solomon Islands.</p>
-    <ul class="footer-links">
-      <li><a href="/get-involved">Get involved</a></li>
-      <li><a href="/inquire">Contact us</a></li>
-      <li><a href="/privacy">Privacy policy</a></li>
-      <% if (user) { %>
-        <li class="staff-link"><a href="<%= user.role_name === 'field' ? '/field' : '/admin' %>">Staff area (<%= user.first_name %>)</a></li>
-      <% } else { %>
-        <li class="staff-link"><a href="/login">Staff sign in</a></li>
+    <div>
+      <p class="site-footer__name">Solomon Rise &amp; Care Association</p>
+      <% if (!staffLayout) { %>
+        <p>Education, basic needs and jobs in the Solomon Islands.</p>
       <% } %>
+    </div>
+    <ul class="footer-links">
+      <% if (!staffLayout) { %>
+        <li><a href="/get-involved">Get involved</a></li>
+        <li><a href="/inquire">Contact</a></li>
+      <% } %>
+      <li><a href="/privacy">Privacy policy</a></li>
     </ul>
   </div>
 </footer>

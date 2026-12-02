@@ -1,7 +1,9 @@
-<%- include('../partials/staff-nav') %>
 <section class="wrap">
-  <h1>Inquiries</h1>
-  <form class="inline-form" method="get" action="/admin/inquiries">
+  <div class="staff-heading">
+    <h1>Inquiries</h1>
+    <p><%= total %> inquir<%= total === 1 ? 'y' : 'ies' %>, newest first.</p>
+  </div>
+  <form class="inline-form staff-filter" method="get" action="/admin/inquiries">
     <label for="f-status">Show</label>
     <select id="f-status" name="status">
       <option value="">All (not spam)</option>
@@ -10,8 +12,7 @@
     </select>
     <button class="btn btn--small" type="submit">Filter</button>
   </form>
-  <p><%= total %> inquir<%= total === 1 ? 'y' : 'ies' %>, newest first.</p>
-  <div class="table-wrap">
+  <div class="table-wrap" role="region" aria-label="Inquiry results" tabindex="0">
   <table class="table">
     <thead><tr><th scope="col">Received (UTC)</th><th scope="col">Type</th><th scope="col">Name</th><th scope="col">Organization</th><th scope="col">Status</th></tr></thead>
     <tbody>
@@ -21,7 +22,7 @@
         <td><%= r.type_name %></td>
         <td><%= r.first_name %> <%= r.last_name %></td>
         <td><%= r.org_name || '' %></td>
-        <td><%= r.status_name %><%= r.first_response_at ? '' : ' (no reply yet)' %></td>
+        <td><span class="status-label"><%= r.status_name %></span><% if (!r.first_response_at) { %><span class="table-meta">No reply yet</span><% } %></td>
       </tr>
     <% }) %>
     <% if (!rows.length) { %><tr><td colspan="5">Nothing to show.</td></tr><% } %>

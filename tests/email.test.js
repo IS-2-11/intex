@@ -305,6 +305,25 @@ test("list is newest first, filters by status, hides spam and paginates", async 
   assert.equal((await viewer.agent.get("/admin/inquiries?page=9999")).status, 200);
 });
 
+test("staff overview counts inquiries and first replies without counting spam", async () => {
+  hold();
+  const viewer = await staffAgent("viewer");
+  const readCounts = async () => {
+    const overview = await viewer.agent.get("/admin");
+    assert.equal(overview.status, 200);
+    const total = overview.text.match(/<dt>Inquiries received<\/dt><dd>([\d,]+)<\/dd>/);
+    const awaiting = overview.text.match(/<dt>Awaiting a first reply<\/dt><dd>([\d,]+)<\/dd>/);
+    assert.ok(total && awaiting);
+    return [Number(total[1].replace(/,/g, "")), Number(awaiting[1].replace(/,/g, ""))];
+  };
+  const [totalBefore, awaitingBefore] = await readCounts();
+  await submit();
+  const replied = await submit();
+  await submit({ hp_website: "spam.example" });
+  await ctx.db("inquiry").where({ inquiry_id: replied.inquiryId }).update({ first_response_at: new Date() });
+  assert.deepEqual(await readCounts(), [totalBefore + 2, awaitingBefore + 1]);
+});
+
 test("editor changes CRM status (audited) and sends a reply: queued as 'Staff reply', sent, stored as a note, audited without the body", async () => {
   hold();
   const { inquiryId, email } = await submit();

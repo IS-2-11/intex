@@ -1,30 +1,35 @@
-<%- include('../partials/staff-nav') %>
 <section class="wrap">
   <p><a href="/admin/inquiries">Back to inquiries</a></p>
-  <h1>Inquiry #<%= inquiry.inquiry_id %>: <%= inquiry.type_name %></h1>
+  <h1><%= inquiry.type_name %> inquiry <span class="record-id">#<%= inquiry.inquiry_id %></span></h1>
   <% if (error) { %><div class="alert" role="alert"><p><%= error %></p></div><% } %>
   <% if (notice) { %><div class="notice" role="status"><p><%= notice %></p></div><% } %>
   <% if (inquiry.is_spam) { %><div class="alert"><p>This inquiry was marked as spam automatically. No email was sent for it.</p></div><% } %>
 
-  <h2>Contact</h2>
-  <dl>
-    <dt>Name</dt><dd><%= inquiry.first_name %> <%= inquiry.last_name %></dd>
-    <dt>Email</dt><dd><%= inquiry.email %></dd>
-    <% if (inquiry.phone) { %><dt>Phone</dt><dd><%= inquiry.phone %></dd><% } %>
-    <dt>Organization</dt><dd><%= inquiry.org_name || '(individual)' %><%= inquiry.job_title ? ', ' + inquiry.job_title : '' %></dd>
-    <dt>Location</dt><dd><%= [inquiry.state_region, inquiry.country_name].filter(Boolean).join(', ') || '(not given)' %></dd>
-    <dt>Newsletter</dt><dd><%= inquiry.newsletter_opt_in ? 'Yes' : 'No' %></dd>
-    <dt>Received (UTC)</dt><dd><%= new Date(inquiry.submitted_at).toISOString().slice(0, 16).replace('T', ' ') %> from <%= inquiry.source_page %></dd>
-  </dl>
-
-  <h2>Enquiry</h2>
-  <dl>
-    <dt>Pillars</dt><dd><%= inquiry.pillars.join(', ') || '(none chosen)' %></dd>
-    <dt>Support</dt><dd><%= inquiry.supportTypes.join(', ') || '(none chosen)' %></dd>
-    <% if (inquiry.range_label) { %><dt>Giving range</dt><dd><%= inquiry.range_label %></dd><% } %>
-    <% if (inquiry.university_program) { %><dt>University program</dt><dd><%= inquiry.university_program %></dd><% } %>
-  </dl>
-  <blockquote class="card"><%= inquiry.message %></blockquote>
+  <div class="inquiry-details">
+    <section class="card">
+      <h2>Contact</h2>
+      <dl>
+        <dt>Name</dt><dd><%= inquiry.first_name %> <%= inquiry.last_name %></dd>
+        <dt>Email</dt><dd><%= inquiry.email %></dd>
+        <% if (inquiry.phone) { %><dt>Phone</dt><dd><%= inquiry.phone %></dd><% } %>
+        <dt>Organization</dt><dd><%= inquiry.org_name || '(individual)' %><%= inquiry.job_title ? ', ' + inquiry.job_title : '' %></dd>
+        <dt>Location</dt><dd><%= [inquiry.state_region, inquiry.country_name].filter(Boolean).join(', ') || '(not given)' %></dd>
+        <dt>Newsletter</dt><dd><%= inquiry.newsletter_opt_in ? 'Yes' : 'No' %></dd>
+        <dt>Received (UTC)</dt><dd><%= new Date(inquiry.submitted_at).toISOString().slice(0, 16).replace('T', ' ') %> from <%= inquiry.source_page %></dd>
+      </dl>
+    </section>
+    <section class="card">
+      <h2>Inquiry details</h2>
+      <dl>
+        <dt>Pillars</dt><dd><%= inquiry.pillars.join(', ') || '(none chosen)' %></dd>
+        <dt>Support</dt><dd><%= inquiry.supportTypes.join(', ') || '(none chosen)' %></dd>
+        <% if (inquiry.range_label) { %><dt>Giving range</dt><dd><%= inquiry.range_label %></dd><% } %>
+        <% if (inquiry.university_program) { %><dt>University program</dt><dd><%= inquiry.university_program %></dd><% } %>
+      </dl>
+      <h3>Message</h3>
+      <blockquote class="inquiry-message"><%= inquiry.message %></blockquote>
+    </section>
+  </div>
 
   <h2>Status</h2>
   <% if (canWrite) { %>

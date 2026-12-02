@@ -1,31 +1,35 @@
-<%# One template for the Get Involved landing page and its three paths. `path` is null on the landing page. %>
-<section class="page-hero">
+<section class="page-hero page-hero--shore">
+  <%- include('../partials/shore-photo') %>
   <div class="page-hero__inner">
-    <p class="eyebrow">Make a difference</p>
+    <% if (path) { %><a class="hero__back" href="/get-involved">Get involved</a><% } %>
     <h1><%= heading %></h1>
     <p class="page-hero__lead"><%= intro %></p>
+    <% if (path) { %>
+      <a class="btn hero__cta" href="/inquire?type=<%= path.type %>&amp;from=/get-involved/<%= path.slug %>"><%= path.formCta %></a>
+    <% } %>
   </div>
 </section>
 
 <section class="wrap">
   <% if (!path) { %>
+    <h2>Ways to partner</h2>
     <ul class="grid grid--three card-list">
       <% paths.forEach((p) => { %>
         <li class="card card--path">
-          <h2><%= p.label %></h2>
+          <h3><%= p.label %></h3>
           <p><%= p.blurb %></p>
-          <a class="btn" href="/get-involved/<%= p.slug %>"><%= p.cta %></a>
+          <a class="text-link" href="/get-involved/<%= p.slug %>"><%= p.cta %></a>
         </li>
       <% }) %>
     </ul>
-    <p>Not sure which fits? <a href="/inquire?from=/get-involved">Send us a message</a> and we'll point you in the right direction.</p>
+    <p>For general questions, <a href="/inquire?from=/get-involved">send us a message</a>.</p>
   <% } else { %>
+    <h2>How you can help</h2>
     <ul class="grid grid--three card-list">
       <% path.points.forEach((pt) => { %>
-        <li class="card"><h2 class="h3"><%= pt.title %></h2><p><%= pt.text %></p></li>
+        <li class="card"><h3><%= pt.title %></h3><p><%= pt.text %></p></li>
       <% }) %>
     </ul>
-    <p class="notice" role="note">There is no payment on this website. Send us a message and the team will follow up about the best way to give or partner.</p>
-    <p><a class="btn" href="/inquire?type=<%= path.type %>&amp;from=/get-involved/<%= path.slug %>"><%= path.formCta %></a></p>
+    <p class="notice">Tell us what you’re interested in and the team will follow up about ways to give or partner.</p>
   <% } %>
 </section>
