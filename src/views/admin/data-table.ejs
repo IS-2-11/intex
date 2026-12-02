@@ -9,11 +9,13 @@
       <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
       <h2><%= editRow ? `Edit record #${editRow[def.pk]}` : `Add new ${def.label.toLowerCase()} record` %></h2>
       <% def.fields.forEach((f) => {
-        const cur = editRow ? editRow[f.name] : '';
+        const hasSubmitted = formValues && Object.prototype.hasOwnProperty.call(formValues, f.name);
+        const cur = formValues ? (hasSubmitted ? formValues[f.name] : '') : (editRow ? editRow[f.name] : '');
+        const isChecked = formValues ? Boolean(formValues[f.name]) : Boolean(cur);
       %>
         <div class="field">
           <% if (f.type === 'boolean') { %>
-            <label class="check-inline"><input type="checkbox" name="<%= f.name %>" value="1"<%- cur ? ' checked' : '' %>> <%= f.label %></label>
+            <label class="check-inline"><input type="checkbox" name="<%= f.name %>" value="1"<%- isChecked ? ' checked' : '' %>> <%= f.label %></label>
           <% } else if (f.type === 'textarea') { %>
             <label for="f-<%= f.name %>"><%= f.label %></label>
             <textarea id="f-<%= f.name %>" name="<%= f.name %>" rows="4"<%- f.required ? ' required' : '' %>><%= cur ?? '' %></textarea>

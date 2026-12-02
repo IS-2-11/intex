@@ -13,7 +13,7 @@ const STATUS = {
   synced: ["Sent", "✓"], failed: ["Needs attention", "!"],
 };
 
-const app = { lookups: null, mine: [], entry: null, gpsRun: 0, gpsBusy: false, saveTimer: null };
+const app = { lookups: null, mine: [], entry: null, gpsRun: 0, gpsBusy: false, saveTimer: null, installPrompt: null };
 
 // ------------------------------------------------------------------ small helpers
 const todayLocal = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -182,6 +182,25 @@ async function openForm(e) {
   await persist();
   if (!e.location) startGps();
   else app.gpsBusy = false;
+}
+
+async function saveDraftExplicit() {
+  clearTimeout(app.saveTimer);
+  const e = app.entry;
+  if (!e) return;
+  e.note = $("note").value.trim();
+  e.status = "draft";
+  e.error = "";
+  e.updated_at = nowIso();
+  const t = typeOf(e.entry_type_id);
+  e.allowed_metric_ids = t ? t.metric_type_ids : null;
+  await db.put("entries", e);
+  app.gpsRun++;
+  app.gpsBusy = false;
+  app.entry = null;
+  show("home");
+  toast("Draft saved on phone.");
+  renderAll();
 }
 
 async function closeForm() {
@@ -520,7 +539,24 @@ async function init() {
   };
   if (app.lookups) $("new-entry").disabled = false;
   $("back").onclick = closeForm;
+  $("save-draft").onclick = saveDraftExplicit;
   $("sync-now").onclick = () => sync.syncNow({ resetBackoff: true });
+  window.addEventListener("beforeinstallprompt", (ev) => {
+    ev.preventDefault();
+    app.installPrompt = ev;
+    $("install-app").hidden = false;
+  });
+  window.addEventListener("appinstalled", () => {
+    app.installPrompt = null;
+    $("install-app").hidden = true;
+  });
+  $("install-app").onclick = async () => {
+    if (!app.installPrompt) return;
+    app.installPrompt.prompt();
+    await app.installPrompt.userChoice.catch(() => null);
+    app.installPrompt = null;
+    $("install-app").hidden = true;
+  };
   $("gps-retry").onclick = startGps;
   $("photo-camera").onclick = () => $("file-camera").click();
   $("photo-gallery").onclick = () => $("file-gallery").click();

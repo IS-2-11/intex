@@ -197,3 +197,50 @@ test("A-04: generic CRUD creates, updates, enforces requirePublish, and deletes 
   assert.equal(del.status, 200);
   assert.equal(await ctx.db("team_member").where({ member_id: row.member_id }).first(), undefined);
 });
+
+test("program auto-fills province coordinates, explains rule errors clearly, and preserves inputs on 422", async () => {
+  const editor = await signIn(editorCreds);
+  const page = await editor.get("/admin/data/program");
+  const csrf = extractToken(page.text);
+  const pil = await ctx.db("pillar").first("pillar_id");
+  const prov = await ctx.db("province").where({ province_name: "Malaita" }).first("province_id");
+
+  // 1. Project with monthly_cost_target gives a clear rule message AND keeps typed inputs.
+  const bad = await editor.post("/admin/data/program").type("form").send({
+    _csrf: csrf,
+    program_name: "Auki Clinic Build",
+    program_type: "project",
+    pillar_id: String(pil.pillar_id),
+    description: "Keep my description!",
+    province_id: String(prov.province_id),
+    location_name: "Auki",
+    latitude: "",
+    longitude: "",
+    program_status: "active",
+    monthly_cost_target: "500",
+  });
+  assert.equal(bad.status, 422);
+  assert.match(bad.text, /Monthly cost target is only allowed for businesses/);
+  assert.match(bad.text, /Auki Clinic Build/);
+  assert.match(bad.text, /Keep my description!/);
+
+  // 2. Omitting latitude & longitude auto-fills Malaita coordinates and succeeds (201).
+  const ok = await editor.post("/admin/data/program").type("form").send({
+    _csrf: csrf,
+    program_name: "Auki Clinic Build",
+    program_type: "project",
+    pillar_id: String(pil.pillar_id),
+    description: "Auto coords test",
+    province_id: String(prov.province_id),
+    location_name: "Auki",
+    latitude: "",
+    longitude: "",
+    program_status: "active",
+    monthly_cost_target: "",
+  });
+  assert.equal(ok.status, 201);
+  const created = await ctx.db("program").where({ program_name: "Auki Clinic Build" }).first();
+  assert.ok(created);
+  assert.equal(Number(created.latitude), -8.77);
+  assert.equal(Number(created.longitude), 160.7);
+});

@@ -6,6 +6,19 @@ const { audit } = require("./audit");
 
 class ValidationError extends Error {}
 
+const PROVINCE_COORDS = {
+  Central: { lat: -9.05, lon: 160.2 },
+  Choiseul: { lat: -6.99, lon: 156.92 },
+  Guadalcanal: { lat: -9.62, lon: 160.15 },
+  Honiara: { lat: -9.4333, lon: 159.95 },
+  Isabel: { lat: -8.06, lon: 159.13 },
+  "Makira-Ulawa": { lat: -10.58, lon: 161.95 },
+  Malaita: { lat: -8.77, lon: 160.7 },
+  "Rennell and Bellona": { lat: -11.67, lon: 160.3 },
+  Temotu: { lat: -10.72, lon: 165.82 },
+  Western: { lat: -8.1, lon: 156.84 },
+};
+
 const TABLES = {
   program: {
     label: "Programs & Businesses",
@@ -18,8 +31,8 @@ const TABLES = {
       { name: "description", label: "Description", type: "textarea", required: true, max: 5000 },
       { name: "province_id", label: "Province", type: "fk", required: true, table: "province", valueCol: "province_id", labelCol: "province_name" },
       { name: "location_name", label: "Location name", type: "text", required: true, max: 100 },
-      { name: "latitude", label: "Latitude (-13 to -5)", type: "number", required: true, step: "any" },
-      { name: "longitude", label: "Longitude (155 to 171)", type: "number", required: true, step: "any" },
+      { name: "latitude", label: "Latitude (optional — auto-filled from province)", type: "number", required: false, step: "any" },
+      { name: "longitude", label: "Longitude (optional — auto-filled from province)", type: "number", required: false, step: "any" },
       { name: "start_date", label: "Start date", type: "date", required: false },
       { name: "program_status", label: "Status", type: "select", required: false, options: ["planned", "active", "completed"] },
       { name: "monthly_cost_target", label: "Monthly cost target (SBD, business only)", type: "number", required: false, step: "0.01" },
@@ -201,10 +214,44 @@ function applyLifecycleColumns(tableName, data, actorId) {
   }
 }
 
+async function fillProgramCoords(db, data) {
+  if (data.latitude !== null && data.longitude !== null) return;
+  const prov = await db("province").where({ province_id: data.province_id }).first("province_name");
+  const fallback = PROVINCE_COORDS[prov?.province_name] || PROVINCE_COORDS.Honiara;
+  if (data.latitude === null) data.latitude = fallback.lat;
+  if (data.longitude === null) data.longitude = fallback.lon;
+}
+
+function validateTableRules(tableName, data) {
+  if (tableName === "program") {
+    if (data.latitude < -13 || data.latitude > -5) {
+      throw new ValidationError("Latitude must be between -13 and -5 (Solomon Islands is south of the equator, e.g. -9.43), or leave it blank to auto-fill from the province.");
+    }
+    if (data.longitude < 155 || data.longitude > 171) {
+      throw new ValidationError("Longitude must be between 155 and 171 (Solomon Islands), or leave it blank to auto-fill from the province.");
+    }
+    if (data.program_type !== "business" && data.monthly_cost_target !== null) {
+      throw new ValidationError("Monthly cost target is only allowed for businesses — leave it blank when Type is 'project'.");
+    }
+    if (data.monthly_cost_target !== null && data.monthly_cost_target < 0) {
+      throw new ValidationError("Monthly cost target must be 0 or more.");
+    }
+  } else if (tableName === "team_member") {
+    if (data.is_public_contact && !data.public_email) {
+      throw new ValidationError("Public email is required when 'Show on /contact' is checked.");
+    }
+  } else if (tableName === "giving_range") {
+    if (data.min_usd < 0) throw new ValidationError("Min USD must be 0 or more.");
+    if (data.max_usd !== null && data.max_usd < data.min_usd) throw new ValidationError("Max USD must be greater than or equal to Min USD.");
+  } else if (tableName === "spending") {
+    if (data.amount_usd < 0) throw new ValidationError("Amount (USD) must be 0 or more.");
+  }
+}
+
 function friendlyPgError(err) {
   if (err?.code === "23505") return "A record with that unique value already exists.";
-  if (err?.code === "23503") return "Cannot save or delete because another record depends on this value.";
-  if (err?.code === "23514") return "Values violate a database validation rule (for example: coordinates, cost target, or required email).";
+  if (err?.code === "23503") return "Cannot save or delete because another record depends on this value (or a selected reference was not found).";
+  if (err?.code === "23514") return `One of the fields failed a database check (${err.constraint || "check constraint"}). Please double-check your numbers and required fields.`;
   return null;
 }
 
@@ -228,6 +275,8 @@ function createDataEditor({ db }) {
     const def = getTableDef(tableName);
     if (!def) return { ok: false, notFound: true };
     const data = coerceBody(def, body);
+    if (tableName === "program") await fillProgramCoords(db, data);
+    validateTableRules(tableName, data);
     if (requiresPublishPermission(def, data) && !canPublish) {
       return { ok: false, forbidden: true, error: "Only roles with publish permission can publish records." };
     }
@@ -256,6 +305,8 @@ function createDataEditor({ db }) {
     const def = getTableDef(tableName);
     if (!def) return { ok: false, notFound: true };
     const data = coerceBody(def, body);
+    if (tableName === "program") await fillProgramCoords(db, data);
+    validateTableRules(tableName, data);
     if (requiresPublishPermission(def, data) && !canPublish) {
       return { ok: false, forbidden: true, error: "Only roles with publish permission can publish records." };
     }

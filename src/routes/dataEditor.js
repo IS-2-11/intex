@@ -14,7 +14,7 @@ function createDataEditorRouter({ db, csrf }) {
 
   const notFound = (res) => res.status(404).render("errors/404", { title: "Not found", pageClass: "page-error" });
 
-  async function renderTable(res, req, tableName, { status = 200, notice = null, error = null, editId = null } = {}) {
+  async function renderTable(res, req, tableName, { status = 200, notice = null, error = null, editId = null, formValues = null } = {}) {
     const data = await editor.loadTableView(tableName);
     if (!data) return notFound(res);
     const editRow = editId ? data.rows.find((r) => r[data.def.pk] === editId) || null : null;
@@ -22,6 +22,7 @@ function createDataEditorRouter({ db, csrf }) {
       title: data.def.label,
       ...data,
       editRow,
+      formValues,
       canWrite: ["admin", "editor"].includes(req.user.role_name),
       notice,
       error,
@@ -41,10 +42,10 @@ function createDataEditorRouter({ db, csrf }) {
     try {
       const out = await editor.createRow(req.user.user_id, req.params.table, req.body, { canPublish: req.user.can_publish === true });
       if (out.notFound) return notFound(res);
-      if (out.forbidden) return renderTable(res, req, req.params.table, { status: 403, error: out.error });
+      if (out.forbidden) return renderTable(res, req, req.params.table, { status: 403, error: out.error, formValues: req.body });
       return renderTable(res, req, req.params.table, { status: 201, notice: `Record #${out.id} created.` });
     } catch (err) {
-      if (err instanceof editor.ValidationError) return renderTable(res, req, req.params.table, { status: 422, error: err.message });
+      if (err instanceof editor.ValidationError) return renderTable(res, req, req.params.table, { status: 422, error: err.message, formValues: req.body });
       throw err;
     }
   });
@@ -55,10 +56,10 @@ function createDataEditorRouter({ db, csrf }) {
     try {
       const out = await editor.updateRow(req.user.user_id, req.params.table, id, req.body, { canPublish: req.user.can_publish === true });
       if (out.notFound) return notFound(res);
-      if (out.forbidden) return renderTable(res, req, req.params.table, { status: 403, error: out.error, editId: id });
+      if (out.forbidden) return renderTable(res, req, req.params.table, { status: 403, error: out.error, editId: id, formValues: req.body });
       return renderTable(res, req, req.params.table, { notice: `Record #${id} updated.` });
     } catch (err) {
-      if (err instanceof editor.ValidationError) return renderTable(res, req, req.params.table, { status: 422, error: err.message, editId: id });
+      if (err instanceof editor.ValidationError) return renderTable(res, req, req.params.table, { status: 422, error: err.message, editId: id, formValues: req.body });
       throw err;
     }
   });
