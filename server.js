@@ -19,6 +19,8 @@ try {
 const db = createDb(config);
 const app = createApp({ config, db });
 
+app.locals.mailer.start(); // background sender for queued email (E-01)
+
 const server = app.listen(config.port, () => {
   console.log(`SR&C web app listening on port ${config.port} (${config.nodeEnv})`);
 });
@@ -26,7 +28,7 @@ const server = app.listen(config.port, () => {
 // Finish in-flight requests and close database connections when Beanstalk stops the app.
 function shutdown(signal) {
   console.log(`${signal} received, shutting down`);
-  server.close(() => db.destroy().finally(() => process.exit(0)));
+  server.close(() => app.locals.mailer.stop().then(() => db.destroy()).finally(() => process.exit(0)));
   setTimeout(() => process.exit(1), 10000).unref(); // don't hang forever
 }
 process.on("SIGTERM", () => shutdown("SIGTERM"));

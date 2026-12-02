@@ -6,6 +6,7 @@
     <div class="alert" role="alert"><p>There is only <%= adminStatus.activeAdmins %> active admin. Add a second admin so someone can reset sign-in problems if one admin is unavailable.</p></div>
   <% } %>
   <ul>
+    <li><a href="/admin/inquiries">Inquiries and replies</a></li>
     <% if (user.role_name === 'admin') { %>
       <li><a href="/admin/users">Manage staff users</a></li>
       <li><a href="/admin/audit">View the audit log</a></li>

@@ -6,11 +6,11 @@ const { loadConfig } = require("../../src/config");
 const { createDb } = require("../../src/db/knex");
 const { createApp } = require("../../app");
 
-function makeTestApp(dbEnv, overrides = {}) {
+function makeTestApp(dbEnv, overrides = {}, appOptions = {}) {
   const config = { ...loadConfig({ NODE_ENV: "test", ...dbEnv, SESSION_SECRET: "test-secret-test-secret-test-secret-1234" }), ...overrides };
   const db = createDb(config);
   const clock = { t: Date.now() };
-  const app = createApp({ config, db, now: () => clock.t, logRequests: false });
+  const app = createApp({ config, db, now: () => clock.t, logRequests: false, ...appOptions });
   return { app, db, config, clock };
 }
 

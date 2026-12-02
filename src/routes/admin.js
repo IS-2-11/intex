@@ -6,7 +6,7 @@ const { requireRole, requireCsrf } = require("../middleware/auth");
 
 const PAGE_SIZE = 50;
 
-function createAdminRouter({ db, csrf, users }) {
+function createAdminRouter({ db, csrf, users, mailer }) {
   const router = express.Router();
   const staff = requireRole("admin", "editor", "viewer");
   const adminOnly = requireRole("admin");
@@ -58,10 +58,11 @@ function createAdminRouter({ db, csrf, users }) {
   router.post("/users/:id/role", adminOnly, checkCsrf, act((req, id) => users.changeRole(req.user.user_id, id, req.body.role_id), "Role updated."));
   router.post("/users/:id/deactivate", adminOnly, checkCsrf, act((req, id) => users.setActive(req.user.user_id, id, false), "User deactivated. Any open session ends on their next click."));
   router.post("/users/:id/reactivate", adminOnly, checkCsrf, act((req, id) => users.setActive(req.user.user_id, id, true), "User reactivated."));
-  router.post("/users/:id/reset-mfa", adminOnly, checkCsrf, act((req, id) => users.resetMfa(req.user.user_id, id), "Two-step sign in reset. They will set it up again at their next sign in."));
+  router.post("/users/:id/reset-mfa", adminOnly, checkCsrf, act(async (req, id) => { await users.resetMfa(req.user.user_id, id); mailer.notifyStaff(id, "mfa_reset", req.user.user_id); }, "Two-step sign in reset. They will set it up again at their next sign in."));
   router.post("/users/:id/reset-password", adminOnly, checkCsrf, act(async (req, id) => {
     const target = await users.findById(id);
     const password = await users.resetPassword(req.user.user_id, id);
+    mailer.notifyStaff(id, "password_reset", req.user.user_id);
     return { notice: null, created: { email: target.email, password, reset: true } };
   }));
 

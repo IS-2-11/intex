@@ -22,13 +22,17 @@ const { createAdminRouter } = require("./src/routes/admin");
 const { createPasswords } = require("./src/services/passwords");
 const { createMfa } = require("./src/services/mfa");
 const { createUsers } = require("./src/services/users");
+const { createMailer } = require("./src/services/mailer");
+const { createTransport } = require("./src/services/email");
+const { createCrmRouter } = require("./src/routes/crm");
 
-function createApp({ config, db, now = () => Date.now(), logRequests = !config.isTest }) {
+function createApp({ config, db, now = () => Date.now(), logRequests = !config.isTest, transport = createTransport(config), mailer = createMailer({ db, config, transport, now }) }) {
   const app = express();
 
   app.disable("x-powered-by"); // don't advertise the framework
   app.set("db", db); // read by loadUser (src/middleware/auth.js) so other route files can reuse it
   app.set("config", config);
+  app.locals.mailer = mailer; // server.js starts its timer; tests call mailer.processQueue()
   app.set("trust proxy", config.trustProxyHops); // see config: exact number of proxies in front of us
   app.set("view engine", "ejs");
   app.set("views", path.join(__dirname, "src", "views"));
@@ -111,11 +115,12 @@ function createApp({ config, db, now = () => Date.now(), logRequests = !config.i
   app.use(sessionMiddleware);
   app.use(loadUser);
   app.use(staffCsrf({ csrf: staffCsrfInstance, now }));
-  app.use("/", createAuthRouter({ db, config, csrf: staffCsrfInstance, users, passwords, mfa }));
-  app.use("/admin", createAdminRouter({ db, csrf: staffCsrfInstance, users }));
+  app.use("/", createAuthRouter({ db, config, csrf: staffCsrfInstance, users, passwords, mfa, mailer }));
+  app.use("/admin", createAdminRouter({ db, csrf: staffCsrfInstance, users, mailer }));
+  app.use("/admin", createCrmRouter({ db, csrf: staffCsrfInstance, mailer }));
 
   app.use("/", publicRoutes);
-  app.use("/inquire", createInquiryRouter({ db, config, csrf, limiter, now }));
+  app.use("/inquire", createInquiryRouter({ db, config, csrf, limiter, now, mailer }));
 
   app.use(notFound);
   app.use(errorHandler({ isProduction: config.isProduction }));

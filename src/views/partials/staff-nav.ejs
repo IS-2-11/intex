@@ -3,6 +3,7 @@
   <div class="staff-nav__inner">
     <ul>
       <% if (user.role_name === 'field') { %><li><a href="/field">Field app</a></li><% } else { %><li><a href="/admin"<%- currentPath === '/admin' ? ' aria-current="page"' : '' %>>Staff home</a></li><% } %>
+      <% if (user.role_name !== 'field') { %><li><a href="/admin/inquiries"<%- currentPath.startsWith('/admin/inquiries') ? ' aria-current="page"' : '' %>>Inquiries</a></li><% } %>
       <% if (user.role_name === 'admin') { %>
         <li><a href="/admin/users"<%- currentPath.startsWith('/admin/users') ? ' aria-current="page"' : '' %>>Users</a></li>
         <li><a href="/admin/audit"<%- currentPath.startsWith('/admin/audit') ? ' aria-current="page"' : '' %>>Audit log</a></li>
