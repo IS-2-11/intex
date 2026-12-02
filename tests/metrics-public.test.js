@@ -175,6 +175,14 @@ test("W-03: public contacts, About details and published partners", async () => 
   assert.equal(about.status, 200);
   assert.match(about.text, /Grace Talo/);
   assert.match(about.text, /CT 134 of 2026/);
+  assert.match(about.text, /Corey and Janis Lindley/);
+  assert.ok(about.text.includes('src="/assets/about-founders.webp"'));
+  const portrait = await request(ctx.app).get("/assets/about-founders.webp");
+  assert.equal(portrait.status, 200);
+  assert.equal(portrait.headers["content-type"], "image/webp");
+  const lowDataAbout = await request(ctx.app).get("/about").set("Cookie", "srca_data_saver=1");
+  assert.match(lowDataAbout.text, /Corey and Janis Lindley/);
+  assert.doesNotMatch(lowDataAbout.text, /about-founders\.webp/);
   assert.match(about.text, /Board of directors/);
   assert.match(about.text, /Profiles will be added once the association confirms the current roster/);
   assert.match(about.text, /Public Example Partner/);

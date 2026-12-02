@@ -1,3 +1,4 @@
+<% const showPhotos = !(typeof dataSaver !== "undefined" && dataSaver); %>
 <section class="wrap about-intro" aria-labelledby="about-heading">
   <div>
     <h1 id="about-heading">About us</h1>
@@ -12,7 +13,7 @@
       <p>To improve lives through education, essential resources and meaningful jobs.</p>
     </div>
   </div>
-  <% if (!(typeof dataSaver !== 'undefined' && dataSaver)) { %>
+  <% if (showPhotos) { %>
     <figure class="about-photo">
       <img src="/assets/home.webp" alt="A blue house with a rainwater tank in the Solomon Islands" width="900" height="675">
     </figure>
@@ -24,6 +25,22 @@
   <p>Solomon Rise &amp; Care Association was established in the Solomon Islands in 2025. Its work includes school support, home repairs, clean water and sanitation, and humanitarian assistance.</p>
   <h3>Legal status</h3>
   <p>Our organization’s profile lists Solomon Rise &amp; Care Association under the Charitable Trust Act (CT 134 of 2026).</p>
+</section>
+
+<section class="wrap" aria-labelledby="founders-heading">
+  <div class="card<%= showPhotos ? " about-intro" : "" %>">
+    <div>
+      <h2 id="founders-heading">Our founders</h2>
+      <h3>Corey and Janis Lindley</h3>
+      <p>During an 18-month mission for The Church of Jesus Christ of Latter-day Saints in the Solomon Islands, Corey and Janis Lindley saw firsthand the challenges families faced. In 2025, they worked with Solomon Islanders to establish Solomon Rise &amp; Care Association. Their faith and commitment to helping families build self-reliance continue to guide their support for the association.</p>
+      <p>Corey brings experience in financial and organizational leadership. He served as chief financial officer at Nu Skin Enterprises and as chief financial officer and chief executive officer at doTERRA International. Janis has founded and supported charities, including Bridle Up Hope Mapleton, whose equine therapy program helps girls and women build confidence and practical life skills.</p>
+    </div>
+    <% if (showPhotos) { %>
+      <figure class="about-photo">
+        <img src="/assets/about-founders.webp" alt="Corey and Janis Lindley with community members on a Solomon Islands beach" width="1120" height="840" loading="lazy" decoding="async">
+      </figure>
+    <% } %>
+  </div>
 </section>
 
 <section class="wrap about-approach" aria-labelledby="approach-heading">
