@@ -1,0 +1,41 @@
+# Runs for every pull request, and again before every deployment.
+# It has no access to AWS or secrets, so it's safe for pull requests in a public repository.
+name: Tests
+
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Actions are locked to exact commits, so a changed tag can't run different code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Test the hosting test page
+        run: node --test --test-timeout=30000 infra/test-app/server.test.js
+
+      # Starts automatically once the real app adds package-lock.json.
+      - name: Test the app
+        if: hashFiles('package-lock.json') != ''
+        run: |
+          npm ci
+          npm test
+
+      - name: Check the AWS templates
+        run: |
+          python3 -m venv "$RUNNER_TEMP/lint"
+          "$RUNNER_TEMP/lint/bin/pip" install --quiet --disable-pip-version-check cfn-lint==1.61.0
+          "$RUNNER_TEMP/lint/bin/cfn-lint" -r us-east-2 -t infra/*.yaml
