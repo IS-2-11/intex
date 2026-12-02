@@ -84,10 +84,10 @@ function createReviewRouter({ db, csrf, storage, now = () => Date.now() }) {
     const photoId = parseId(req.params.photoId);
     const photo = id && photoId ? await reviews.getPhoto(id, photoId) : null;
     if (!photo) return notFound(res);
-    const body = await storage.get(photo.file_path);
-    if (!body) return notFound(res);
+    const stored = await storage.get({ key: photo.file_path });
+    if (!stored) return notFound(res);
     // Private: these may show people whose photo is not approved for the public.
-    res.set("Cache-Control", "private, no-store").type(photo.file_path.endsWith(".webp") ? "image/webp" : "image/jpeg").send(body);
+    res.set("Cache-Control", "private, no-store").type(stored.contentType).send(stored.body);
   });
 
   async function renderEdit(res, entry, { status = 200, errors = [], form } = {}) {

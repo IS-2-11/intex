@@ -3,6 +3,9 @@
 //                       (or leaves them undefined when nobody is fully signed in)
 //   requireLogin        pages: redirect to /login?next=...; paths under /api or /field/api: 401 JSON
 //   requireRole(...n)   403 (page or JSON) unless req.user.role_name is one of the names
+//   requirePublish      403 (page or JSON) unless the user's role has role.can_publish = true.
+//                       Put it on EVERY route that makes content public (publish a story, page,
+//                       program or photo), not just on the button that leads there.
 // Mount order in app.js: session -> loadUser -> routes.
 "use strict";
 
@@ -83,6 +86,16 @@ function requireRole(...roleNames) {
   };
 }
 
+// Publishing to the public site. Reads role.can_publish (loaded fresh from the database by
+// loadUser on every request) instead of a list of role names, so SRCA can change who may publish
+// by editing the role table, with no code change. Today: admin and editor yes; viewer and field no.
+function requirePublish(req, res, next) {
+  if (!req.user) return requireLogin(req, res, next);
+  if (req.user.can_publish === true) return next();
+  if (wantsJson(req)) return res.status(403).json({ error: "Not allowed" });
+  res.status(403).render("errors/403", { title: "Not allowed", pageClass: "page-error" });
+}
+
 // Per-response CSRF token for staff forms: <input type="hidden" name="_csrf" value="<%= csrfToken() %>">.
 // Reuses the cookie's token while it is fresh, so two open tabs don't invalidate each other.
 function staffCsrf({ csrf, now = () => Date.now() }) {
@@ -105,4 +118,4 @@ function requireCsrf(csrf) {
   };
 }
 
-module.exports = { createSession, loadUser, requireLogin, requireRole, staffCsrf, requireCsrf, safeNext, SESSION_COOKIE };
+module.exports = { createSession, loadUser, requireLogin, requireRole, requirePublish, staffCsrf, requireCsrf, safeNext, SESSION_COOKIE };

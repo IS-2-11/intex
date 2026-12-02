@@ -1,0 +1,162 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
+const request = require("supertest");
+const { generateSync, generateSecret } = require("otplib");
+const { startTestDatabase } = require("./helpers/testdb");
+const { makeTestApp, extractToken } = require("./helpers/app");
+const { createPasswords } = require("../src/services/passwords");
+const { createMfa } = require("../src/services/mfa");
+
+let testDb;
+let ctx;
+let staffCreds;
+let ids;
+
+test.before(async () => {
+  testDb = await startTestDatabase();
+  ctx = makeTestApp(testDb.env, { bcryptCost: 4 });
+  const passwords = createPasswords({ cost: 4 });
+  const mfa = createMfa({ key: ctx.config.mfaKey, db: ctx.db });
+  const role = await ctx.db("role").where({ role_name: "viewer" }).first("role_id");
+  const secret = generateSecret();
+  const [u] = await ctx.db("staff_user").insert({
+    email: "viewer-metrics@example.test",
+    first_name: "Vera",
+    last_name: "Viewer",
+    role_id: role.role_id,
+    password_hash: await passwords.hash("a long passphrase 123"),
+    mfa_enabled: true,
+  }).returning("user_id");
+  await ctx.db("staff_user").where({ user_id: u.user_id }).update({ mfa_secret: mfa.encrypt(secret, u.user_id) });
+  staffCreds = { userId: u.user_id, email: "viewer-metrics@example.test", password: "a long passphrase 123", secret };
+
+  const [ed] = await ctx.db("pillar").where({ slug: "education" }).select("pillar_id");
+  const [prov] = await ctx.db("province").select("province_id").limit(1);
+  const [prog] = await ctx.db("program").insert({
+    program_name: "Honiara Literacy", program_type: "project", pillar_id: ed.pillar_id,
+    description: "Reading program", province_id: prov.province_id, location_name: "Honiara",
+    latitude: -9.43, longitude: 160.0, program_status: "active",
+  }).returning("program_id");
+  const by = (table, col, name, idCol) => ctx.db(table).where({ [col]: name }).first(idCol).then((r) => r[idCol]);
+  ids = {
+    program: prog.program_id,
+    served: await by("entry_type", "type_name", "People served", "entry_type_id"),
+    peopleServed: await by("metric_type", "metric_name", "people_served", "metric_type_id"),
+    pending: await by("review_status", "status_name", "Pending", "review_status_id"),
+    approved: await by("review_status", "status_name", "Approved", "review_status_id"),
+  };
+});
+
+test.after(async () => {
+  await ctx?.app.locals.mailer?.idle();
+  ctx?.app.locals.sessionStore?.close();
+  await ctx?.db.destroy();
+  await testDb?.stop();
+});
+
+async function signInViewer() {
+  const agent = request.agent(ctx.app);
+  const loginPage = await agent.get("/login");
+  await agent.post("/login").type("form").send({
+    _csrf: extractToken(loginPage.text),
+    email: staffCreds.email,
+    password: staffCreds.password,
+  });
+  const mfaPage = await agent.get("/mfa/verify");
+  ctx.clock.t += 31000;
+  const code = generateSync({ secret: staffCreds.secret, epoch: ctx.clock.t / 1000 });
+  const done = await agent.post("/mfa/verify").type("form").send({ _csrf: extractToken(mfaPage.text), code });
+  assert.equal(done.status, 303);
+  return agent;
+}
+
+test("W-08 / P-02: cookie notice, data saver cookie, and accessibility page", async () => {
+  const agent = request.agent(ctx.app);
+  const home1 = await agent.get("/");
+  assert.equal(home1.status, 200);
+  assert.match(home1.text, /Cookie notice/);
+  assert.match(home1.text, /\/assets\/waterfront\.webp/);
+
+  const ack = await agent.post("/preferences/cookie-notice").type("form").send({ next: "/about" });
+  assert.equal(ack.status, 303);
+  assert.equal(ack.headers.location, "/about");
+
+  const ds = await agent.post("/preferences/data-saver").type("form").send({ mode: "on", next: "https://evil.example" });
+  assert.equal(ds.status, 303);
+  assert.equal(ds.headers.location, "/");
+
+  const home2 = await agent.get("/");
+  assert.doesNotMatch(home2.text, /Cookie notice/);
+  assert.doesNotMatch(home2.text, /\/assets\/waterfront\.webp/);
+  assert.match(home2.text, /Data saver: On/);
+
+  const a11y = await agent.get("/accessibility");
+  assert.equal(a11y.status, 200);
+  assert.match(a11y.text, /WCAG 2\.2/);
+});
+
+test("W-02 / P-05: public home shows ONLY approved metrics with as-of date; staff dashboard sees all counts", async () => {
+  const [pendingEntry] = await ctx.db("field_entry").insert({
+    client_uuid: crypto.randomUUID(), program_id: ids.program, entry_type_id: ids.served,
+    entry_date: "2026-12-01", location_source: "program", gps_error: "timeout",
+    recorded_by_user_id: staffCreds.userId, review_status_id: ids.pending,
+    device_created_at: new Date("2026-12-01T10:00:00Z"),
+  }).returning("entry_id");
+  await ctx.db("entry_metric").insert({ entry_id: pendingEntry.entry_id, metric_type_id: ids.peopleServed, metric_value: 999 });
+
+  const beforeApprove = await request(ctx.app).get("/");
+  assert.doesNotMatch(beforeApprove.text, /999/);
+  assert.match(beforeApprove.text, /Awaiting first approved field report/);
+
+  const [approvedEntry] = await ctx.db("field_entry").insert({
+    client_uuid: crypto.randomUUID(), program_id: ids.program, entry_type_id: ids.served,
+    entry_date: "2026-12-02", location_source: "program", gps_error: "timeout",
+    recorded_by_user_id: staffCreds.userId, review_status_id: ids.approved,
+    reviewed_by_user_id: staffCreds.userId, reviewed_at: new Date("2026-12-02T12:00:00Z"),
+    device_created_at: new Date("2026-12-02T10:00:00Z"),
+  }).returning("entry_id");
+  await ctx.db("entry_metric").insert({ entry_id: approvedEntry.entry_id, metric_type_id: ids.peopleServed, metric_value: 42 });
+
+  const afterApprove = await request(ctx.app).get("/");
+  assert.match(afterApprove.text, /42/);
+  assert.match(afterApprove.text, /As of 2026-12-02/);
+  assert.doesNotMatch(afterApprove.text, /999/);
+
+  const staff = await signInViewer();
+  const dash = await staff.get("/admin");
+  assert.equal(dash.status, 200);
+  assert.match(dash.text, /Program impact/);
+  assert.match(dash.text, /42/);
+
+  const reports = await staff.get("/admin/reports");
+  assert.equal(reports.status, 200);
+  assert.match(reports.text, /Impact by pillar/);
+  assert.match(reports.text, /Education/);
+});
+
+test("W-03: /contact lists public team contacts and /about lists leadership", async () => {
+  await ctx.db("team_member").insert([
+    {
+      first_name: "Grace", last_name: "Talo", role_title: "Country Director",
+      member_group: "leadership", bio: "Leads local operations.",
+      is_public_contact: true, contact_topics: "Partnerships", public_email: "grace@srca.example", sort_order: 1,
+    },
+    {
+      first_name: "Hidden", last_name: "Staff", role_title: "Analyst",
+      member_group: "staff", bio: "Internal", is_public_contact: false, sort_order: 2,
+    },
+  ]);
+
+  const contact = await request(ctx.app).get("/contact");
+  assert.equal(contact.status, 200);
+  assert.match(contact.text, /Grace Talo/);
+  assert.match(contact.text, /grace@srca\.example/);
+  assert.doesNotMatch(contact.text, /Hidden Staff/);
+
+  const about = await request(ctx.app).get("/about");
+  assert.equal(about.status, 200);
+  assert.match(about.text, /Grace Talo/);
+});

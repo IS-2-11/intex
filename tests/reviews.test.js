@@ -169,7 +169,7 @@ test("photos: staff only, never cached, 404 when withdrawn, missing or on anothe
   assert.match((await agents.viewer.get(`/admin/entries/${id}`)).text, /Consent is missing or withdrawn/);
   await ctx.db("photo").where({ photo_id: p.photo_id }).update({ withdrawn_at: new Date() });
   assert.equal((await agents.viewer.get(url)).status, 404);
-  await assert.rejects(storage.get("../outside"), /Bad storage key/);
+  await assert.rejects(storage.get({ key: "../outside" }), /Bad storage key/);
 });
 
 test("entries list filters by status, pillar, project and date, and ignores bad filters", async () => {

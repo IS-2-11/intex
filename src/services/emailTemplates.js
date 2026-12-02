@@ -107,4 +107,23 @@ function securityNotice({ event, firstName, baseUrl }) {
   return { subject: "Security notice for your Solomon Rise staff account", ...wrap(text, html) };
 }
 
-module.exports = { autoReply, ownerNotification, staffReply, securityNotice, NOTICES };
+function inquiryAssigned({ firstName, inquiryId, typeName, contactName, baseUrl }) {
+  const link = `${baseUrl}/admin/inquiries/${inquiryId}`;
+  const name = safeFirstName(firstName);
+  const who = cleanHeader(contactName, 120);
+  const text = [
+    name ? `Hello ${name},` : "Hello,",
+    `An inquiry (#${inquiryId}, ${cleanHeader(typeName, 40)} from ${who}) was assigned to you.`,
+    `Open it in the staff workspace: ${link}`,
+    SIGN_OFF,
+  ].join("\n\n");
+  const html = [
+    `<p>${escapeHtml(name ? `Hello ${name},` : "Hello,")}</p>`,
+    `<p>An inquiry (#${inquiryId}, ${escapeHtml(typeName)} from ${escapeHtml(who)}) was assigned to you.</p>`,
+    `<p><a href="${escapeHtml(link)}">Open inquiry #${inquiryId}</a> (staff sign-in required).</p>`,
+    `<p>${escapeHtml(SIGN_OFF)}</p>`,
+  ].join("\n");
+  return { subject: cleanHeader(`Inquiry #${inquiryId} assigned to you`, 150), ...wrap(text, html) };
+}
+
+module.exports = { autoReply, ownerNotification, staffReply, securityNotice, inquiryAssigned, NOTICES };

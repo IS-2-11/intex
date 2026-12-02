@@ -10,7 +10,8 @@ const { makeTestApp, extractToken } = require("./helpers/app");
 const { createAdmin } = require("../scripts/create-admin");
 const { createUsers } = require("../src/services/users");
 const { createPasswords } = require("../src/services/passwords");
-const { requireLogin, requireRole, safeNext } = require("../src/middleware/auth");
+const { requireLogin, requireRole, requirePublish, safeNext } = require("../src/middleware/auth");
+const { createGraderAccounts } = require("../scripts/create-grader-accounts");
 const { loadConfig } = require("../src/config");
 const { createMfa } = require("../src/services/mfa");
 
@@ -495,4 +496,88 @@ test("create-admin refuses duplicate emails and weak passwords, never stores pla
   await assert.rejects(createAdmin({ db: ctx.db, email: uniq("w"), firstName: "A", lastName: "B", password: "short", cost: 4 }), /at least 12/);
   const u = await signIn(email, "a long boot passphrase");
   assert.equal((await u.get("/admin/users")).status, 200);
+});
+
+// ---------- publish rights (role.can_publish) ----------
+test("requirePublish: admin and editor may publish; viewer and field get 403; anonymous goes to login", async () => {
+  const run = (req) => {
+    const out = {};
+    const res = { status(c) { out.status = c; return this; }, json(b) { out.body = b; return this; }, redirect(c, l) { out.status = c; out.location = l; }, render(v) { out.rendered = v; return this; } };
+    requirePublish(req, res, () => { out.next = true; });
+    return out;
+  };
+  // The rule comes from the role table, exactly as loadUser reads it.
+  const roles = Object.fromEntries((await ctx.db("role").select("role_name", "can_publish")).map((r) => [r.role_name, r.can_publish]));
+  assert.deepEqual(roles, { admin: true, editor: true, viewer: false, field: false });
+  for (const [role_name, can_publish] of Object.entries(roles)) {
+    const out = run({ originalUrl: "/admin/stories/1/publish", user: { role_name, can_publish } });
+    if (can_publish) assert.equal(out.next, true, `${role_name} may publish`);
+    else {
+      assert.equal(out.status, 403, `${role_name} may not publish`);
+      assert.equal(out.rendered, "errors/403");
+    }
+  }
+  assert.equal(run({ originalUrl: "/api/publish", user: { role_name: "viewer", can_publish: false } }).body.error, "Not allowed");
+  assert.equal(run({ originalUrl: "/admin/stories/1/publish" }).location, "/login?next=%2Fadmin%2Fstories%2F1%2Fpublish");
+  // Only a real true counts: a missing flag is not permission.
+  assert.equal(run({ originalUrl: "/admin/x", user: { role_name: "editor" } }).status, 403);
+});
+
+// ---------- grader accounts script ----------
+test("create-grader-accounts: one login per role with its own pre-enrolled MFA key that several TAs can share", async () => {
+  const opts = { db: ctx.db, mfaKey: ctx.config.mfaKey, password: PW, domain: "grader.test", cost: 4 };
+  const rows = await createGraderAccounts(opts);
+  assert.deepEqual(rows.map((r) => r.role), ["admin", "editor", "viewer", "field"]);
+  assert.equal(new Set(rows.map((r) => r.secret)).size, 4, "each account has its own key");
+  const byRole = Object.fromEntries(rows.map((r) => [r.role, r]));
+  for (const r of rows) {
+    const u = await ctx.db("staff_user as u").join("role as r", "r.role_id", "u.role_id").where("u.user_id", r.userId).first();
+    assert.equal(u.role_name, r.role);
+    assert.equal(u.email, `grader-${r.role}@grader.test`);
+    assert.equal(u.mfa_enabled, true);
+    assert.equal(u.is_active, true);
+    assert.ok(!u.mfa_secret.includes(r.secret), "key is stored encrypted");
+    assert.ok(!u.password_hash.includes(PW));
+    assert.match(r.otpauthUri, /^otpauth:\/\/totp\//);
+  }
+
+  // Password goes straight to the code step (no first-time setup page), and the key works.
+  const ta = async (role, secret = byRole[role].secret) => {
+    const agent = request.agent(ctx.app);
+    const res = await postLogin(agent, byRole[role].email, PW);
+    assert.equal(res.headers.location, "/mfa/verify");
+    ctx.clock.t += 31000;
+    const page = await agent.get("/mfa/verify");
+    const done = await agent.post("/mfa/verify").type("form").send({ _csrf: extractToken(page.text), code: generateSync({ secret, epoch: ctx.clock.t / 1000 }) });
+    return { agent, done };
+  };
+  const ta1 = await ta("admin");
+  assert.equal(ta1.done.status, 303);
+  assert.equal((await ta1.agent.get("/admin/users")).status, 200);
+  // A second TA with the same key on their own phone signs in too: nobody is locked out.
+  const ta2 = await ta("admin");
+  assert.equal(ta2.done.status, 303);
+  // Roles behave as normal for grader accounts.
+  const viewer = await ta("viewer");
+  assert.equal((await viewer.agent.get("/admin")).status, 200);
+  assert.equal((await viewer.agent.get("/admin/users")).status, 403);
+  const field = await ta("field");
+  assert.equal((await field.agent.get("/admin")).status, 403);
+  // One account's key doesn't open another account.
+  assert.equal((await ta("editor", byRole.viewer.secret)).done.status, 401);
+
+  // Running it again resets everything: old sessions end, the old key stops working.
+  const again = await createGraderAccounts({ ...opts, password: "a different long passphrase" });
+  assert.deepEqual(again.map((r) => r.userId), rows.map((r) => r.userId), "same rows are reused, not duplicated");
+  assert.equal((await ta1.agent.get("/admin/users")).status, 303, "old session ended");
+  assert.equal((await postLogin(request.agent(ctx.app), byRole.admin.email, PW)).status, 401, "old password stops working");
+
+  // Audit trail says what happened, never the password or key.
+  const logs = await ctx.db("audit_log").whereIn("record_id", rows.map((r) => r.userId)).whereRaw("details->>'event' = 'grader_account_reset'");
+  assert.equal(logs.length, 8);
+  for (const l of logs) for (const r of [...rows, ...again]) assert.ok(!JSON.stringify(l.details).includes(r.secret));
+
+  // Refuses weak passwords and a missing key, and changes nothing when it does.
+  await assert.rejects(createGraderAccounts({ ...opts, password: "short" }), /at least 12/);
+  await assert.rejects(createGraderAccounts({ ...opts, mfaKey: undefined }), /MFA key is missing/);
 });

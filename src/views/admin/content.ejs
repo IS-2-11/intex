@@ -1,0 +1,22 @@
+<section class="wrap">
+  <div class="staff-heading">
+    <h1>Site content</h1>
+    <p>Edit public page introductions, save drafts, publish updates, and restore past versions.</p>
+  </div>
+
+  <div class="table-wrap" role="region" aria-label="Editable pages" tabindex="0">
+    <table class="table">
+      <thead><tr><th scope="col">Page</th><th scope="col">Title</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
+      <tbody>
+        <% pages.forEach((p) => { %>
+          <tr>
+            <td><strong><%= p.slug %></strong><% if (p.label) { %><span class="table-meta"><%= p.label %></span><% } %></td>
+            <td><%= p.title %></td>
+            <td><span class="status-label"><%= p.status %></span></td>
+            <td><a class="btn btn--small" href="/admin/content/<%= p.slug %>">Edit / history</a></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>

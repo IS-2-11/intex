@@ -103,6 +103,9 @@ The app refuses to start in production if a required one is missing.
   `{ user_id, email, first_name, last_name, role_name, can_publish }`). Paths under `/api` and `/field/api` get JSON
   401/403; pages get a redirect to `/login?next=...` or a 403 page. `next` can only be a same-site path.
   Views can use `<%= csrfToken() %>` in a hidden `_csrf` field for any staff form.
+- **Publishing:** put `requirePublish` on **every** route that makes something public (publish a story, page,
+  program or photo). It checks `role.can_publish` from the database (admin and editor yes, viewer and field no),
+  so hiding the button is not enough and SRCA can change who publishes without a code change.
 - **Last admin rule:** the last active admin can't be deactivated or demoted. The admin pages warn while there are fewer than 2.
 - **Audit log:** `audit(db, { userId, action, tableName, recordId, details })` in `src/services/audit.js`. The
   table only allows the actions create/update/delete/publish/withdraw/export/login, so finer events (logout, mfa_reset, role_changed...) are in `details.event`.
@@ -118,6 +121,20 @@ ADMIN_EMAIL=you@example.org ADMIN_FIRST_NAME=First ADMIN_LAST_NAME=Last node scr
 ```
 
 The new admin signs in at `/login`, scans the QR code and is in. Then create the second admin under /admin/users.
+
+### Grader logins (one per role)
+
+Run this once against production before submitting (same DB_* settings, plus the SAME `MFA_ENCRYPTION_KEY`
+(or `SESSION_SECRET`) the app uses, or the codes won't match):
+
+```bash
+node scripts/create-grader-accounts.js   # asks for one password (hidden) for all four accounts
+```
+
+It creates or resets `grader-admin@srca.example`, `grader-editor@…`, `grader-viewer@…` and `grader-field@…` with
+two-step sign in already on, and prints each account's MFA key once. Put the emails, password and keys in the
+submission (never in the repo). Each TA adds the keys to their own authenticator app, so any number of TAs can
+sign in and nobody is locked out by whoever scanned first. Running it again replaces the password and keys.
 
 ## Field app (offline-first PWA at /field)
 
@@ -200,7 +217,7 @@ src/services          database work, email (email.js, emailTemplates.js, mailer.
 src/validation        form rules
 src/views, public     pages, styles, small script, fonts and images
 db/                   schema.sql, seed.sql, demo-seed.sql, RDS certificate bundle
-scripts/              dev-local.js, dev-code.js, create-admin.js
+scripts/              dev-local.js, dev-code.js, create-admin.js, create-grader-accounts.js
 tests/                automated tests
 infra/                AWS templates and the old hosting test page
 ```

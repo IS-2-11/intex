@@ -1,0 +1,16 @@
+<section class="wrap">
+  <div class="staff-heading">
+    <h1>Data tables</h1>
+    <p>Manage programs, businesses, team contacts, stories, documents, spending, and lookup lists.</p>
+  </div>
+  <ul class="grid grid--three card-list">
+    <% tables.forEach((t) => { %>
+      <li>
+        <a class="card action-card" href="/admin/data/<%= t.name %>">
+          <strong><%= t.label %></strong>
+          <span>Table: <code><%= t.name %></code> · <%= t.fieldCount %> fields</span>
+        </a>
+      </li>
+    <% }) %>
+  </ul>
+</section>

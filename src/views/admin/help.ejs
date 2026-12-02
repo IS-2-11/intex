@@ -1,0 +1,31 @@
+<section class="wrap wrap--narrow">
+  <div class="staff-heading">
+    <h1>Staff how-to guide &amp; backups</h1>
+    <p>Quick instructions for publishing content, reviewing entries, managing inquiries, withdrawing consent, and verifying backups.</p>
+  </div>
+
+  <article class="card help-card">
+    <h2>1. Publishing public content</h2>
+    <p>Only <strong>Admin</strong> and <strong>Editor</strong> accounts have publishing rights. Open <a href="/admin/content">Site content</a> to save a draft version, preview changes, restore earlier versions, or publish directly to the live site. Public numbers on the home page only include <strong>Approved</strong> field reports.</p>
+  </article>
+
+  <article class="card help-card">
+    <h2>2. Managing inquiries &amp; CSV export</h2>
+    <p>Open <a href="/admin/inquiries">Inquiries</a> to filter by status, type, pillar, owner, or 5-business-day overdue flags. Assign an owner to notify them by email, log internal notes, add additional contacts, or send replies. <strong>Admins</strong> can export the filtered list to CSV (every export is logged in the audit trail).</p>
+  </article>
+
+  <article class="card help-card">
+    <h2>3. Consent withdrawal</h2>
+    <p>If a person or guardian asks to withdraw photo or story consent, open <a href="/admin/consent">Consent</a>, search their name, and click <strong>Withdraw</strong>. Linked photos (via <code>photo_publishable</code>) and linked stories disappear from public routes immediately.</p>
+  </article>
+
+  <article class="card help-card">
+    <h2>4. Database backups &amp; restore policy (A-06 / I-06)</h2>
+    <ul>
+      <li><strong>Automated daily backups:</strong> Amazon RDS PostgreSQL 18 takes automated daily snapshots with point-in-time recovery (PITR) enabled in <code>us-east-2</code>.</li>
+      <li><strong>Photos:</strong> Field photos are stored in a private, AES-256 encrypted Amazon S3 bucket (<code>srac-prod-photos-*</code>).</li>
+      <li><strong>Verified restore test:</strong> Point-in-time recovery was tested on <code>2026-12-02</code> (<code>srac-restore-test</code>), confirming all 55 tables, lookup seeds, and live inquiries restored cleanly over TLSv1.3 before deleting the temporary instance.</li>
+      <li><strong>If a restore is needed:</strong> Contact an administrator with AWS access to restore a point-in-time snapshot, verify row counts, and swap <code>DB_HOST</code> if needed.</li>
+    </ul>
+  </article>
+</section>

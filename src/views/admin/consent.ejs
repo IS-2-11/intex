@@ -1,0 +1,74 @@
+<section class="wrap">
+  <div class="staff-heading">
+    <h1>Photo &amp; story consent</h1>
+    <p>Search recorded consents or record new paper/verbal consent. Withdrawing consent immediately hides linked photos and stories from the public site.</p>
+  </div>
+  <% if (error) { %><div class="alert" role="alert"><p><%= error %></p></div><% } %>
+  <% if (notice) { %><div class="notice" role="status"><p><%= notice %></p></div><% } %>
+
+  <form class="inline-form staff-filter" method="get" action="/admin/consent">
+    <label for="q-consent">Search person</label>
+    <input id="q-consent" name="q" type="text" value="<%= query %>" placeholder="First or last name">
+    <button class="btn btn--small" type="submit">Search</button>
+  </form>
+
+  <% if (canWrite) { %>
+    <details class="card crm-subform">
+      <summary><strong>Record new consent</strong></summary>
+      <form class="form" method="post" action="/admin/consent">
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+        <div class="field-row">
+          <div class="field"><label for="cp-first">Person first name</label><input id="cp-first" name="person_first" type="text" maxlength="80" required></div>
+          <div class="field"><label for="cp-last">Person last name</label><input id="cp-last" name="person_last" type="text" maxlength="80" required></div>
+        </div>
+        <div class="field">
+          <label for="cp-method">Consent method</label>
+          <select id="cp-method" name="consent_method" required>
+            <% methods.forEach((m) => { %><option value="<%= m %>"><%= m %></option><% }) %>
+          </select>
+        </div>
+        <label class="check-inline"><input type="checkbox" name="is_minor" value="1"> Person is under 18 (guardian required)</label>
+        <div class="field-row">
+          <div class="field"><label for="cg-first">Guardian first name</label><input id="cg-first" name="guardian_first" type="text" maxlength="80"></div>
+          <div class="field"><label for="cg-last">Guardian last name</label><input id="cg-last" name="guardian_last" type="text" maxlength="80"></div>
+        </div>
+        <div class="field"><label for="cg-rel">Guardian relationship</label><input id="cg-rel" name="guardian_relationship" type="text" maxlength="50"></div>
+        <button class="btn btn--small" type="submit">Save consent</button>
+      </form>
+    </details>
+  <% } %>
+
+  <div class="table-wrap" role="region" aria-label="Consent records" tabindex="0">
+    <table class="table">
+      <thead><tr><th scope="col">Person</th><th scope="col">Method</th><th scope="col">Minor / Guardian</th><th scope="col">Photos</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
+      <tbody>
+        <% rows.forEach((r) => { %>
+          <tr>
+            <td><strong><%= r.person_first %> <%= r.person_last %></strong><span class="table-meta">Recorded <%= new Date(r.consented_at).toISOString().slice(0, 10) %></span></td>
+            <td><%= r.consent_method %></td>
+            <td><%= r.is_minor ? `Minor (${r.guardian_first} ${r.guardian_last}${r.guardian_relationship ? ', ' + r.guardian_relationship : ''})` : 'Adult' %></td>
+            <td><%= r.photoCount %></td>
+            <td>
+              <% if (r.withdrawn_at) { %>
+                <span class="status-label status-label--warn">Withdrawn</span>
+                <span class="table-meta"><%= new Date(r.withdrawn_at).toISOString().slice(0, 10) %></span>
+              <% } else { %>
+                <span class="status-label">Active</span>
+              <% } %>
+            </td>
+            <td>
+              <% if (canWrite && !r.withdrawn_at) { %>
+                <form class="inline-form" method="post" action="/admin/consent/<%= r.consent_id %>/withdraw">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+                  <input type="hidden" name="reason" value="Withdrawn by staff">
+                  <button class="btn btn--small btn--ghost" type="submit">Withdraw</button>
+                </form>
+              <% } %>
+            </td>
+          </tr>
+        <% }) %>
+        <% if (!rows.length) { %><tr><td colspan="6">No consent records found.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</section>

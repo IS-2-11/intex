@@ -1,0 +1,80 @@
+<section class="wrap">
+  <p><a href="/admin/data">Back to all tables</a></p>
+  <h1><%= def.label %> <span class="record-id">(<code><%= tableName %></code>)</span></h1>
+  <% if (error) { %><div class="alert" role="alert"><p><%= error %></p></div><% } %>
+  <% if (notice) { %><div class="notice" role="status"><p><%= notice %></p></div><% } %>
+
+  <% if (canWrite) { %>
+    <form class="card form crm-subform" method="post" action="<%= editRow ? `/admin/data/${tableName}/${editRow[def.pk]}` : `/admin/data/${tableName}` %>">
+      <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+      <h2><%= editRow ? `Edit record #${editRow[def.pk]}` : `Add new ${def.label.toLowerCase()} record` %></h2>
+      <% def.fields.forEach((f) => {
+        const cur = editRow ? editRow[f.name] : '';
+      %>
+        <div class="field">
+          <% if (f.type === 'boolean') { %>
+            <label class="check-inline"><input type="checkbox" name="<%= f.name %>" value="1"<%- cur ? ' checked' : '' %>> <%= f.label %></label>
+          <% } else if (f.type === 'textarea') { %>
+            <label for="f-<%= f.name %>"><%= f.label %></label>
+            <textarea id="f-<%= f.name %>" name="<%= f.name %>" rows="4"<%- f.required ? ' required' : '' %>><%= cur ?? '' %></textarea>
+          <% } else if (f.type === 'select') { %>
+            <label for="f-<%= f.name %>"><%= f.label %></label>
+            <select id="f-<%= f.name %>" name="<%= f.name %>"<%- f.required ? ' required' : '' %>>
+              <% if (!f.required) { %><option value="">(none)</option><% } %>
+              <% f.options.forEach((opt) => { %><option value="<%= opt %>"<%- String(cur) === opt ? ' selected' : '' %>><%= opt %></option><% }) %>
+            </select>
+          <% } else if (f.type === 'fk') { %>
+            <label for="f-<%= f.name %>"><%= f.label %></label>
+            <select id="f-<%= f.name %>" name="<%= f.name %>"<%- f.required ? ' required' : '' %>>
+              <% if (!f.required) { %><option value="">(none)</option><% } %>
+              <% (fkLookups[f.name] || []).forEach((opt) => { %>
+                <option value="<%= opt[f.valueCol] %>"<%- Number(cur) === Number(opt[f.valueCol]) ? ' selected' : '' %>><%= opt[f.labelCol] %></option>
+              <% }) %>
+            </select>
+          <% } else { %>
+            <label for="f-<%= f.name %>"><%= f.label %></label>
+            <input id="f-<%= f.name %>" name="<%= f.name %>" type="<%= f.type === 'date' ? 'date' : f.type === 'number' ? 'number' : 'text' %>"<%- f.step ? ` step="${f.step}"` : '' %><%- f.max ? ` maxlength="${f.max}"` : '' %> value="<%= f.type === 'date' && cur ? new Date(cur).toISOString().slice(0, 10) : (cur ?? '') %>"<%- f.required ? ' required' : '' %>>
+          <% } %>
+        </div>
+      <% }) %>
+      <div class="user-actions">
+        <button class="btn" type="submit"><%= editRow ? 'Save changes' : 'Create record' %></button>
+        <% if (editRow) { %><a class="btn btn--ghost" href="/admin/data/<%= tableName %>">Cancel edit</a><% } %>
+      </div>
+    </form>
+  <% } %>
+
+  <div class="table-wrap" role="region" aria-label="<%= def.label %> records" tabindex="0">
+    <table class="table">
+      <thead>
+        <tr>
+          <th scope="col">ID</th>
+          <% def.fields.slice(0, 5).forEach((f) => { %><th scope="col"><%= f.label %></th><% }) %>
+          <% if (canWrite) { %><th scope="col">Actions</th><% } %>
+        </tr>
+      </thead>
+      <tbody>
+        <% rows.forEach((r) => { const id = r[def.pk]; %>
+          <tr>
+            <td>#<%= id %></td>
+            <% def.fields.slice(0, 5).forEach((f) => { %>
+              <td><%= String(r[f.name] ?? '').slice(0, 80) %></td>
+            <% }) %>
+            <% if (canWrite) { %>
+              <td>
+                <div class="user-actions">
+                  <a class="btn btn--small btn--ghost" href="/admin/data/<%= tableName %>?edit=<%= id %>">Edit</a>
+                  <form class="inline-form" method="post" action="/admin/data/<%= tableName %>/<%= id %>/delete">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+                    <button class="btn btn--small btn--ghost" type="submit">Delete</button>
+                  </form>
+                </div>
+              </td>
+            <% } %>
+          </tr>
+        <% }) %>
+        <% if (!rows.length) { %><tr><td colspan="<%= 2 + Math.min(5, def.fields.length) %>">No records yet.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</section>

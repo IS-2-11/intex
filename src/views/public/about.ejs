@@ -1,15 +1,22 @@
 <section class="wrap about-intro" aria-labelledby="about-heading">
   <div>
     <h1 id="about-heading">About us</h1>
-    <p class="lead">Solomon Rise &amp; Care Association partners with local communities to expand opportunities, strengthen families and build lasting self-reliance across the Solomon Islands.</p>
+    <% if (publishedAbout) { %>
+      <p class="lead"><%= publishedAbout.title %></p>
+      <p class="published-note__body"><%= publishedAbout.body %></p>
+    <% } else { %>
+      <p class="lead">Solomon Rise &amp; Care Association partners with local communities to expand opportunities, strengthen families and build lasting self-reliance across the Solomon Islands.</p>
+    <% } %>
     <div class="mission">
       <h2>Our mission</h2>
       <p>To improve lives through education, essential resources and meaningful jobs.</p>
     </div>
   </div>
-  <figure class="about-photo">
-    <img src="/assets/home.webp" alt="A blue house with a rainwater tank in the Solomon Islands" width="900" height="675">
-  </figure>
+  <% if (!(typeof dataSaver !== 'undefined' && dataSaver)) { %>
+    <figure class="about-photo">
+      <img src="/assets/home.webp" alt="A blue house with a rainwater tank in the Solomon Islands" width="900" height="675">
+    </figure>
+  <% } %>
 </section>
 
 <section class="wrap about-approach" aria-labelledby="approach-heading">
@@ -28,6 +35,20 @@
       <p>Start with the goals and priorities communities identify for themselves.</p>
     </li>
   </ul>
-  <p class="notice notice--draft" role="note">This overview is awaiting SR&amp;C’s review.</p>
-  <a class="btn" href="/inquire?from=/about">Talk to our team</a>
+
+  <% if (teamMembers.length) { %>
+    <div class="section-intro team-section"><h2 id="team-heading">Leadership &amp; team</h2></div>
+    <ul class="grid grid--three card-list">
+      <% teamMembers.forEach((m) => { %>
+        <li class="card">
+          <h3><%= m.first_name %> <%= m.last_name %></h3>
+          <p class="table-meta"><%= m.role_title %> · <%= m.member_group %></p>
+          <% if (m.bio) { %><p><%= m.bio %></p><% } %>
+        </li>
+      <% }) %>
+    </ul>
+  <% } %>
+
+  <p class="notice notice--draft" role="note">Content can be updated and published by staff from the content editor.</p>
+  <a class="btn" href="/contact">Contact our team</a>
 </section>

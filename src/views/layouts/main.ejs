@@ -1,6 +1,7 @@
 <%
   const staffLayout = Boolean(user && (pageClass === 'page-admin' || currentPath === '/account/password'));
   const authLayout = pageClass === 'page-auth' && !staffLayout;
+  const dsClass = (typeof dataSaver !== 'undefined' && dataSaver) ? ' data-saver' : '';
 %>
 <!doctype html>
 <html lang="en">
@@ -13,7 +14,7 @@
   <link rel="icon" href="/assets/brand-icon-color.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/site.css">
 </head>
-<body class="<%= pageClass %><%= staffLayout ? ' staff-layout' : '' %>">
+<body class="<%= pageClass %><%= staffLayout ? ' staff-layout' : '' %><%= dsClass %>">
   <a class="skip-link" href="#main">Skip to main content</a>
   <%- include('../partials/header', { staffLayout }) %>
   <% if (staffLayout) { %>

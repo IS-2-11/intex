@@ -1,11 +1,9 @@
-// Public (no login) pages: home, about, the Get Involved paths, and the privacy policy. They are
-// plain pages. Anything that needs the database lives in its own route file.
+// Public (no login) pages: home, about, named contacts, Get Involved paths, privacy, and accessibility.
 "use strict";
 
 const express = require("express");
+const { getPublicMetrics } = require("../services/metrics");
 
-// Content for the three Get Involved paths. Wording follows the team's approved design; the
-// "type" value pre-selects the inquiry type on the form (decision: no payments on the site).
 const PATHS = [
   {
     slug: "donors",
@@ -51,56 +49,101 @@ const PATHS = [
   },
 ];
 
-const router = express.Router();
+function createPublicRouter({ db }) {
+  const router = express.Router();
 
-router.get("/", (req, res) => {
-  res.render("public/home", {
-    title: "Empowering Solomon Islands communities",
-    description: "Solomon Rise & Care Association works with Solomon Islands communities on education, basic needs and jobs.",
-    pageClass: "page-home",
+  const publishedPage = (slug) =>
+    db("page").where({ slug, status: "published" }).first("slug", "title", "body", "published_at");
+
+  router.get("/", async (req, res) => {
+    const [metrics, publishedHome] = await Promise.all([
+      getPublicMetrics(db),
+      publishedPage("home"),
+    ]);
+    res.render("public/home", {
+      title: "Empowering Solomon Islands communities",
+      description: "Solomon Rise & Care Association works with Solomon Islands communities on education, basic needs and jobs.",
+      pageClass: "page-home",
+      metrics,
+      publishedHome,
+    });
   });
-});
 
-router.get("/about", (req, res) => {
-  res.render("public/about", {
-    title: "About us",
-    description: "About Solomon Rise & Care Association: our mission and approach.",
-    pageClass: "page-about",
+  router.get("/about", async (req, res) => {
+    const [publishedAbout, teamMembers] = await Promise.all([
+      publishedPage("about"),
+      db("team_member")
+        .orderByRaw("CASE member_group WHEN 'leadership' THEN 1 WHEN 'board' THEN 2 ELSE 3 END")
+        .orderBy("sort_order")
+        .orderBy("member_id")
+        .select("first_name", "last_name", "role_title", "member_group", "bio"),
+    ]);
+    res.render("public/about", {
+      title: "About us",
+      description: "About Solomon Rise & Care Association: our mission, leadership, and approach.",
+      pageClass: "page-about",
+      publishedAbout,
+      teamMembers,
+    });
   });
-});
 
-router.get("/get-involved", (req, res) => {
-  res.render("public/get-involved", {
-    title: "Get involved",
-    description: "Ways to partner with Solomon Rise as a donor, university or business.",
-    pageClass: "page-involved",
-    heading: "Get involved",
-    intro: "Choose the path that fits you or your organization.",
-    path: null,
-    paths: PATHS,
+  router.get("/contact", async (req, res) => {
+    const contacts = await db("team_member")
+      .where({ is_public_contact: true })
+      .orderBy("sort_order")
+      .orderBy("member_id")
+      .select("first_name", "last_name", "role_title", "contact_topics", "public_email");
+    res.render("public/contact", {
+      title: "Contact us",
+      description: "Named Solomon Rise & Care Association contacts and our online inquiry form.",
+      pageClass: "page-contact",
+      contacts,
+    });
   });
-});
 
-router.get("/get-involved/:slug", (req, res, next) => {
-  const path = PATHS.find((p) => p.slug === req.params.slug);
-  if (!path) return next(); // unknown path -> normal 404 page
-  res.render("public/get-involved", {
-    title: path.label,
-    description: path.intro,
-    pageClass: "page-involved",
-    heading: path.label,
-    intro: path.intro,
-    path,
-    paths: PATHS,
+  router.get("/get-involved", (req, res) => {
+    res.render("public/get-involved", {
+      title: "Get involved",
+      description: "Ways to partner with Solomon Rise as a donor, university or business.",
+      pageClass: "page-involved",
+      heading: "Get involved",
+      intro: "Choose the path that fits you or your organization.",
+      path: null,
+      paths: PATHS,
+    });
   });
-});
 
-router.get("/privacy", (req, res) => {
-  res.render("public/privacy", {
-    title: "Privacy policy (draft)",
-    description: "What personal information the Solomon Rise website collects, why, and your choices.",
-    pageClass: "page-privacy",
+  router.get("/get-involved/:slug", (req, res, next) => {
+    const path = PATHS.find((p) => p.slug === req.params.slug);
+    if (!path) return next();
+    res.render("public/get-involved", {
+      title: path.label,
+      description: path.intro,
+      pageClass: "page-involved",
+      heading: path.label,
+      intro: path.intro,
+      path,
+      paths: PATHS,
+    });
   });
-});
 
-module.exports = router;
+  router.get("/privacy", (req, res) => {
+    res.render("public/privacy", {
+      title: "Privacy policy (draft)",
+      description: "What personal information the Solomon Rise website collects, why, and your choices.",
+      pageClass: "page-privacy",
+    });
+  });
+
+  router.get("/accessibility", (req, res) => {
+    res.render("public/accessibility", {
+      title: "Accessibility statement",
+      description: "How Solomon Rise & Care Association works toward WCAG 2.2 AA accessibility and low-bandwidth access.",
+      pageClass: "page-accessibility",
+    });
+  });
+
+  return router;
+}
+
+module.exports = { createPublicRouter, PATHS };

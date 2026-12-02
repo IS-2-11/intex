@@ -1,0 +1,108 @@
+// P-05 (staff metrics/reports) and W-02 (public home impact numbers).
+// Public numbers ONLY ever read field_entry rows whose review_status is 'Approved'.
+"use strict";
+
+const { isOverdueInquiry } = require("./businessDays");
+
+async function getPublicMetrics(db) {
+  const [summary, metricRows, pillarRows, programRow] = await Promise.all([
+    db("field_entry as fe")
+      .join("review_status as rs", "rs.review_status_id", "fe.review_status_id")
+      .whereRaw("lower(rs.status_name) = 'approved'")
+      .select(
+        db.raw("COUNT(fe.entry_id)::int AS approved_entries"),
+        db.raw("MAX(COALESCE(fe.reviewed_at, fe.synced_at)) AS as_of")
+      )
+      .first(),
+    db("entry_metric as em")
+      .join("field_entry as fe", "fe.entry_id", "em.entry_id")
+      .join("review_status as rs", "rs.review_status_id", "fe.review_status_id")
+      .join("metric_type as mt", "mt.metric_type_id", "em.metric_type_id")
+      .whereRaw("lower(rs.status_name) = 'approved'")
+      .groupBy("mt.metric_name")
+      .select("mt.metric_name", db.raw("COALESCE(SUM(em.metric_value), 0)::numeric AS total")),
+    db("pillar as p")
+      .leftJoin("program as pr", "pr.pillar_id", "p.pillar_id")
+      .leftJoin("field_entry as fe", "fe.program_id", "pr.program_id")
+      .leftJoin("review_status as rs", "rs.review_status_id", "fe.review_status_id")
+      .leftJoin("entry_metric as em", "em.entry_id", "fe.entry_id")
+      .leftJoin("metric_type as mt", "mt.metric_type_id", "em.metric_type_id")
+      .groupBy("p.pillar_id", "p.pillar_name", "p.slug", "p.summary")
+      .orderBy("p.pillar_id")
+      .select(
+        "p.pillar_id",
+        "p.pillar_name",
+        "p.slug",
+        "p.summary",
+        db.raw("COUNT(DISTINCT CASE WHEN lower(rs.status_name) = 'approved' THEN fe.entry_id END)::int AS approved_entries"),
+        db.raw("COALESCE(SUM(CASE WHEN lower(rs.status_name) = 'approved' AND mt.metric_name = 'people_served' THEN em.metric_value ELSE 0 END), 0)::numeric AS people_served")
+      ),
+    db("program")
+      .where((q) => q.whereNull("program_status").orWhere("program_status", "active"))
+      .count({ n: "*" })
+      .first(),
+  ]);
+
+  const totals = Object.fromEntries(metricRows.map((r) => [r.metric_name, Number(r.total)]));
+  return {
+    approvedEntries: Number(summary?.approved_entries || 0),
+    peopleServed: Number(totals.people_served || 0),
+    employees: Number(totals.employees || 0),
+    activePrograms: Number(programRow?.n || 0),
+    asOfDate: summary?.as_of ? new Date(summary.as_of) : null,
+    byPillar: pillarRows.map((p) => ({
+      pillarId: p.pillar_id,
+      name: p.pillar_name,
+      slug: p.slug,
+      summary: p.summary,
+      approvedEntries: Number(p.approved_entries || 0),
+      peopleServed: Number(p.people_served || 0),
+    })),
+  };
+}
+
+async function getStaffDashboard(db, now = new Date()) {
+  const [publicMetrics, statusCounts, inquiryCounts, unanswered, monthlyRows] = await Promise.all([
+    getPublicMetrics(db),
+    db("field_entry as fe")
+      .join("review_status as rs", "rs.review_status_id", "fe.review_status_id")
+      .groupBy("rs.status_name")
+      .select("rs.status_name", db.raw("COUNT(*)::int AS n")),
+    db("inquiry").where({ is_spam: false }).count({ total: "*", replied: "first_response_at" }).first(),
+    db("inquiry").where({ is_spam: false }).whereNull("first_response_at").select("inquiry_id", "submitted_at", "first_response_at", "is_spam"),
+    db("field_entry as fe")
+      .join("review_status as rs", "rs.review_status_id", "fe.review_status_id")
+      .leftJoin("entry_metric as em", "em.entry_id", "fe.entry_id")
+      .leftJoin("metric_type as mt", "mt.metric_type_id", "em.metric_type_id")
+      .whereRaw("lower(rs.status_name) = 'approved'")
+      .where("fe.entry_date", ">=", db.raw("CURRENT_DATE - INTERVAL '6 months'"))
+      .groupByRaw("to_char(fe.entry_date, 'YYYY-MM')")
+      .orderByRaw("to_char(fe.entry_date, 'YYYY-MM') ASC")
+      .select(
+        db.raw("to_char(fe.entry_date, 'YYYY-MM') AS month"),
+        db.raw("COUNT(DISTINCT fe.entry_id)::int AS approved_entries"),
+        db.raw("COALESCE(SUM(CASE WHEN mt.metric_name = 'people_served' THEN em.metric_value ELSE 0 END), 0)::numeric AS people_served")
+      ),
+  ]);
+
+  const byStatus = Object.fromEntries(statusCounts.map((r) => [r.status_name.toLowerCase(), Number(r.n)]));
+  const inquiryTotal = Number(inquiryCounts?.total || 0);
+  const awaitingReply = inquiryTotal - Number(inquiryCounts?.replied || 0);
+  const overdueInquiries = unanswered.filter((r) => isOverdueInquiry(r, now)).length;
+
+  return {
+    ...publicMetrics,
+    pendingEntries: byStatus.pending || 0,
+    needsUpdateEntries: byStatus["needs update"] || 0,
+    inquiryTotal,
+    awaitingReply,
+    overdueInquiries,
+    monthlyTrend: monthlyRows.map((m) => ({
+      month: m.month,
+      approvedEntries: Number(m.approved_entries || 0),
+      peopleServed: Number(m.people_served || 0),
+    })),
+  };
+}
+
+module.exports = { getPublicMetrics, getStaffDashboard };

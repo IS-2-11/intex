@@ -1,12 +1,11 @@
 // Where field photos are stored. Two adapters with the same tiny interface:
-//   get(key)                         -> the bytes, or null if that object does not exist
 //   put({ key, body, contentType })  -> stores the bytes (overwriting is fine: uploads are idempotent)
+//   get({ key })                     -> reads { body, contentType } or returns null if missing
 //
 //   - S3: used when PHOTOS_BUCKET is set. Uses the EC2 instance role (no access keys anywhere) and
 //     asks S3 to encrypt the object (AES256). The bucket itself is private.
 //   - Local folder: development and tests only, outside public/ so nothing is ever served directly.
-//   - Production WITHOUT a bucket: uploads fail with a clear 503. Writing photos to an instance's
-//     disk would lose them on the next deploy and bypass the private bucket, so we refuse.
+//   - Production WITHOUT a bucket: uploads fail with a clear 503.
 "use strict";
 
 const fs = require("node:fs/promises");
@@ -19,57 +18,65 @@ class StorageUnavailableError extends Error {
   }
 }
 
+const contentTypeForKey = (key) => (String(key).toLowerCase().endsWith(".webp") ? "image/webp" : "image/jpeg");
+
 function createS3Storage({ bucket, region }) {
   let client; // created on first use so tests and local runs never load the AWS SDK
   const getClient = () => {
-    const { S3Client } = require("@aws-sdk/client-s3");
-    client ||= new S3Client({ region });
+    if (!client) {
+      const { S3Client } = require("@aws-sdk/client-s3");
+      client = new S3Client({ region });
+    }
     return client;
   };
   return {
     kind: "s3",
-    async get(key) {
-      const { GetObjectCommand } = require("@aws-sdk/client-s3");
-      try {
-        const res = await getClient().send(new GetObjectCommand({ Bucket: bucket, Key: key }));
-        return Buffer.from(await res.Body.transformToByteArray());
-      } catch (err) {
-        if (err.name === "NoSuchKey") return null;
-        throw err;
-      }
-    },
     async put({ key, body, contentType }) {
       const { PutObjectCommand } = require("@aws-sdk/client-s3");
       await getClient().send(new PutObjectCommand({
         Bucket: bucket, Key: key, Body: body, ContentType: contentType, ServerSideEncryption: "AES256",
       }));
     },
+    async get({ key }) {
+      const { GetObjectCommand } = require("@aws-sdk/client-s3");
+      try {
+        const out = await getClient().send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+        const bytes = await out.Body.transformToByteArray();
+        return { body: Buffer.from(bytes), contentType: out.ContentType || contentTypeForKey(key) };
+      } catch (err) {
+        if (err?.name === "NoSuchKey" || err?.$metadata?.httpStatusCode === 404) return null;
+        throw err;
+      }
+    },
   };
 }
 
 function createLocalStorage({ dir }) {
   const root = path.resolve(dir);
+  const resolveSafe = (key) => {
+    const target = path.resolve(root, key);
+    if (!target.startsWith(root + path.sep)) throw new Error("Bad storage key");
+    return target;
+  };
   return {
     kind: "local",
     root,
-    async get(key) {
-      const target = path.resolve(root, key);
-      if (!target.startsWith(root + path.sep)) throw new Error("Bad storage key");
-      try {
-        return await fs.readFile(target);
-      } catch (err) {
-        if (err.code === "ENOENT") return null;
-        throw err;
-      }
-    },
     async put({ key, body }) {
-      const target = path.resolve(root, key);
-      // Keys are built by the server from validated UUIDs, but never trust that blindly.
-      if (!target.startsWith(root + path.sep)) throw new Error("Bad storage key");
+      const target = resolveSafe(key);
       await fs.mkdir(path.dirname(target), { recursive: true });
       const tmp = `${target}.${process.pid}.tmp`;
       await fs.writeFile(tmp, body);
       await fs.rename(tmp, target); // atomic: a half-written photo is never visible
+    },
+    async get({ key }) {
+      const target = resolveSafe(key);
+      try {
+        const body = await fs.readFile(target);
+        return { body, contentType: contentTypeForKey(key) };
+      } catch (err) {
+        if (err?.code === "ENOENT") return null;
+        throw err;
+      }
     },
   };
 }
@@ -77,10 +84,10 @@ function createLocalStorage({ dir }) {
 function createUnavailableStorage(reason) {
   return {
     kind: "unavailable",
-    async get() {
+    async put() {
       throw new StorageUnavailableError(reason);
     },
-    async put() {
+    async get() {
       throw new StorageUnavailableError(reason);
     },
   };
@@ -93,7 +100,6 @@ function createPhotoStorage(config) {
   return createLocalStorage({ dir: localDir });
 }
 
-// Object key for a photo, e.g. field/2026/12/<uuid>.webp. Year/month come from when the entry synced.
 function photoKey(photoUuid, mime, date = new Date()) {
   const ext = mime === "image/webp" ? "webp" : "jpg";
   const yyyy = String(date.getUTCFullYear());

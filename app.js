@@ -14,9 +14,10 @@ const { createCsrf } = require("./src/middleware/csrf");
 const { createRateLimiter } = require("./src/middleware/rateLimit");
 const { notFound, errorHandler } = require("./src/middleware/errors");
 const { createHealthRouter } = require("./src/routes/health");
-const publicRoutes = require("./src/routes/public");
+const { createPublicRouter } = require("./src/routes/public");
 const { createInquiryRouter } = require("./src/routes/inquiry");
 const { createSession, loadUser, staffCsrf, requireRole } = require("./src/middleware/auth");
+const { readPreferences, createPreferencesRouter } = require("./src/middleware/preferences");
 const { createAuthRouter } = require("./src/routes/auth");
 const { createAdminRouter } = require("./src/routes/admin");
 const { createPasswords } = require("./src/services/passwords");
@@ -28,18 +29,23 @@ const { createMailer } = require("./src/services/mailer");
 const { createTransport } = require("./src/services/email");
 const { createCrmRouter } = require("./src/routes/crm");
 const { createReviewRouter } = require("./src/routes/reviews");
+const { createGeocoder } = require("./src/services/geocode");
+const { createContentRouter } = require("./src/routes/content");
+const { createConsentAdminRouter, createPublicPhotoRouter } = require("./src/routes/consent");
+const { createDataEditorRouter } = require("./src/routes/dataEditor");
 
 // Field app access: signed-in staff with the field, admin or editor role. requireRole sends pages to
 // /login?next=... and answers 401/403 JSON under /field/api (the phone shows "sign in again" on 401).
 const FIELD_ROLES = ["field", "admin", "editor"];
 
-// fieldGuards / photoStorage / transport / mailer can be replaced in tests.
+// fieldGuards / photoStorage / transport / mailer / geocoder can be replaced in tests.
 function createApp({
   config, db, now = () => Date.now(), logRequests = !config.isTest,
   fieldGuards = { guardPage: requireRole(...FIELD_ROLES), guardApi: requireRole(...FIELD_ROLES) },
   photoStorage = createPhotoStorage(config),
   transport = createTransport(config),
   mailer = createMailer({ db, config, transport, now }),
+  geocoder = createGeocoder(config.geocode || {}),
 }) {
   const app = express();
 
@@ -112,8 +118,10 @@ function createApp({
   });
 
   app.use(parseCookies);
+  app.use(readPreferences);
   // Small body limit: the form is a few KB. A bigger POST is rejected (413) before it is parsed.
   app.use(express.urlencoded({ extended: false, limit: "32kb", parameterLimit: 100 }));
+  app.use("/preferences", createPreferencesRouter({ isProduction: config.isProduction }));
 
   const csrf = createCsrf({ secret: config.sessionSecret, secure: config.isProduction, now });
   const limiter = createRateLimiter({ ...config.inquiryRateLimit, now });
@@ -130,13 +138,17 @@ function createApp({
   app.use(loadUser);
   app.use(staffCsrf({ csrf: staffCsrfInstance, now }));
   app.use("/", createAuthRouter({ db, config, csrf: staffCsrfInstance, users, passwords, mfa, mailer }));
-  app.use("/admin", createAdminRouter({ db, csrf: staffCsrfInstance, users, mailer }));
-  app.use("/admin", createCrmRouter({ db, csrf: staffCsrfInstance, mailer }));
+  app.use("/admin", createAdminRouter({ db, csrf: staffCsrfInstance, users, mailer, now }));
+  app.use("/admin", createCrmRouter({ db, csrf: staffCsrfInstance, mailer, now }));
   app.use("/admin", createReviewRouter({ db, csrf: staffCsrfInstance, storage: photoStorage, now }));
+  app.use("/admin", createContentRouter({ db, csrf: staffCsrfInstance }));
+  app.use("/admin", createConsentAdminRouter({ db, csrf: staffCsrfInstance }));
+  app.use("/admin", createDataEditorRouter({ db, csrf: staffCsrfInstance }));
 
-  app.use("/", publicRoutes);
+  app.use("/", createPublicRouter({ db }));
+  app.use("/photos", createPublicPhotoRouter({ db, storage: photoStorage }));
   app.use("/inquire", createInquiryRouter({ db, config, csrf, limiter, now, mailer }));
-  app.use("/field", createFieldRouter({ db, config, storage: photoStorage, ...fieldGuards, now }));
+  app.use("/field", createFieldRouter({ db, config, storage: photoStorage, geocoder, ...fieldGuards, now }));
 
   app.use(notFound);
   app.use(errorHandler({ isProduction: config.isProduction }));

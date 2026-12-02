@@ -313,3 +313,16 @@ textarea { resize: vertical; min-height: 9rem; }
 }
 
 @media (forced-colors: active) { select { appearance: auto; background-image: none; } }
+
+.cookie-banner { max-width: 72rem; margin: 1rem auto 0; padding: .85rem 1rem; border-top: 1px solid #2b5469; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; font-size: .92rem; }
+.cookie-banner p { margin: 0; }
+.shore-photo--saved { background: linear-gradient(135deg, #082E47, #0c445c); }
+.wrap--impact { padding-bottom: 0; }
+.published-note { margin-top: 1rem; }
+.published-note__body { white-space: pre-wrap; margin: 0; }
+.contact-cta, .team-section, .help-card { margin-top: 1.4rem; }
+.crm-controls { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin-bottom: 1rem; }
+.crm-subform { margin: 1rem 0 1.4rem; }
+.check-inline { display: inline-flex; align-items: center; gap: .4rem; font-weight: 600; }
+.status-label--warn { background: #fbe4e1; color: #8c2318; }
+
