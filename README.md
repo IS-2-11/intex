@@ -84,6 +84,42 @@ ADMIN_EMAIL=you@example.org ADMIN_FIRST_NAME=First ADMIN_LAST_NAME=Last node scr
 
 The new admin signs in at `/login`, scans the QR code and is in. Then create the second admin under /admin/users.
 
+| `PHOTOS_BUCKET` | Name of the private S3 bucket for field photos. The app uses the server's AWS role (no keys). **Without it, photo uploads in production answer 503**; in development they go to a local folder. |
+| `PHOTOS_LOCAL_DIR` | Development only: folder for photos when there is no bucket (default `var/photos/`, ignored by Git). |
+| `AWS_REGION` | Region of the photo bucket (defaults to `us-east-2`). |
+| `TRUST_PROXY_HOPS` | Proxies in front of the app. Defaults to 2 in production (load balancer + nginx) and 0 locally. |
+
+## Field app (offline-first PWA at /field)
+
+Field staff record visits, numbers, GPS and photos on a phone with poor internet. It is plain
+JavaScript (no framework) served by the same app. Source: `src/field/static/` (screens, IndexedDB,
+GPS, photo resizing, sync), `src/field/sw.js` (service worker), `src/routes/field.js` (API),
+`src/services/fieldEntries.js`, `src/validation/fieldEntry.js`, `src/services/photoStorage.js`.
+
+- **Offline:** the service worker keeps the app files and the page after the first online visit.
+  Entries, photos and consent are saved in the phone's IndexedDB as the worker types. The list of
+  projects, entry types and numbers comes from `GET /field/api/lookups` and is cached on the phone.
+- **Sync (no lost or duplicated entries):** each entry has a `client_uuid` and each photo a
+  `photo_uuid` made on the phone. `POST /field/api/entries` saves the entry, its numbers, photo
+  records and consent records in ONE transaction and answers the same way if it is repeated.
+  `PUT /field/api/photos/:photo_uuid` uploads one whole photo (WebP or JPEG, max 3 MB, checked by its
+  first bytes), after its entry is confirmed. The phone deletes its full-size photo only after the
+  server confirms it, and keeps a ~10 KB thumbnail. It sends on app open, when the connection returns,
+  on the "Send now" button and on a timer (2 s, 4 s ... 5 min while failing, every 30 s otherwise).
+- **Conflicts (F-06, server half):** an entry sent with a `base_version` older than the server's `version_no` is kept as an `entry_version` row with `is_conflict = true` (once, never overwriting). The phone does not edit sent entries yet, so nothing sends `base_version` today.
+- **Photos:** resized on the phone to at most 2560 px WebP (JPEG if the browser cannot make WebP).
+  A photo with people needs a consent record per person (guardian name and relationship for under 18).
+  Photos are stored in S3 (`PHOTOS_BUCKET`, AES-256, key `field/<yyyy>/<mm>/<photo_uuid>.webp`).
+- **Who:** `recorded_by_user_id` always comes from the signed-in user, never from the phone.
+  Until the login is merged, `src/middleware/fieldGuard.js` is a fail-closed placeholder (nobody gets in).
+  `createApp` takes `fieldGuards` to swap in the real `requireRole`.
+- **CSRF:** API writes need the header `X-Requested-With: srca-field` and a JSON/image body, and are
+  refused if the browser says the request is cross-site. A page on another site cannot add that header
+  (no CORS is enabled). We did not use the form token of `/inquire` because it would expire while a phone is offline.
+- **Size budget (F-07):** `tests/field-shell.test.js` measures the first load (page, CSS, scripts,
+  manifest, icons, compressed) and fails over 150 KB (the project limit is 1 MB). It is about 27 KB.
+- **Try it by hand:** [`docs/field-offline-test.md`](docs/field-offline-test.md) is the offline acceptance test checklist.
+
 ## How the database is set up
 
 The app **never** creates or changes tables (the `srac_app` login can't). Someone with the

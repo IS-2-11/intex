@@ -16,14 +16,25 @@ const { notFound, errorHandler } = require("./src/middleware/errors");
 const { createHealthRouter } = require("./src/routes/health");
 const publicRoutes = require("./src/routes/public");
 const { createInquiryRouter } = require("./src/routes/inquiry");
-const { createSession, loadUser, staffCsrf } = require("./src/middleware/auth");
+const { createSession, loadUser, staffCsrf, requireRole } = require("./src/middleware/auth");
 const { createAuthRouter } = require("./src/routes/auth");
 const { createAdminRouter } = require("./src/routes/admin");
 const { createPasswords } = require("./src/services/passwords");
 const { createMfa } = require("./src/services/mfa");
 const { createUsers } = require("./src/services/users");
+const { createFieldRouter } = require("./src/routes/field");
+const { createPhotoStorage } = require("./src/services/photoStorage");
 
-function createApp({ config, db, now = () => Date.now(), logRequests = !config.isTest }) {
+// Field app access: signed-in staff with the field, admin or editor role. requireRole sends pages to
+// /login?next=... and answers 401/403 JSON under /field/api (the phone shows "sign in again" on 401).
+const FIELD_ROLES = ["field", "admin", "editor"];
+
+// fieldGuards / photoStorage can be replaced in tests.
+function createApp({
+  config, db, now = () => Date.now(), logRequests = !config.isTest,
+  fieldGuards = { guardPage: requireRole(...FIELD_ROLES), guardApi: requireRole(...FIELD_ROLES) },
+  photoStorage = createPhotoStorage(config),
+}) {
   const app = express();
 
   app.disable("x-powered-by"); // don't advertise the framework
@@ -116,6 +127,7 @@ function createApp({ config, db, now = () => Date.now(), logRequests = !config.i
 
   app.use("/", publicRoutes);
   app.use("/inquire", createInquiryRouter({ db, config, csrf, limiter, now }));
+  app.use("/field", createFieldRouter({ db, config, storage: photoStorage, ...fieldGuards, now }));
 
   app.use(notFound);
   app.use(errorHandler({ isProduction: config.isProduction }));
