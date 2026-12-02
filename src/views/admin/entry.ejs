@@ -1,0 +1,61 @@
+<section class="wrap">
+  <p><a href="/admin/review">Back to review queue</a></p>
+  <h1><%= entry.type_name %> <span class="record-id">#<%= entry.entry_id %></span></h1>
+  <% if (error) { %><div class="alert" role="alert"><p><%= error %></p></div><% } %>
+  <% if (notice) { %><div class="notice" role="status"><p><%= notice %></p></div><% } %>
+  <p><span class="status-label"><%= entry.status_name %></span>
+    <% if (entry.reviewed_at) { %><span class="table-meta">Reviewed by <%= entry.reviewer_first %> <%= entry.reviewer_last %>, <%= new Date(entry.reviewed_at).toISOString().slice(0, 16).replace('T', ' ') %> UTC</span><% } %></p>
+  <% if (entry.review_note) { %><div class="notice"><p><strong>Note to field worker:</strong> <%= entry.review_note %></p></div><% } %>
+
+  <div class="inquiry-details">
+    <section class="card">
+      <h2>Visit</h2>
+      <dl>
+        <dt>Project or business</dt><dd><%= entry.program_name %></dd>
+        <dt>Pillar</dt><dd><%= entry.pillar_name %></dd>
+        <dt>Date</dt><dd><%= entry.entry_date %></dd>
+        <dt>Recorded by</dt><dd><%= entry.first_name %> <%= entry.last_name %></dd>
+        <dt>Received (UTC)</dt><dd><%= new Date(entry.synced_at).toISOString().slice(0, 16).replace('T', ' ') %></dd>
+        <dt>Place</dt>
+        <dd><% if (entry.location_source === 'gps') { %><%= entry.place_name ? entry.place_name + ': ' : '' %><%= entry.latitude %>, <%= entry.longitude %> (within <%= Number(entry.gps_accuracy_m) %> m)
+          <br><a href="https://www.openstreetmap.org/?mlat=<%= entry.latitude %>&amp;mlon=<%= entry.longitude %>#map=15/<%= entry.latitude %>/<%= entry.longitude %>" target="_blank" rel="noopener noreferrer">View on a map (opens a new tab)</a>
+          <% } else { %><%= entry.location_name %> (project's place; GPS: <%= entry.gps_error.replace(/_/g, ' ') %>)<% } %></dd>
+      </dl>
+    </section>
+    <section class="card">
+      <h2>Results</h2>
+      <% if (entry.metrics.length) { %><dl><% entry.metrics.forEach((m) => { const name = m.metric_name.replace(/_/g, ' '); %><dt><%= name[0].toUpperCase() + name.slice(1) %></dt><dd><%= Number(m.metric_value).toLocaleString('en') %> <%= m.unit %></dd><% }) %></dl><% } else { %><p>No numbers for this kind of entry.</p><% } %>
+      <h3>Note</h3>
+      <% if (entry.note) { %><blockquote class="inquiry-message"><%= entry.note %></blockquote><% } else { %><p>No note.</p><% } %>
+    </section>
+  </div>
+
+  <% if (entry.photos.length) { %>
+    <h2>Photos and consent</h2>
+    <ul class="grid grid--three card-list">
+      <% entry.photos.forEach((p, i) => { %>
+        <li class="card entry-photo">
+          <% if (p.upload_status === 'uploaded') { %><img src="/admin/entries/<%= entry.entry_id %>/photos/<%= p.photo_id %>" alt="<%= p.alt_text || 'Field photo ' + (i + 1) %>" loading="lazy"><% } else { %><p>Photo <%= i + 1 %> has not arrived yet.</p><% } %>
+          <p><%= p.shows_minor ? 'Shows a child' : p.shows_people ? 'Shows people' : 'No people' %></p>
+          <% if (p.consentMissing) { %><p class="field__error">Consent is missing or withdrawn. This photo will stay off the public site.</p><% } %>
+          <% p.consents.forEach((c) => { %><p><%= c.person_first %> <%= c.person_last %>: <%= c.withdrawn_at ? 'consent withdrawn' : c.consent_method + ' consent' %><% if (c.is_minor) { %> (guardian <%= c.guardian_first %> <%= c.guardian_last %>)<% } %></p><% }) %>
+        </li>
+      <% }) %>
+    </ul>
+  <% } %>
+
+  <% if (canReview) { %>
+    <h2>Decide</h2>
+    <form class="card form" method="post" action="/admin/review/<%= entry.entry_id %>/approve">
+      <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+      <input type="hidden" name="version" value="<%= entry.version_no %>">
+      <div class="field"><label for="note">Note to the field worker</label><textarea id="note" name="note" rows="4" maxlength="<%= NOTE_MAX %>" aria-describedby="note-hint"><%= note %></textarea></div>
+      <p class="form__hint" id="note-hint">Required when you request changes.</p>
+      <div class="user-actions">
+        <button class="btn" type="submit">Approve</button>
+        <button class="btn btn--outline" type="submit" formaction="/admin/review/<%= entry.entry_id %>/request-changes">Request changes</button>
+      </div>
+    </form>
+  <% } %>
+  <% if (canEdit) { %><p><a href="/admin/entries/<%= entry.entry_id %>/edit">Edit this entry</a></p><% } %>
+</section>

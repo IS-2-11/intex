@@ -28,6 +28,7 @@ const { createPhotoStorage } = require("./src/services/photoStorage");
 const { createMailer } = require("./src/services/mailer");
 const { createTransport } = require("./src/services/email");
 const { createCrmRouter } = require("./src/routes/crm");
+const { createReviewRouter } = require("./src/routes/reviews");
 const { createGeocoder } = require("./src/services/geocode");
 const { createContentRouter } = require("./src/routes/content");
 const { createConsentAdminRouter, createPublicPhotoRouter } = require("./src/routes/consent");
@@ -139,6 +140,7 @@ function createApp({
   app.use("/", createAuthRouter({ db, config, csrf: staffCsrfInstance, users, passwords, mfa, mailer }));
   app.use("/admin", createAdminRouter({ db, csrf: staffCsrfInstance, users, mailer, now }));
   app.use("/admin", createCrmRouter({ db, csrf: staffCsrfInstance, mailer, now }));
+  app.use("/admin", createReviewRouter({ db, csrf: staffCsrfInstance, storage: photoStorage, now }));
   app.use("/admin", createContentRouter({ db, csrf: staffCsrfInstance }));
   app.use("/admin", createConsentAdminRouter({ db, csrf: staffCsrfInstance }));
   app.use("/admin", createDataEditorRouter({ db, csrf: staffCsrfInstance }));

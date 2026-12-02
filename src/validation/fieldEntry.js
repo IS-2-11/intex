@@ -196,4 +196,4 @@ function validatePhoto(p, i, seen, bad, nowMs) {
   };
 }
 
-module.exports = { validateEntry, UUID_RE, ENTRY_TYPE_METRICS, MAX_PHOTO_BYTES, MAX_PHOTOS, PHOTO_MIMES };
+module.exports = { validateEntry, validDate, latestAllowedDate, MAX_METRIC, UUID_RE, ENTRY_TYPE_METRICS, MAX_PHOTO_BYTES, MAX_PHOTOS, PHOTO_MIMES };

@@ -164,7 +164,7 @@ ul { padding-left: 1.2rem; }
 .field[hidden], .org-fields[hidden] { display: none; }
 .field-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .field > label, legend { font-weight: 700; }
-input[type="text"], input[type="email"], input[type="tel"], input[type="password"], select, textarea {
+input[type="text"], input[type="email"], input[type="tel"], input[type="date"], input[type="password"], select, textarea {
   width: 100%; min-height: 2.9rem; padding: .63rem .78rem; border: 1px solid var(--control-line); border-radius: .5rem; background: #fff; color: var(--ink); font: inherit;
 }
 select {
@@ -256,6 +256,11 @@ textarea { resize: vertical; min-height: 9rem; }
 .inquiry-message { margin: .5rem 0 0; padding: .65rem .8rem; border-left: .25rem solid var(--teal); background: var(--mist); white-space: pre-wrap; overflow-wrap: anywhere; }
 .user-actions { display: flex; flex-wrap: wrap; gap: .4rem .8rem; align-items: center; }
 .user-actions select { padding-block: .35rem; }
+.entry-filter { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr)); align-items: end; gap: .7rem; }
+.review-tabs { display: flex; flex-wrap: wrap; gap: .3rem 1.1rem; margin-bottom: .95rem; }
+.review-tabs a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.review-tabs a[aria-current] { color: var(--navy); font-weight: 700; text-decoration-thickness: .2rem; }
+.entry-photo img { display: block; width: 100%; height: auto; margin-bottom: .6rem; border-radius: .4rem; }
 .pager { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; margin-top: .9rem; }
 
 @media (max-width: 620px) {

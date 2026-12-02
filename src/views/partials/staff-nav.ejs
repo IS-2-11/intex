@@ -3,6 +3,8 @@
   const roleLabel = { admin: 'Administrator', editor: 'Editor', viewer: 'Viewer', field: 'Field staff' };
   const links = role === 'field' ? [['/field', 'Field app']] : [
     ['/admin', 'Overview'],
+    ['/admin/review', 'Review queue'],
+    ['/admin/entries', 'Field entries'],
     ['/admin/reports', 'Impact reports'],
     ['/admin/inquiries', 'Inquiries'],
     ['/admin/content', 'Site content'],
