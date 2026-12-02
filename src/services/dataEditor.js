@@ -22,6 +22,8 @@ const PROVINCE_COORDS = {
 const TABLES = {
   program: {
     label: "Programs & Businesses",
+    group: "common",
+    description: "Projects and social businesses shown on the public site and in the field app.",
     pk: "program_id",
     publishField: { name: "is_published", value: true },
     fields: [
@@ -41,6 +43,8 @@ const TABLES = {
   },
   team_member: {
     label: "Team & Named Contacts",
+    group: "common",
+    description: "Staff, leadership, and board bios, plus who appears on the Contact page.",
     pk: "member_id",
     fields: [
       { name: "first_name", label: "First name", type: "text", required: true, max: 80 },
@@ -56,6 +60,8 @@ const TABLES = {
   },
   organization: {
     label: "Organizations",
+    group: "common",
+    description: "Partner organizations and donor groups linked to SRCA.",
     pk: "organization_id",
     fields: [
       { name: "org_name", label: "Organization name", type: "text", required: true, max: 150 },
@@ -65,6 +71,8 @@ const TABLES = {
   },
   story: {
     label: "Stories",
+    group: "common",
+    description: "Community stories tied to programs (requires publish permission to make live).",
     pk: "story_id",
     publishField: { name: "status", value: "published" },
     fields: [
@@ -76,6 +84,8 @@ const TABLES = {
   },
   document: {
     label: "Accountability Documents",
+    group: "common",
+    description: "Annual reports, budgets, and governance documents.",
     pk: "document_id",
     publishField: { name: "is_published", value: true },
     fields: [
@@ -88,6 +98,8 @@ const TABLES = {
   },
   spending: {
     label: "Annual Spending",
+    group: "common",
+    description: "Financial breakdown figures shown on transparency and impact pages.",
     pk: "spending_id",
     fields: [
       { name: "fiscal_year", label: "Fiscal year", type: "number", required: true, step: "1" },
@@ -98,6 +110,8 @@ const TABLES = {
   },
   pillar: {
     label: "Pillars",
+    group: "lookup",
+    description: "Core mission pillars and their public summaries and goals.",
     pk: "pillar_id",
     fields: [
       { name: "pillar_name", label: "Name", type: "text", required: true, max: 60 },
@@ -106,20 +120,48 @@ const TABLES = {
       { name: "goals", label: "Goals", type: "textarea", required: true, max: 1000 },
     ],
   },
-  province: { label: "Provinces", pk: "province_id", fields: [{ name: "province_name", label: "Province name", type: "text", required: true, max: 60 }] },
+  province: {
+    label: "Provinces",
+    group: "lookup",
+    description: "Solomon Islands provinces listed in program forms.",
+    pk: "province_id",
+    fields: [{ name: "province_name", label: "Province name", type: "text", required: true, max: 60 }],
+  },
   country: {
     label: "Countries",
+    group: "lookup",
+    description: "Countries available on inquiry and donor forms.",
     pk: "country_id",
     fields: [
       { name: "country_name", label: "Country name", type: "text", required: true, max: 80 },
       { name: "iso_code", label: "ISO-2 code", type: "text", required: true, max: 2 },
     ],
   },
-  org_type: { label: "Organization Types", pk: "org_type_id", fields: [{ name: "type_name", label: "Type name", type: "text", required: true, max: 40 }] },
-  inquiry_type: { label: "Inquiry Types", pk: "inquiry_type_id", fields: [{ name: "type_name", label: "Type name", type: "text", required: true, max: 40 }] },
-  support_type: { label: "Support Types", pk: "support_type_id", fields: [{ name: "support_name", label: "Support name", type: "text", required: true, max: 40 }] },
+  org_type: {
+    label: "Organization Types",
+    group: "lookup",
+    description: "Categories for partner and donor organizations.",
+    pk: "org_type_id",
+    fields: [{ name: "type_name", label: "Type name", type: "text", required: true, max: 40 }],
+  },
+  inquiry_type: {
+    label: "Inquiry Types",
+    group: "lookup",
+    description: "Categories on the public inquiry form.",
+    pk: "inquiry_type_id",
+    fields: [{ name: "type_name", label: "Type name", type: "text", required: true, max: 40 }],
+  },
+  support_type: {
+    label: "Support Types",
+    group: "lookup",
+    description: "Ways visitors can choose to support SRCA.",
+    pk: "support_type_id",
+    fields: [{ name: "support_name", label: "Support name", type: "text", required: true, max: 40 }],
+  },
   giving_range: {
     label: "Giving Ranges",
+    group: "lookup",
+    description: "Donation amount brackets on the inquiry form.",
     pk: "giving_range_id",
     fields: [
       { name: "range_label", label: "Label", type: "text", required: true, max: 40 },
@@ -129,29 +171,69 @@ const TABLES = {
   },
   crm_status: {
     label: "CRM Statuses",
+    group: "lookup",
+    description: "Status steps used when tracking inquiries.",
     pk: "status_id",
     fields: [
       { name: "status_name", label: "Status name", type: "text", required: true, max: 40 },
       { name: "sort_order", label: "Sort order", type: "number", required: true, step: "1" },
     ],
   },
-  contact_type: { label: "Contact Types", pk: "contact_type_id", fields: [{ name: "type_name", label: "Type name", type: "text", required: true, max: 40 }] },
-  entry_type: { label: "Field Entry Types", pk: "entry_type_id", fields: [{ name: "type_name", label: "Type name", type: "text", required: true, max: 40 }] },
-  review_status: { label: "Review Statuses", pk: "review_status_id", fields: [{ name: "status_name", label: "Status name", type: "text", required: true, max: 40 }] },
+  contact_type: {
+    label: "Contact Types",
+    group: "lookup",
+    description: "Labels for how staff follow up on an inquiry.",
+    pk: "contact_type_id",
+    fields: [{ name: "type_name", label: "Type name", type: "text", required: true, max: 40 }],
+  },
+  entry_type: {
+    label: "Field Entry Types",
+    group: "lookup",
+    description: "Types of reports staff can submit in the field app.",
+    pk: "entry_type_id",
+    fields: [{ name: "type_name", label: "Type name", type: "text", required: true, max: 40 }],
+  },
+  review_status: {
+    label: "Review Statuses",
+    group: "lookup",
+    description: "Approval statuses used in the report review queue.",
+    pk: "review_status_id",
+    fields: [{ name: "status_name", label: "Status name", type: "text", required: true, max: 40 }],
+  },
   metric_type: {
     label: "Metric Types",
+    group: "lookup",
+    description: "Measurements tracked in field reports and impact summaries.",
     pk: "metric_type_id",
     fields: [
       { name: "metric_name", label: "Metric name", type: "text", required: true, max: 40 },
       { name: "unit", label: "Unit", type: "text", required: true, max: 30 },
     ],
   },
-  doc_type: { label: "Document Types", pk: "doc_type_id", fields: [{ name: "type_name", label: "Type name", type: "text", required: true, max: 40 }] },
-  email_type: { label: "Email Types", pk: "email_type_id", fields: [{ name: "type_name", label: "Type name", type: "text", required: true, max: 40 }] },
+  doc_type: {
+    label: "Document Types",
+    group: "lookup",
+    description: "Categories for accountability documents.",
+    pk: "doc_type_id",
+    fields: [{ name: "type_name", label: "Type name", type: "text", required: true, max: 40 }],
+  },
+  email_type: {
+    label: "Email Types",
+    group: "lookup",
+    description: "Email categories recorded in notification logs.",
+    pk: "email_type_id",
+    fields: [{ name: "type_name", label: "Type name", type: "text", required: true, max: 40 }],
+  },
 };
 
 function listTables() {
-  return Object.entries(TABLES).map(([name, def]) => ({ name, label: def.label, fieldCount: def.fields.length }));
+  return Object.entries(TABLES).map(([name, def]) => ({
+    name,
+    label: def.label,
+    group: def.group,
+    description: def.description,
+    fieldCount: def.fields.length,
+  }));
 }
 
 function getTableDef(tableName) {

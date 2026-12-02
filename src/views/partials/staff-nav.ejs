@@ -1,22 +1,56 @@
 <%
   const role = user.role_name;
   const roleLabel = { admin: 'Administrator', editor: 'Editor', viewer: 'Viewer', field: 'Field staff' };
-  const links = role === 'field' ? [['/field', 'Field app']] : [
-    ['/admin', 'Overview'],
-    ['/admin/review', 'Review queue'],
-    ['/admin/entries', 'Field entries'],
-    ['/admin/reports', 'Impact reports'],
-    ['/admin/inquiries', 'Inquiries'],
-    ['/admin/data/program', 'Programs'],
-    ['/admin/content', 'Site content'],
-    ['/admin/consent', 'Consent'],
-    ['/admin/data', 'Data tables'],
-    ['/admin/help', 'Help & backups'],
-    ...(role === 'admin' ? [['/admin/users', 'Staff users'], ['/admin/audit', 'Audit log']] : []),
-    ...(['admin', 'editor'].includes(role) ? [['/field', 'Field app']] : []),
-  ];
-  links.push(['/account/password', 'Change password']);
-  const active = (href) => currentPath === href || (href !== '/admin' && currentPath.startsWith(href + '/'));
+  const groups = role === 'field'
+    ? [
+        {
+          heading: 'Field work',
+          links: [
+            ['/field', 'Field app'],
+            ['/account/password', 'Change password'],
+          ],
+        },
+      ]
+    : [
+        {
+          heading: 'Daily work',
+          links: [
+            ['/admin', 'Home'],
+            ['/admin/review', 'Review reports'],
+            ['/admin/inquiries', 'Inquiries'],
+            ['/admin/reports', 'Impact reports'],
+          ],
+        },
+        {
+          heading: 'Website & programs',
+          links: [
+            ['/admin/data/program', 'Programs'],
+            ['/admin/content', 'Website pages'],
+            ['/admin/consent', 'Photo consent'],
+            ...(['admin', 'editor'].includes(role) ? [['/field', 'Field app']] : []),
+          ],
+        },
+        {
+          heading: 'Settings & help',
+          links: [
+            ['/admin/entries', 'All field entries'],
+            ['/admin/data', 'Records & lists'],
+            ['/admin/help', 'Help & backups'],
+            ...(role === 'admin' ? [['/admin/users', 'Staff & access'], ['/admin/audit', 'Activity log']] : []),
+            ['/account/password', 'Change password'],
+          ],
+        },
+      ];
+  const active = (href) => {
+    if (href === '/admin/data') {
+      return currentPath === '/admin/data' || (
+        currentPath.startsWith('/admin/data/') &&
+        currentPath !== '/admin/data/program' &&
+        !currentPath.startsWith('/admin/data/program/')
+      );
+    }
+    return currentPath === href || (href !== '/admin' && currentPath.startsWith(href + '/'));
+  };
 %>
 <aside class="staff-nav">
   <div class="staff-profile">
@@ -26,11 +60,22 @@
       <span><%= roleLabel[role] %></span>
     </div>
   </div>
-  <nav aria-label="Staff navigation">
-    <ul>
-      <% links.forEach(([href, label]) => { %>
-        <li><a href="<%= href %>"<%- active(href) ? ' aria-current="page"' : '' %>><%= label %></a></li>
+  <%# On phones the menu folds behind a "Menu" toggle; /js/staff-nav.js keeps it open on wide screens.
+      It is rendered open so it still works if the script does not load. %>
+  <details class="staff-nav__menu" id="staff-menu" open>
+    <summary class="staff-nav__toggle">Menu<% const here = groups.flatMap((g) => g.links).find(([href]) => active(href)); if (here) { %><span class="staff-nav__here">· <%= here[1] %></span><% } %></summary>
+    <nav aria-label="Staff navigation">
+      <% groups.forEach((group) => { %>
+        <div class="staff-nav__group">
+          <p class="staff-nav__heading"><%= group.heading %></p>
+          <ul>
+            <% group.links.forEach(([href, label]) => { %>
+              <li><a href="<%= href %>"<%- active(href) ? ' aria-current="page"' : '' %>><%= label %></a></li>
+            <% }) %>
+          </ul>
+        </div>
       <% }) %>
-    </ul>
-  </nav>
+    </nav>
+  </details>
+  <script src="/js/staff-nav.js"></script>
 </aside>

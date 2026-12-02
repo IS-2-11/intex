@@ -30,7 +30,7 @@ function createDataEditorRouter({ db, csrf }) {
   }
 
   router.get("/data", read, (req, res) => {
-    res.render("admin/data-index", { title: "Data tables", tables: editor.listTables() });
+    res.render("admin/data-index", { title: "Records & lists", tables: editor.listTables() });
   });
 
   router.get("/data/:table", read, (req, res) => {

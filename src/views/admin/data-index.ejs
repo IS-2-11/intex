@@ -1,16 +1,36 @@
+<%
+  const common = tables.filter((t) => t.group === 'common');
+  const lookups = tables.filter((t) => t.group !== 'common');
+%>
 <section class="wrap">
   <div class="staff-heading">
-    <h1>Data tables</h1>
-    <p>Manage programs, businesses, team contacts, stories, documents, spending, and lookup lists.</p>
+    <h1>Records &amp; lists</h1>
+    <p>Update your programs, team contacts, stories, and reports. Dropdown choices are tucked away below.</p>
   </div>
+
+  <h2>Commonly updated</h2>
   <ul class="grid grid--three card-list">
-    <% tables.forEach((t) => { %>
+    <% common.forEach((t) => { %>
       <li>
         <a class="card action-card" href="/admin/data/<%= t.name %>">
           <strong><%= t.label %></strong>
-          <span>Table: <code><%= t.name %></code> · <%= t.fieldCount %> fields</span>
+          <span><%= t.description %></span>
         </a>
       </li>
     <% }) %>
   </ul>
+
+  <details class="more-tools">
+    <summary>Advanced: dropdown lists (<%= lookups.length %>)</summary>
+    <ul class="grid grid--three card-list">
+      <% lookups.forEach((t) => { %>
+        <li>
+          <a class="card action-card" href="/admin/data/<%= t.name %>">
+            <strong><%= t.label %></strong>
+            <span><%= t.description %></span>
+          </a>
+        </li>
+      <% }) %>
+    </ul>
+  </details>
 </section>
