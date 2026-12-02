@@ -91,6 +91,8 @@ Resources:
               - autoscaling:DescribeLoadBalancerTargetGroups
               - autoscaling:DescribeScalingActivities
               - cloudwatch:DescribeAlarms
+              - ec2:DescribeAccountAttributes
+              - ec2:DescribeAvailabilityZones
               - ec2:DescribeImages
               - ec2:DescribeInstances
               - ec2:DescribeInstanceStatus
@@ -114,7 +116,9 @@ Resources:
               - s3:GetBucketAcl
               - s3:GetBucketLocation
               - s3:GetBucketPolicy
+              - s3:GetBucketVersioning
               - s3:ListBucket
+              - s3:ListBucketVersions
             Resource: !Sub "arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}"
           # Uploads new app ZIPs. Release files are never deleted here.
           - Sid: UploadAppZips
@@ -122,20 +126,22 @@ Resources:
             Action:
               - s3:Get*
               - s3:PutObject
+              - s3:PutObjectAcl
             Resource: !Sub "arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/${AppStackName}/*"
-          # Beanstalk uses the caller's access to copy each version into its release folder. The first
-          # releases on 12-01 were blocked twice with narrower lists, and S3 doesn't log which file-level
-          # action is needed. This uses the object actions from AWS's AdministratorAccess-AWSElasticBeanstalk,
-          # limited to this folder. Public access is still blocked for the account and bucket.
+          # Beanstalk uses the caller's access to manage release files, templates, and .elasticbeanstalk
+          # metadata inside its own bucket. Public access is still blocked for the account and bucket.
           - Sid: ManageReleaseFiles
             Effect: Allow
             Action:
               - s3:Delete*
               - s3:Get*
               - s3:Put*
-            Resource: !Sub "arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/resources/environments/*"
-          # Beanstalk's own stack for the environment, not the srac-prod stacks
-          - Sid: ReadBeanstalkStack
+            Resource:
+              - !Sub "arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/resources/*"
+              - !Sub "arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/.elasticbeanstalk"
+          # Beanstalk's own stack for the environment (updates WaitConditions during rolling deployments),
+          # not the srac-prod stacks.
+          - Sid: ManageBeanstalkStack
             Effect: Allow
             Action:
               - cloudformation:DescribeStackEvents
@@ -144,6 +150,7 @@ Resources:
               - cloudformation:DescribeStacks
               - cloudformation:GetTemplate
               - cloudformation:ListStackResources
+              - cloudformation:UpdateStack
             Resource: !Sub "arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/awseb-e-*-stack/*"
           # Adds the extra server during a release, then removes one
           - Sid: ChangeReleaseServers
