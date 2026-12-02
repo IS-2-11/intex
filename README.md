@@ -2,8 +2,9 @@
 
 A website, admin site and offline-first field app for Solomon Rise & Care (SR&C), a nonprofit in
 the Solomon Islands. Right now the app has the **public site**, the **inquiry form**
-(saved to PostgreSQL) and **staff sign in** (password + authenticator app code, roles, user
-admin, audit log). CRM screens and the field app come next.
+(saved to PostgreSQL), **staff sign in** (password + authenticator code, roles, user admin, audit log),
+the **offline field app** (`/field`), **email** (Amazon SES) and the first **CRM** pages (`/admin/inquiries`).
+Plan, status and team workflow live in the team's OneDrive (`PLAN.md` section 7, `PROGRESS.md`).
 
 - [`db/`](db/README.md): database schema (54 tables), lookup data and how to apply them
 - [`infra/`](infra/README.md): AWS templates, setup guide and the old hosting test page
@@ -13,6 +14,21 @@ real data about SR&C's staff, donors or families. The plan and progress tracker 
 team's OneDrive INTEX folder (`PLAN.md`, `PROGRESS.md`), not in this repository.
 
 ## Run it on your computer
+
+Quickest (only Node 24 needed, Windows or Mac):
+
+```bash
+npm ci
+npm run dev:local        # first run takes about a minute; then open http://localhost:3000
+```
+
+It starts its own PostgreSQL 18 (kept in `var/devdb/`), loads the tables, lookups and FAKE demo data, and
+starts the app. Ctrl+C stops both. Sign in at `/login` as `admin@example.com`, `editor@example.com`,
+`viewer@example.com` or `field@example.com`; the password is `LOCAL_DEMO_PASSWORD` from your `.env`, or the
+generated one in `var/dev-logins.txt`. For the two-step code run `npm run dev:code` in a second terminal.
+`npm run dev:local -- --reset` recreates the local database. It refuses to run against a non-local database.
+
+With your own PostgreSQL instead:
 
 You need Node.js 24 and PostgreSQL 18.
 
