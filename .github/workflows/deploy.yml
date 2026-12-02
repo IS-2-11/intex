@@ -81,8 +81,22 @@ jobs:
           create-s3-bucket-if-not-exists: "false"
           # This repository's logs are public, so hide AWS account details.
           mask-resource-identifiers: "true"
+          # RollingWithAdditionalBatch briefly reports Red (~60-90s) while the excess instance finishes
+          # terminating; we poll for Green health + /health/ready in the next step instead.
+          wait-for-environment-recovery: "false"
 
       - name: Check the live site
         run: |
+          for i in $(seq 1 12); do
+            HEALTH=$(aws elasticbeanstalk describe-environments \
+              --region us-east-2 \
+              --environment-names srac-prod-app-web \
+              --query "Environments[0].Health" \
+              --output text)
+            echo "Beanstalk health check $i/12: $HEALTH"
+            if [ "$HEALTH" = "Green" ]; then break; fi
+            sleep 15
+          done
+          test "$HEALTH" = "Green"
           curl --fail --silent --show-error --location --max-time 15 \
             --retry 6 --retry-delay 10 --retry-all-errors "$SITE_URL/health/ready"
