@@ -1,0 +1,104 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  SR&C photo storage (stack 5, optional) - private, AES-256 encrypted, HTTPS-only S3 bucket for
+  field entry photos and scoped read/write access for the Elastic Beanstalk app server role.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    arch: Private S3 bucket -> scoped IAM managed policy attached to AppServerRole
+    must:
+      - Block all public access on the bucket
+      - Require HTTPS (deny aws:SecureTransport false)
+      - Grant app servers read/write/delete access only to this bucket
+
+Parameters:
+  AppServerRoleName:
+    Type: String
+    AllowedPattern: ^[A-Za-z0-9+=,.@_-]{1,64}$
+    Description: Physical IAM role name of AppServerRole from the app hosting stack
+
+Resources:
+  PhotosBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Stores 2560 px WebP field photos outside RDS so database backups stay small and fast. Retained on stack delete to avoid accidental photo loss.
+        mutable: review-required
+    Properties:
+      BucketName: !Sub "srac-prod-photos-${AWS::AccountId}"
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      LifecycleConfiguration:
+        Rules:
+          - Id: AbortIncompleteUploads
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 7
+
+  PhotosBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref PhotosBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt PhotosBucket.Arn
+              - !Sub "${PhotosBucket.Arn}/*"
+            Condition:
+              Bool:
+                aws:SecureTransport: "false"
+
+  PhotosAccessPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Scoped read/write access to SR&C field photos bucket for app servers without modifying the app hosting stack.
+        mutable: review-required
+    Properties:
+      Description: Scoped read/write access to SR&C field photos bucket for app servers
+      Roles:
+        - !Ref AppServerRoleName
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: ListPhotosBucket
+            Effect: Allow
+            Action: s3:ListBucket
+            Resource: !GetAtt PhotosBucket.Arn
+          - Sid: ReadWritePhotos
+            Effect: Allow
+            Action:
+              - s3:GetObject
+              - s3:PutObject
+              - s3:DeleteObject
+            Resource: !Sub "${PhotosBucket.Arn}/*"
+
+Outputs:
+  PhotosBucketName:
+    Description: Private S3 bucket name for field photos
+    Value: !Ref PhotosBucket
+  PhotosBucketArn:
+    Description: Private S3 bucket ARN for field photos
+    Value: !GetAtt PhotosBucket.Arn
+  PhotosPolicyArn:
+    Description: Scoped IAM managed policy ARN attached to AppServerRole
+    Value: !Ref PhotosAccessPolicy
