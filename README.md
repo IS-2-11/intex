@@ -63,7 +63,9 @@ The app refuses to start in production if a required one is missing.
 | `EMAIL_REPLY_TO` | Shared team mailbox for `Reply-To` (the From domain has no mailbox). Required in production when email is on. |
 | `STAFF_ALERT_EMAIL` | Who gets the "new enquiry" notice. Unset = no owner notification. Also used as SES's feedback (bounce) forwarding address. |
 | `PUBLIC_BASE_URL` | Site address used in email links. Defaults to the production site, or `http://localhost:PORT` locally. |
-| `AWS_REGION` | SES region (default `us-east-2`; Beanstalk/EC2 usually sets it). No keys: the instance role signs requests. |
+| `PHOTOS_BUCKET` | Name of the private S3 bucket for field photos. The app uses the server's AWS role (no keys). **Without it, photo uploads in production answer 503**; in development they go to a local folder. |
+| `PHOTOS_LOCAL_DIR` | Development only: folder for photos when there is no bucket (default `var/photos/`, ignored by Git). |
+| `AWS_REGION` | AWS region for SES and S3 (default `us-east-2`; Beanstalk/EC2 usually sets it). No keys: the instance role signs requests. |
 
 ## Email (E-01)
 
@@ -116,11 +118,6 @@ ADMIN_EMAIL=you@example.org ADMIN_FIRST_NAME=First ADMIN_LAST_NAME=Last node scr
 ```
 
 The new admin signs in at `/login`, scans the QR code and is in. Then create the second admin under /admin/users.
-
-| `PHOTOS_BUCKET` | Name of the private S3 bucket for field photos. The app uses the server's AWS role (no keys). **Without it, photo uploads in production answer 503**; in development they go to a local folder. |
-| `PHOTOS_LOCAL_DIR` | Development only: folder for photos when there is no bucket (default `var/photos/`, ignored by Git). |
-| `AWS_REGION` | Region of the photo bucket (defaults to `us-east-2`). |
-| `TRUST_PROXY_HOPS` | Proxies in front of the app. Defaults to 2 in production (load balancer + nginx) and 0 locally. |
 
 ## Field app (offline-first PWA at /field)
 
@@ -202,7 +199,8 @@ src/middleware        security helpers (form token, rate limit, error pages, log
 src/services          database work, email (email.js, emailTemplates.js, mailer.js)
 src/validation        form rules
 src/views, public     pages, styles, small script, fonts and images
-db/                   schema.sql, seed.sql, RDS certificate bundle
+db/                   schema.sql, seed.sql, demo-seed.sql, RDS certificate bundle
+scripts/              dev-local.js, dev-code.js, create-admin.js
 tests/                automated tests
 infra/                AWS templates and the old hosting test page
 ```
