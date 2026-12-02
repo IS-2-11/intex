@@ -72,7 +72,7 @@ function createReviews({ db }) {
     ]);
     const consents = photos.length ? await db("photo_consent as pc").join("consent as c", "c.consent_id", "pc.consent_id")
       .whereIn("pc.photo_id", photos.map((p) => p.photo_id)).orderBy("c.consent_id")
-      .select("pc.photo_id", "c.person_first", "c.person_last", "c.consent_method", "c.is_minor", "c.guardian_first", "c.guardian_last", "c.withdrawn_at") : [];
+      .select("pc.photo_id", "c.consent_id", "c.person_first", "c.person_last", "c.consent_method", "c.is_minor", "c.guardian_first", "c.guardian_last", "c.withdrawn_at") : [];
     for (const p of photos) {
       p.consents = consents.filter((c) => c.photo_id === p.photo_id);
       // Same rule as the photo_publishable view, minus the approval it is waiting for. This only warns

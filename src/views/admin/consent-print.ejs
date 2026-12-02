@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Photo consent #<%= record.consent_id %></title>
+  <link rel="stylesheet" href="/css/consent-print.css">
+  <script src="/js/consent-print.js" defer></script>
+</head>
+<body><main>
+  <nav><a href="/admin/consent">Back to consents</a> <button type="button" id="print">Print / Save as PDF</button></nav>
+  <header>Solomon Rise &amp; Care Association</header>
+  <h1>Photo consent #<%= record.consent_id %></h1>
+  <% if (record.withdrawn_at) { %><p class="withdrawn"><strong>Withdrawn</strong> · <%= record.withdrawn_at.toISOString() %></p><% } %>
+  <dl>
+    <dt>Person pictured</dt><dd><%= record.person_first %> <%= record.person_last %></dd>
+    <% if (record.is_minor) { %><dt>Signing guardian</dt><dd><%= record.guardian_first %> <%= record.guardian_last %> (<%= record.guardian_relationship %>)</dd><% } %>
+    <dt>Photo reference</dt><dd><%= photos.map(p => '#' + p.photo_id).join(', ') || 'No photo linked' %></dd>
+    <dt>Consent method</dt><dd><%= record.consent_method %></dd>
+    <dt>Recorded consent time (UTC)</dt><dd><%= record.consented_at.toISOString() %></dd>
+  </dl>
+  <% if (record.signature_png) { %>
+    <h2>Statement agreed to</h2><p><%= record.signed_terms %></p><small>Version <%= record.terms_version %></small>
+    <h2><%= record.is_minor ? 'Guardian signature' : 'Signature' %></h2>
+    <img src="data:image/png;base64,<%= record.signature_png.toString('base64') %>" width="320" height="96" alt="Recorded handwritten signature">
+  <% } else { %><p>No electronic signature was recorded for this consent.</p><% } %>
+</main></body></html>

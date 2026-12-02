@@ -67,7 +67,7 @@ function buildPayload(e) {
       photo_uuid: p.photo_uuid, mime: p.mime, bytes: p.bytes, width: p.width, height: p.height, taken_at: p.taken_at,
       shows_people: p.shows_people, shows_minor: p.shows_people && p.shows_minor,
       consent_method: p.shows_people ? p.consent_method : undefined,
-      people: p.shows_people ? p.people.map((c) => ({ ...c, consented_at: p.taken_at })) : [],
+      people: p.shows_people ? p.people.map((c) => ({ ...c, consented_at: c.consented_at || p.taken_at })) : [],
     })),
   };
 }
@@ -87,6 +87,9 @@ async function sendEntry(e) {
       const r = await request("POST", "/field/api/entries", { json: buildPayload(e), timeout: ENTRY_TIMEOUT_MS });
       if (r.status === 200 || r.status === 201) {
         e.confirmed = true;
+        // The signed consents committed with the entry. Keep ink off the phone
+        // once the server has acknowledged it, even while photos are uploading.
+        for (const photo of e.photos) for (const person of photo.people || []) delete person.signature;
         e.server_entry_id = r.data.entry_id;
         e.review_status = r.data.review_status;
         for (const sp of r.data.photos || []) {

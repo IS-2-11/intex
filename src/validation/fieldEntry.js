@@ -7,6 +7,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const GPS_ERRORS = ["permission_denied", "unavailable", "timeout", "unsupported"];
 const CONSENT_METHODS = ["verbal", "signed paper", "in-app"];
+const { terms, signaturePng } = require("../services/signature");
 const PHOTO_MIMES = ["image/webp", "image/jpeg"];
 const MAX_PHOTOS = 5;
 const MAX_PHOTO_BYTES = 3 * 1024 * 1024; // ~3 MB: a 2560 px WebP is 300-500 KB, so this is generous
@@ -180,6 +181,13 @@ function validatePhoto(p, i, seen, bad, nowMs) {
           Object.assign(person, { guardian_first: gf, guardian_last: gl, guardian_relationship: gr });
         }
         person.consented_at = validIso(c.consented_at) ? new Date(Math.min(Date.parse(c.consented_at), nowMs)) : null;
+        if (p.consent_method === "in-app") {
+          const png = signaturePng(c.signature);
+          if (!png || typeof c.terms_version !== "string" || !Object.hasOwn(terms, c.terms_version) || !validIso(c.consented_at)) {
+            return fail(cf, "Reopen this photo and save the signature for each person.");
+          }
+          Object.assign(person, { signature_png: png, signed_terms: terms[c.terms_version], terms_version: c.terms_version });
+        }
         people.push(person);
       });
       if (showsMinor && !people.some((c) => c.is_minor)) fail("shows_minor", "A photo of a child needs the child's consent and guardian.");

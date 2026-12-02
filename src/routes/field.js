@@ -25,6 +25,7 @@ const {
 } = require("../services/fieldEntries");
 const { StorageUnavailableError } = require("../services/photoStorage");
 
+const { currentVersion, terms } = require("../services/signature");
 const STATIC_DIR = path.join(__dirname, "..", "field", "static");
 const SW_FILE = path.join(__dirname, "..", "field", "sw.js");
 const VIEW_FILE = path.join(__dirname, "..", "views", "field", "index.ejs");
@@ -41,6 +42,7 @@ function appVersion() {
   const h = crypto.createHash("sha1");
   for (const f of fs.readdirSync(STATIC_DIR).sort()) h.update(f).update(fs.readFileSync(path.join(STATIC_DIR, f)));
   h.update(fs.readFileSync(VIEW_FILE)).update(fs.readFileSync(SW_FILE));
+  h.update(currentVersion).update(terms[currentVersion]);
   return h.digest("hex").slice(0, 12);
 }
 
@@ -90,7 +92,7 @@ function createFieldRouter({ db, config, storage, guardPage, guardApi, geocoder 
   // ---- 2. the app shell ----
   router.get("/", guardPage, (req, res) => {
     res.set("Cache-Control", "no-cache"); // the service worker stores a copy for offline use
-    res.render("field/index", { layout: false, version });
+    res.render("field/index", { layout: false, version, termsVersion: currentVersion, consentText: terms[currentVersion] });
   });
 
   // ---- 3. the API ----
@@ -118,7 +120,7 @@ function createFieldRouter({ db, config, storage, guardPage, guardApi, geocoder 
   });
 
   // The entry (idempotent by client_uuid). 201 = created, 200 = we already had it.
-  api.post("/entries", express.json({ limit: "64kb", type: "application/json" }), async (req, res) => {
+  api.post("/entries", express.json({ limit: "1mb", type: "application/json" }), async (req, res) => {
     const checked = validateEntry(req.body, await getValidationLookups(db), now());
     if (!checked.valid) return res.status(422).json({ error: "validation_failed", errors: checked.errors });
     const result = await saveFieldEntry(db, req.user, checked.value, new Date(now()));

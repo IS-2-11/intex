@@ -1,5 +1,6 @@
 // SR&C field app: the screens. Everything the worker types is saved to IndexedDB as they type
 // (a dead battery loses nothing); sync.js sends it when there is internet.
+import { attachSignature } from "./signature.js";
 import * as db from "./db.js";
 import * as sync from "./sync.js";
 import { captureGps } from "./gps.js";
@@ -313,7 +314,7 @@ function photoCard(p, index) {
   li.querySelector('[data-f="shows_minor"]').checked = p.shows_minor;
   li.querySelector('[data-f="consent_method"]').value = p.consent_method || "";
   const people = li.querySelector("[data-people]");
-  people.replaceChildren(...p.people.map((c) => personRow(c)));
+  people.replaceChildren(...p.people.map((c) => personRow(c, p)));
   li.querySelector('[data-act="copy-people"]').hidden = !previousPeople(p);
   li.querySelector("[data-people-box]").hidden = !p.shows_people;
   return li;
@@ -325,12 +326,16 @@ function previousPeople(p) {
   return null;
 }
 
-function personRow(c) {
+function personRow(c, p) {
   const li = $("tpl-person").content.firstElementChild.cloneNode(true);
   for (const input of li.querySelectorAll("[data-p]")) {
     if (input.type === "checkbox") input.checked = Boolean(c[input.dataset.p]);
     else input.value = c[input.dataset.p] || "";
   }
+  const box = li.querySelector("[data-signature]");
+  box.hidden = p.consent_method !== "in-app";
+  box.querySelector("[data-signer]").textContent = c.is_minor ? "Parent or guardian signature" : "Signature of person pictured";
+  if (!box.hidden) li.resetSignature = attachSignature(box, c, persist);
   li.querySelector("[data-guardian]").hidden = !c.is_minor;
   return li;
 }
@@ -379,10 +384,10 @@ function onPhotoEvent(ev) {
       app.entry.photos = app.entry.photos.filter((x) => x !== p);
       db.del("photos", p.photo_uuid);
       renderPhotos();
-    } else if (act === "add-person") { p.people.push(blankPerson()); card.querySelector("[data-people]").append(personRow(p.people.at(-1))); }
+    } else if (act === "add-person") { p.people.push(blankPerson()); card.querySelector("[data-people]").append(personRow(p.people.at(-1), p)); }
     else if (act === "copy-people") {
       const q = previousPeople(p);
-      if (q) { p.people = structuredClone(q.people); p.consent_method = q.consent_method; p.shows_minor = q.shows_minor; renderPhotos(); }
+      if (q) { p.people = q.people.map(({ signature, terms_version, consented_at, ...identity }) => ({ ...identity })); p.consent_method = q.consent_method; p.shows_minor = q.shows_minor; renderPhotos(); }
     } else if (act === "remove-person" && personLi) {
       const idx = [...card.querySelectorAll("[data-person]")].indexOf(personLi);
       p.people.splice(idx, 1);
@@ -396,18 +401,27 @@ function onPhotoEvent(ev) {
   const f = ev.target.dataset.f;
   if (f === "shows_people") {
     p.shows_people = ev.target.checked;
-    if (!p.shows_people) { p.shows_minor = false; }
+    if (!p.shows_people) {
+      p.shows_minor = false;
+      for (const c of p.people) { delete c.signature; delete c.terms_version; delete c.consented_at; }
+    }
     else if (!p.people.length) p.people.push(blankPerson());
     renderPhotos();
     document.querySelector(`[data-photo="${p.photo_uuid}"] [data-f="shows_people"]`)?.focus(); // keep keyboard focus after redraw
   } else if (f === "shows_minor") p.shows_minor = ev.target.checked;
-  else if (f === "consent_method") p.consent_method = ev.target.value;
+  else if (f === "consent_method") {
+    p.consent_method = ev.target.value;
+    for (const c of p.people) { delete c.signature; delete c.terms_version; delete c.consented_at; }
+    renderPhotos();
+  }
   else if (personLi && ev.target.dataset.p) {
     const idx = [...card.querySelectorAll("[data-person]")].indexOf(personLi);
     const c = p.people[idx];
     const key = ev.target.dataset.p;
+    const changed = c[key] !== (ev.target.type === "checkbox" ? ev.target.checked : ev.target.value);
+    if (changed) personLi.resetSignature?.();
     c[key] = ev.target.type === "checkbox" ? ev.target.checked : ev.target.value;
-    if (key === "is_minor") { personLi.querySelector("[data-guardian]").hidden = !c.is_minor; if (c.is_minor) p.shows_minor = true; card.querySelector('[data-f="shows_minor"]').checked = p.shows_minor; }
+    if (key === "is_minor") { personLi.querySelector("[data-signer]").textContent = c.is_minor ? "Parent or guardian signature" : "Signature of person pictured"; personLi.querySelector("[data-guardian]").hidden = !c.is_minor; if (c.is_minor) p.shows_minor = true; card.querySelector('[data-f="shows_minor"]').checked = p.shows_minor; }
   } else return;
   touch();
 }
@@ -434,6 +448,7 @@ function validate(e) {
     const named = p.people.filter((c) => c.first.trim() || c.last.trim() || c.is_minor);
     if (!named.length) errs.push([`${n}: add the name of each person, or untick "People are in this photo".`, `[data-photo="${p.photo_uuid}"] [data-p="first"]`]);
     for (const c of named) {
+      if (p.consent_method === "in-app" && !c.signature) errs.push([`${n}: save a signature for each person.`, `[data-photo="${p.photo_uuid}"] [data-agree]`]);
       if (!c.first.trim() || !c.last.trim()) errs.push([`${n}: each person needs a first and last name.`, `[data-photo="${p.photo_uuid}"] [data-p="first"]`]);
       if (c.is_minor && !(c.guardian_first.trim() && c.guardian_last.trim() && c.guardian_relationship.trim())) errs.push([`${n}: a child needs a guardian's first name, last name and relationship.`, `[data-photo="${p.photo_uuid}"] [data-p="guardian_first"]`]);
     }

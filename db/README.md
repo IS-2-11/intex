@@ -52,3 +52,8 @@ role, the role switch is skipped.
   the status is Needs update". The app checks them.
 - **Views:** only `photo_publishable` is built. The headline-results, people-employed, progress and
   5-day-overdue views have no agreed names yet.
+
+Before deploying field signatures on an existing database, apply
+`db/migrations/01-consent-signatures.sql` as `srac_admin`. Fresh schemas include the columns.
+Existing consent records retain their original method and print without a signature.
+The field form uses versioned consent wording in `src/services/signature.js`. Confirm the wording with SRCA before collecting real signatures.

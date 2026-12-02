@@ -30,6 +30,15 @@ function createConsentAdminRouter({ db, csrf }) {
     return renderPage(res, req, { query });
   });
 
+  router.get("/consent/:id/print", read, async (req, res) => {
+    const id = Number(req.params.id);
+    if (!/^[1-9]\d*$/.test(req.params.id) || id > 2147483647) return res.sendStatus(404);
+    const record = await db("consent").where({ consent_id: id }).first();
+    if (!record) return res.sendStatus(404);
+    const photos = await db("photo_consent").where({ consent_id: id }).select("photo_id").orderBy("photo_id");
+    res.set("Cache-Control", "private, no-store").render("admin/consent-print", { layout: false, record, photos });
+  });
+
   router.post("/consent", write, checkCsrf, async (req, res) => {
     const svc = createConsentService({ db });
     const out = await svc.createConsent(req.user.user_id, req.body);

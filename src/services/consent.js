@@ -3,7 +3,7 @@
 
 const { audit } = require("./audit");
 
-const METHODS = ["verbal", "signed paper", "in-app"];
+const METHODS = ["verbal", "signed paper"];
 
 function createConsentService({ db }) {
   async function listConsents({ query = "" } = {}) {
@@ -13,7 +13,8 @@ function createConsentService({ db }) {
       .orderBy("c.consent_id", "desc")
       .limit(100)
       .select(
-        "c.*",
+        "c.consent_id", "c.person_first", "c.person_last", "c.is_minor", "c.guardian_first", "c.guardian_last",
+        "c.guardian_relationship", "c.consent_method", "c.consented_at", "c.withdrawn_at", "c.withdrawal_reason",
         "u.first_name as recorded_first",
         "u.last_name as recorded_last",
         "w.first_name as withdrawn_first",

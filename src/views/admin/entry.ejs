@@ -38,7 +38,7 @@
           <% if (p.upload_status === 'uploaded') { %><img src="/admin/entries/<%= entry.entry_id %>/photos/<%= p.photo_id %>" alt="<%= p.alt_text || 'Field photo ' + (i + 1) %>" loading="lazy"><% } else { %><p>Photo <%= i + 1 %> has not arrived yet.</p><% } %>
           <p><%= p.shows_minor ? 'Shows a child' : p.shows_people ? 'Shows people' : 'No people' %></p>
           <% if (p.consentMissing) { %><p class="field__error">Consent is missing or withdrawn. This photo will stay off the public site.</p><% } %>
-          <% p.consents.forEach((c) => { %><p><%= c.person_first %> <%= c.person_last %>: <%= c.withdrawn_at ? 'consent withdrawn' : c.consent_method + ' consent' %><% if (c.is_minor) { %> (guardian <%= c.guardian_first %> <%= c.guardian_last %>)<% } %></p><% }) %>
+          <% p.consents.forEach((c) => { %><p><%= c.person_first %> <%= c.person_last %>: <%= c.withdrawn_at ? 'consent withdrawn' : c.consent_method + ' consent' %><% if (c.is_minor) { %> (guardian <%= c.guardian_first %> <%= c.guardian_last %>)<% } %> · <a href="/admin/consent/<%= c.consent_id %>/print">Print consent</a></p><% }) %>
         </li>
       <% }) %>
     </ul>

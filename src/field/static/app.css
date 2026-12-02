@@ -125,3 +125,5 @@ body { background: #f7f5ef; }
 .badge--synced { background: #e5f3eb; }
 @media (max-width: 40rem) { .banner { margin-inline: 1rem; } }
 @media (forced-colors: active) { .field select { appearance: auto; background-image: none; } }
+
+[data-signature] canvas { display: block; width: min(100%, 320px); height: auto; background: white; outline: 1px solid #555; touch-action: none; margin: 1rem 0; }

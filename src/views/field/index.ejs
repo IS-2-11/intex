@@ -166,6 +166,15 @@
           <input type="text" data-p="guardian_relationship" maxlength="50" autocomplete="off">
         </label>
       </div>
+      <fieldset data-signature data-version="<%= termsVersion %>" hidden>
+        <legend>Photo consent and signature</legend>
+        <p><%= consentText %></p>
+        <p data-signer></p>
+        <canvas width="320" height="96" aria-label="Draw signature with finger, pen or mouse"></canvas>
+        <button type="button" class="btn btn--small" data-clear>Clear signature</button>
+        <button type="button" class="btn btn--small" data-agree>Agree and save signature</button>
+        <p role="status"></p>
+      </fieldset>
       <button type="button" class="btn btn--small btn--danger" data-act="remove-person">Remove person</button>
     </li>
   </template>

@@ -57,6 +57,7 @@
               <% } %>
             </td>
             <td>
+              <a href="/admin/consent/<%= r.consent_id %>/print">Print record</a>
               <% if (canWrite && !r.withdrawn_at) { %>
                 <form class="inline-form" method="post" action="/admin/consent/<%= r.consent_id %>/withdraw">
                   <input type="hidden" name="_csrf" value="<%= csrfToken() %>">

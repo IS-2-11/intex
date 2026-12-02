@@ -1,0 +1,11 @@
+@page { size: A4; margin: 20mm; }
+body { font: 1rem/1.5 system-ui, sans-serif; color: #172f40; margin: 0; }
+main { max-width: 43rem; margin: 2rem auto; padding: 1rem; }
+nav { display: flex; justify-content: space-between; margin-bottom: 2rem; }
+header { border-bottom: 2px solid; padding-bottom: .5rem; }
+dt { font-weight: 600; margin-top: .65rem; }
+dd { margin: 0; overflow-wrap: anywhere; }
+h2 { font-size: 1.15rem; }
+img { max-width: 100%; height: auto; }
+.withdrawn { border: 2px solid; padding: .5rem; }
+@media print { nav { display: none; } main { margin: 0; padding: 0; } }

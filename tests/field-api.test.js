@@ -413,3 +413,27 @@ test("state-changing API calls need the custom header and a same-origin browser"
   assert.equal((await put(uuid(), WEBP, "image/webp", {})).status, 403);
   assert.equal((await request(ctx.app).get("/field/api/lookups")).status, 200, "reads need no header");
 });
+
+test("retrying a signed photo keeps one signature for each person and the original signing time", async () => {
+  const bits = Buffer.alloc(3840);
+  bits.fill(255, 15, 40);
+  const signedAt = new Date(Date.now() - 60000).toISOString();
+  const signer = { signature: bits.toString("base64"), terms_version: "photo-v1", consented_at: signedAt };
+  const photo = photoBody({ shows_people: true, consent_method: "in-app", people: [
+    person({ ...signer, first: "Alex" }), person({ ...signer, first: "Taylor", is_minor: true,
+      guardian_first: "Chris", guardian_last: "Demo", guardian_relationship: "parent" }),
+  ] });
+  const body = entryBody({ photos: [photo] });
+  assert.equal((await post(body)).status, 201);
+  assert.equal((await post(body)).status, 200);
+  const records = await ctx.db("photo as p").join("photo_consent as pc", "pc.photo_id", "p.photo_id")
+    .join("consent as c", "c.consent_id", "pc.consent_id").where("p.photo_uuid", photo.photo_uuid)
+    .select("c.consent_id", "c.signature_png", "c.consented_at", "c.signed_terms");
+  assert.equal(new Set(records.map(r => r.consent_id)).size, 2);
+  assert.equal(records.length, 2);
+  for (const r of records) {
+    assert.equal(r.signature_png.subarray(1, 4).toString(), "PNG");
+    assert.equal(r.consented_at.toISOString(), signedAt);
+    assert.match(r.signed_terms, /photo shown here/);
+  }
+});

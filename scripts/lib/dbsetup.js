@@ -25,6 +25,7 @@ async function applyRoles(admin, appPassword) {
 
 async function applySchemaAndLookups(admin) {
   await admin.query(sql("db", "schema.sql"));
+  await admin.query(sql("db", "migrations", "01-consent-signatures.sql"));
   await admin.query(sql("db", "seed.sql"));
 }
 
