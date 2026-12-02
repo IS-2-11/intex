@@ -1,3 +1,32 @@
+<%
+  // Viewers can only read, so their cards describe what they can see, not actions they can't take.
+  const canWrite = user.role_name === 'admin' || user.role_name === 'editor';
+  const actions = {
+    main: canWrite ? [
+      ['/admin/review', 'Review field reports', 'Check and approve visits submitted from the field app.'],
+      ['/admin/inquiries', 'Answer inquiries', 'Read messages from donors and partners, assign staff, and reply.'],
+      ['/admin/data/program', 'Programs & businesses', 'Add or update SRCA projects and social businesses.'],
+      ['/admin/content', 'Website pages', 'Edit public pages like Home and About.'],
+    ] : [
+      ['/admin/review', 'Field reports', 'See visits submitted from the field app and their review status.'],
+      ['/admin/inquiries', 'Inquiries', 'Read messages from donors and partners and see who is following up.'],
+      ['/admin/data/program', 'Programs & businesses', 'See SRCA projects and social businesses.'],
+      ['/admin/content', 'Website pages', 'See public page content like Home and About, and its history.'],
+    ],
+    more: [
+      ['/admin/reports', 'Impact reports', 'See approved metrics by pillar and month.'],
+      ['/admin/consent', 'Photo & story consent', canWrite ? 'Search consents and withdraw if requested.' : 'Search photo and story consents.'],
+      ['/admin/entries', 'All field entries', 'Browse and filter all recorded visits.'],
+      ['/admin/data', 'Records & lists', canWrite ? 'Manage team contacts, stories, documents, spending, and dropdown options.' : 'See team contacts, stories, documents, spending, and dropdown options.'],
+      ['/admin/help', 'Help & backups', 'Staff how-to guide and backup/restore notes.'],
+      ...(canWrite ? [['/field', 'Open field app', 'Record visits, photos and program results.']] : []),
+      ...(user.role_name === 'admin' ? [
+        ['/admin/users', 'Staff & access', 'Manage access, roles and sign-in resets.'],
+        ['/admin/audit', 'Activity log', 'Review changes made in the workspace.'],
+      ] : []),
+    ],
+  };
+%>
 <section class="wrap workspace-overview">
   <div class="workspace-heading">
     <p class="eyebrow">Staff workspace</p>
@@ -30,29 +59,19 @@
   </section>
 
   <section aria-labelledby="actions-heading">
-    <h2 id="actions-heading">What would you like to do?</h2>
+    <h2 id="actions-heading"><%= canWrite ? 'What would you like to do?' : 'Where would you like to go?' %></h2>
     <ul class="grid card-list workspace-actions">
-      <li><a class="card action-card" href="/admin/review"><strong>Review field reports</strong><span>Check and approve visits submitted from the field app.</span></a></li>
-      <li><a class="card action-card" href="/admin/inquiries"><strong>Answer inquiries</strong><span>Read messages from donors and partners, assign staff, and reply.</span></a></li>
-      <li><a class="card action-card" href="/admin/data/program"><strong>Programs &amp; businesses</strong><span>Add or update SRCA projects and social businesses.</span></a></li>
-      <li><a class="card action-card" href="/admin/content"><strong>Website pages</strong><span>Edit public pages like Home, About, and Donate.</span></a></li>
+      <% actions.main.forEach(([href, title, text]) => { %>
+        <li><a class="card action-card" href="<%= href %>"><strong><%= title %></strong><span><%= text %></span></a></li>
+      <% }) %>
     </ul>
 
     <details class="more-tools">
       <summary>More staff tools &amp; settings</summary>
       <ul class="grid card-list workspace-actions">
-        <li><a class="card action-card" href="/admin/reports"><strong>Impact reports</strong><span>See approved metrics by pillar and month.</span></a></li>
-        <li><a class="card action-card" href="/admin/consent"><strong>Photo &amp; story consent</strong><span>Search consents and withdraw if requested.</span></a></li>
-        <li><a class="card action-card" href="/admin/entries"><strong>All field entries</strong><span>Browse and filter all recorded visits.</span></a></li>
-        <li><a class="card action-card" href="/admin/data"><strong>Records &amp; lists</strong><span>Manage team contacts, stories, documents, spending, and dropdown options.</span></a></li>
-        <li><a class="card action-card" href="/admin/help"><strong>Help &amp; backups</strong><span>Staff how-to guide and backup/restore notes.</span></a></li>
-        <% if (user.role_name === 'admin' || user.role_name === 'editor') { %>
-          <li><a class="card action-card" href="/field"><strong>Open field app</strong><span>Record visits, photos and program results.</span></a></li>
-        <% } %>
-        <% if (user.role_name === 'admin') { %>
-          <li><a class="card action-card" href="/admin/users"><strong>Staff &amp; access</strong><span>Manage access, roles and sign-in resets.</span></a></li>
-          <li><a class="card action-card" href="/admin/audit"><strong>Activity log</strong><span>Review changes made in the workspace.</span></a></li>
-        <% } %>
+        <% actions.more.forEach(([href, title, text]) => { %>
+          <li><a class="card action-card" href="<%= href %>"><strong><%= title %></strong><span><%= text %></span></a></li>
+        <% }) %>
       </ul>
     </details>
   </section>
