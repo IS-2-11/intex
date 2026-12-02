@@ -16,3 +16,6 @@ playwright-report/
 # Computer files
 .DS_Store
 Thumbs.db
+
+# Public AWS RDS CA bundle (certificates only, no private keys) that the app uses to verify the database
+!db/certs/rds-us-east-2-bundle.pem

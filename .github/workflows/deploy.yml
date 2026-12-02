@@ -25,7 +25,7 @@ concurrency:
 
 env:
   # Folder to release. Change this to "." when the real app is added to the top of the repository.
-  APP_DIR: infra/test-app
+  APP_DIR: .
   SITE_URL: https://solomonrise.2-11.is404.net
 
 jobs:

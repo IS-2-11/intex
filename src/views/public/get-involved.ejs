@@ -1,0 +1,31 @@
+<%# One template for the Get Involved landing page and its three paths. `path` is null on the landing page. %>
+<section class="page-hero">
+  <div class="page-hero__inner">
+    <p class="eyebrow">Make a difference</p>
+    <h1><%= heading %></h1>
+    <p class="page-hero__lead"><%= intro %></p>
+  </div>
+</section>
+
+<section class="wrap">
+  <% if (!path) { %>
+    <ul class="grid grid--three card-list">
+      <% paths.forEach((p) => { %>
+        <li class="card card--path">
+          <h2><%= p.label %></h2>
+          <p><%= p.blurb %></p>
+          <a class="btn" href="/get-involved/<%= p.slug %>"><%= p.cta %></a>
+        </li>
+      <% }) %>
+    </ul>
+    <p>Not sure which fits? <a href="/inquire?from=/get-involved">Send us a message</a> and we'll point you in the right direction.</p>
+  <% } else { %>
+    <ul class="grid grid--three card-list">
+      <% path.points.forEach((pt) => { %>
+        <li class="card"><h2 class="h3"><%= pt.title %></h2><p><%= pt.text %></p></li>
+      <% }) %>
+    </ul>
+    <p class="notice" role="note">There is no payment on this website. Send us a message and the team will follow up about the best way to give or partner.</p>
+    <p><a class="btn" href="/inquire?type=<%= path.type %>&amp;from=/get-involved/<%= path.slug %>"><%= path.formCta %></a></p>
+  <% } %>
+</section>
