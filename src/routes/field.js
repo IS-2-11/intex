@@ -123,7 +123,7 @@ function createFieldRouter({ db, config, storage, guardPage, guardApi, now = () 
     if (!checked.valid) return res.status(422).json({ error: "validation_failed", errors: checked.errors });
     const result = await saveFieldEntry(db, req.user, checked.value, new Date(now()));
     res.status(result.created ? 201 : 200).json({
-      status: result.created ? "created" : "existing", client_uuid: checked.value.client_uuid,
+      status: result.created ? "created" : result.conflict ? "conflict" : "existing", client_uuid: checked.value.client_uuid,
       entry_id: result.entry_id, review_status: result.review_status, version_no: result.version_no, photos: result.photos,
     });
   });

@@ -61,6 +61,7 @@ GPS, photo resizing, sync), `src/field/sw.js` (service worker), `src/routes/fiel
   first bytes), after its entry is confirmed. The phone deletes its full-size photo only after the
   server confirms it, and keeps a ~10 KB thumbnail. It sends on app open, when the connection returns,
   on the "Send now" button and on a timer (2 s, 4 s ... 5 min while failing, every 30 s otherwise).
+- **Conflicts (F-06, server half):** an entry sent with a `base_version` older than the server's `version_no` is kept as an `entry_version` row with `is_conflict = true` (once, never overwriting). The phone does not edit sent entries yet, so nothing sends `base_version` today.
 - **Photos:** resized on the phone to at most 2560 px WebP (JPEG if the browser cannot make WebP).
   A photo with people needs a consent record per person (guardian name and relationship for under 18).
   Photos are stored in S3 (`PHOTOS_BUCKET`, AES-256, key `field/<yyyy>/<mm>/<photo_uuid>.webp`).

@@ -84,7 +84,23 @@ async function saveFieldEntry(db, user, v, now = new Date()) {
       const existing = await trx("field_entry as e").join("review_status as r", "r.review_status_id", "e.review_status_id")
         .where("e.client_uuid", v.client_uuid).first("e.entry_id", "e.version_no", "e.recorded_by_user_id", "r.status_name");
       if (existing.recorded_by_user_id !== user.user_id) throw new ApiError(409, "client_uuid_in_use", "That entry id belongs to someone else.");
-      return { created: false, entry_id: existing.entry_id, review_status: existing.status_name, version_no: existing.version_no, photos: await photosOfEntry(trx, existing.entry_id) };
+      // F-06: the phone says it edited version N, but the office has since changed the entry
+      // (version_no moved on). Never overwrite and never drop the phone's copy: keep it as a
+      // conflict version for staff to compare and choose. Resending the same copy adds nothing.
+      let conflict = false;
+      if (v.base_version !== undefined && v.base_version !== existing.version_no) {
+        conflict = true;
+        const snapshot = JSON.stringify(v);
+        const already = await trx("entry_version").where({ entry_id: existing.entry_id, is_conflict: true }).whereRaw("data_snapshot = ?::jsonb", [snapshot]).first("version_id");
+        if (!already) {
+          const { max } = await trx("entry_version").where({ entry_id: existing.entry_id }).max({ max: "version_num" }).first();
+          await trx("entry_version").insert({
+            entry_id: existing.entry_id, version_num: Math.max(max || 0, existing.version_no) + 1, edited_by_user_id: user.user_id,
+            is_conflict: true, data_snapshot: snapshot,
+          });
+        }
+      }
+      return { created: false, conflict, entry_id: existing.entry_id, review_status: existing.status_name, version_no: existing.version_no, photos: await photosOfEntry(trx, existing.entry_id) };
     }
 
     const entryId = inserted[0].entry_id;

@@ -135,6 +135,26 @@ test("a retry after the server committed returns the existing entry and does not
   assert.equal(await count("consent"), consentBefore);
 });
 
+test("F-06: an edit based on an old version is kept as a conflict version, once, and nothing is overwritten", async () => {
+  const body = entryBody({ note: "original" });
+  assert.equal((await post(body)).status, 201);
+  const entry = await ctx.db("field_entry").where({ client_uuid: body.client_uuid }).first();
+  await ctx.db("field_entry").where({ entry_id: entry.entry_id }).update({ version_no: 2, note: "office fixed this" });
+  const edited = { ...body, note: "phone edit", base_version: 1 };
+  const r1 = await post(edited);
+  assert.equal(r1.status, 200);
+  assert.equal(r1.body.status, "conflict");
+  assert.equal((await post(edited)).body.status, "conflict");
+  const versions = await ctx.db("entry_version").where({ entry_id: entry.entry_id });
+  assert.equal(versions.length, 1, "the same conflict is not stored twice");
+  assert.equal(versions[0].is_conflict, true);
+  assert.equal(versions[0].data_snapshot.note, "phone edit");
+  assert.equal(versions[0].edited_by_user_id, alice.user_id);
+  assert.equal((await ctx.db("field_entry").where({ entry_id: entry.entry_id }).first()).note, "office fixed this");
+  const same = await post({ ...body, base_version: 2 });
+  assert.equal(same.body.status, "existing", "matching version is just a retry");
+});
+
 test("transaction rolls back: a photo id already used by another entry refuses the whole new entry", async () => {
   const shared = photoBody();
   assert.equal((await post(entryBody({ photos: [shared] }))).status, 201);
