@@ -42,6 +42,23 @@ The app refuses to start in production if a required one is missing.
 | `SESSION_SECRET` | Secret (32+ random characters) that signs the form's security token. **Required in production.** |
 | `MFA_ENCRYPTION_KEY` | Optional but recommended in production: 64 hex characters (32 bytes) that encrypt staff MFA secrets. Make one with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. If unset, the key is derived from `SESSION_SECRET` (see below). |
 | `TRUST_PROXY_HOPS` | Proxies in front of the app. Defaults to 2 in production (load balancer + nginx) and 0 locally. |
+| `EMAIL_ENABLED` | `true` turns email on (Amazon SES in production, a log-only transport elsewhere). Default `false`: queued mail is marked `skipped`. |
+| `EMAIL_FROM` | The SES-verified From address (stack `srac-prod-email` output `FromAddress`). Required in production when email is on. |
+| `EMAIL_REPLY_TO` | Shared team mailbox for `Reply-To` (the From domain has no mailbox). Required in production when email is on. |
+| `STAFF_ALERT_EMAIL` | Who gets the "new enquiry" notice. Unset = no owner notification. Also used as SES's feedback (bounce) forwarding address. |
+| `PUBLIC_BASE_URL` | Site address used in email links. Defaults to the production site, or `http://localhost:PORT` locally. |
+| `AWS_REGION` | SES region (default `us-east-2`; Beanstalk/EC2 usually sets it). No keys: the instance role signs requests. |
+
+## Email (E-01)
+
+- **Outbox:** saving an inquiry also inserts `email_log` rows (`Owner notification` to `STAFF_ALERT_EMAIL`, `Auto-reply` to the visitor; none for spam) with status `queued`, in the same database transaction. After the request commits, a background sender (`src/services/mailer.js`) sends queued rows; a timer runs it every 60 s too. Each row is claimed with `SELECT ... FOR UPDATE SKIP LOCKED` in a short transaction, so two app servers never send the same row twice. The visitor never waits for, or sees an error from, email.
+- **Statuses:** `sent` (with `sent_at`), `failed` (permanent SES error, or 5 temporary errors in a row), `skipped` (email disabled, or SES sandbox said the recipient is not verified). Temporary errors keep the row `queued` and retry in that process after 1, 2, 4, 8 minutes; the attempt count is in memory (a restart resets it) because `email_log` has no attempts column.
+- **Sandbox:** while SES is in sandbox, only verified addresses can receive mail; everything else becomes `skipped` (not an error). Verify a test address in SES to try it, or ask AWS for production access.
+- **Content:** `email_log` has no subject or body, so the text is rebuilt at send time (`src/services/emailTemplates.js`). The auto-reply repeats nothing the visitor wrote except a sanitised first name (so the form cannot be used to send chosen text to strangers). The owner notice has type, name, organization, country, pillars and support plus a link; the message stays in the database behind sign in. Staff reply text is stored as a `contact_note` ("[Email reply #id] ...") and read back by the sender. Subjects and names have CR/LF removed; everything in HTML is escaped.
+- **Staff pages:** `/admin/inquiries` (admin, editor, viewer; filter by status; 25 per page) and `/admin/inquiries/:id` (admin and editor can change CRM status and send a reply; viewers read only; the field role gets 403). Status changes and replies are audited (never the reply text).
+- **Security notices:** when a staff password is changed/reset or MFA is enabled/reset, that person is emailed directly in the background (`email_log` needs an inquiry, so it cannot hold these). The outcome (sent/skipped/failed, no address) goes in the audit log.
+- **Logs** never contain bodies, subjects or full addresses (addresses are masked like `a***@example.com`).
+- **Test locally:** `npm test` uses a fake transport. To see mail in dev, run with `EMAIL_ENABLED=true STAFF_ALERT_EMAIL=alerts@example.org` (not production, so the log transport is used) and submit /inquire: the console prints one masked line per email and the rows show `sent` in `email_log`. Real SES only runs when `NODE_ENV=production`.
 
 ## Staff sign in, MFA and roles (P-02, P-03, P-04)
 
@@ -166,7 +183,7 @@ src/config            reads and checks settings
 src/db                database connection (Knex)
 src/routes            health, public pages, inquiry form
 src/middleware        security helpers (form token, rate limit, error pages, logging)
-src/services          database work
+src/services          database work, email (email.js, emailTemplates.js, mailer.js)
 src/validation        form rules
 src/views, public     pages, styles, small script, fonts and images
 db/                   schema.sql, seed.sql, RDS certificate bundle

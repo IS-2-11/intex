@@ -24,22 +24,28 @@ const { createMfa } = require("./src/services/mfa");
 const { createUsers } = require("./src/services/users");
 const { createFieldRouter } = require("./src/routes/field");
 const { createPhotoStorage } = require("./src/services/photoStorage");
+const { createMailer } = require("./src/services/mailer");
+const { createTransport } = require("./src/services/email");
+const { createCrmRouter } = require("./src/routes/crm");
 
 // Field app access: signed-in staff with the field, admin or editor role. requireRole sends pages to
 // /login?next=... and answers 401/403 JSON under /field/api (the phone shows "sign in again" on 401).
 const FIELD_ROLES = ["field", "admin", "editor"];
 
-// fieldGuards / photoStorage can be replaced in tests.
+// fieldGuards / photoStorage / transport / mailer can be replaced in tests.
 function createApp({
   config, db, now = () => Date.now(), logRequests = !config.isTest,
   fieldGuards = { guardPage: requireRole(...FIELD_ROLES), guardApi: requireRole(...FIELD_ROLES) },
   photoStorage = createPhotoStorage(config),
+  transport = createTransport(config),
+  mailer = createMailer({ db, config, transport, now }),
 }) {
   const app = express();
 
   app.disable("x-powered-by"); // don't advertise the framework
   app.set("db", db); // read by loadUser (src/middleware/auth.js) so other route files can reuse it
   app.set("config", config);
+  app.locals.mailer = mailer; // server.js starts its timer; tests call mailer.processQueue()
   app.set("trust proxy", config.trustProxyHops); // see config: exact number of proxies in front of us
   app.set("view engine", "ejs");
   app.set("views", path.join(__dirname, "src", "views"));
@@ -122,11 +128,12 @@ function createApp({
   app.use(sessionMiddleware);
   app.use(loadUser);
   app.use(staffCsrf({ csrf: staffCsrfInstance, now }));
-  app.use("/", createAuthRouter({ db, config, csrf: staffCsrfInstance, users, passwords, mfa }));
-  app.use("/admin", createAdminRouter({ db, csrf: staffCsrfInstance, users }));
+  app.use("/", createAuthRouter({ db, config, csrf: staffCsrfInstance, users, passwords, mfa, mailer }));
+  app.use("/admin", createAdminRouter({ db, csrf: staffCsrfInstance, users, mailer }));
+  app.use("/admin", createCrmRouter({ db, csrf: staffCsrfInstance, mailer }));
 
   app.use("/", publicRoutes);
-  app.use("/inquire", createInquiryRouter({ db, config, csrf, limiter, now }));
+  app.use("/inquire", createInquiryRouter({ db, config, csrf, limiter, now, mailer }));
   app.use("/field", createFieldRouter({ db, config, storage: photoStorage, ...fieldGuards, now }));
 
   app.use(notFound);

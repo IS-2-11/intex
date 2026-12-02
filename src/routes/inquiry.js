@@ -11,7 +11,7 @@ const express = require("express");
 const { getFormLookups, saveInquiry } = require("../services/inquiries");
 const { validateInquiry, cleanSourcePage, looksLikeSpam, findTypeBySlug, typeSlug } = require("../validation/inquiry");
 
-function createInquiryRouter({ db, config, csrf, limiter, now = () => Date.now() }) {
+function createInquiryRouter({ db, config, csrf, limiter, now = () => Date.now(), mailer = null }) {
   const router = express.Router();
 
   // Values shown in a blank form (first visit), including a type pre-selected from ?type=.
@@ -79,7 +79,7 @@ function createInquiryRouter({ db, config, csrf, limiter, now = () => Date.now()
     });
 
     try {
-      await saveInquiry(db, { values, typeName: result.type.name, sourcePage: from || "direct", isSpam });
+      await saveInquiry(db, { values, typeName: result.type.name, sourcePage: from || "direct", isSpam, mailer });
     } catch (err) {
       // Log the error type only (a message can contain the visitor's data), and keep their answers.
       console.error(`Inquiry save failed: ${err?.code || err?.name}`);
@@ -87,6 +87,7 @@ function createInquiryRouter({ db, config, csrf, limiter, now = () => Date.now()
     }
 
     limiter.record(ip);
+    if (mailer) mailer.kick(); // send queued email in the background; the visitor never waits for it
     // Post/Redirect/Get: a refresh on the thank-you page can't re-send the form. Spam looks identical
     // to a real submission so bots learn nothing.
     res.redirect(303, "/inquire/thanks");

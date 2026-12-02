@@ -22,7 +22,7 @@ const destroy = (req) => new Promise((resolve) => (req.session ? req.session.des
 const save = (req) => new Promise((resolve, reject) => req.session.save((e) => (e ? reject(e) : resolve())));
 const defaultHome = (user) => (user.role_name === "field" ? "/field" : "/admin");
 
-function createAuthRouter({ db, config, csrf, users, passwords, mfa }) {
+function createAuthRouter({ db, config, csrf, users, passwords, mfa, mailer }) {
   const router = express.Router();
   const { createRateLimiter } = require("../middleware/rateLimit");
   const ipLimiter = createRateLimiter(config.loginRateLimit);
@@ -156,6 +156,7 @@ function createAuthRouter({ db, config, csrf, users, passwords, mfa }) {
       await trx("staff_user").where({ user_id: user.user_id }).update({ mfa_enabled: true });
       await audit(trx, { userId: user.user_id, action: "update", recordId: user.user_id, details: { event: "mfa_enabled" } });
     });
+    mailer.notifyStaff(user.user_id, "mfa_enabled"); // background; never blocks sign in
     await completeLogin(req, res, user);
   });
 
@@ -186,6 +187,7 @@ function createAuthRouter({ db, config, csrf, users, passwords, mfa }) {
     if (problem) return renderPassword(res, { status: 422, error: problem });
     if (next !== confirm) return renderPassword(res, { status: 422, error: "The two new passwords don't match." });
     await users.changeOwnPassword(req.user.user_id, next, req.sessionID);
+    mailer.notifyStaff(req.user.user_id, "password_changed");
     renderPassword(res, { done: true });
   });
 

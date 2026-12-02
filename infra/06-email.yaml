@@ -1,0 +1,78 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  SR&C email (stack 6, optional) - Amazon SES sending identity for the website's domain with
+  Easy DKIM, and a send-only IAM policy for the app servers pinned to one From address.
+
+Metadata:
+  com.aws.cloudformation.Context:
+    arch: SES domain identity (DKIM via 3 CNAME records on dns.is404.net) -> managed policy on AppServerRole
+    must:
+      - App servers may only send, only from the configured From address
+      - No mailbox addresses or personal data in this template (the repo is public)
+
+Parameters:
+  AppServerRoleName:
+    Type: String
+    AllowedPattern: ^[A-Za-z0-9+=,.@_-]{1,64}$
+    Description: Physical IAM role name of AppServerRole from the app hosting stack
+  SendingDomain:
+    Type: String
+    Default: solomonrise.2-11.is404.net
+    AllowedPattern: ^[a-z0-9.-]{3,253}$
+    Description: Domain the app sends from (must be one we can add CNAME records for)
+  FromLocalPart:
+    Type: String
+    Default: no-reply
+    AllowedPattern: ^[a-z0-9._-]{1,64}$
+    Description: Part before the @ in the From address (the domain has no mailbox; replies use Reply-To)
+
+Resources:
+  DomainIdentity:
+    Type: AWS::SES::EmailIdentity
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Lets SES sign mail for our domain (DKIM), so it passes Gmail/Outlook checks without a TXT record, which the class DNS can't host yet.
+    Properties:
+      EmailIdentity: !Ref SendingDomain
+      DkimSigningAttributes:
+        NextSigningKeyLength: RSA_2048_BIT
+      FeedbackAttributes:
+        EmailForwardingEnabled: true
+
+  SendEmailPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: App servers can send email as exactly one address and nothing else (no identity or account changes).
+    Properties:
+      Description: Send-only SES access for SR&C app servers, pinned to one From address
+      Roles:
+        - !Ref AppServerRoleName
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: SendAsSiteAddressOnly
+            Effect: Allow
+            Action:
+              - ses:SendEmail
+            Resource: !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/${SendingDomain}"
+            Condition:
+              StringEquals:
+                ses:FromAddress: !Sub "${FromLocalPart}@${SendingDomain}"
+
+Outputs:
+  FromAddress:
+    Description: Address the app sends from (set as EMAIL_FROM)
+    Value: !Sub "${FromLocalPart}@${SendingDomain}"
+  DkimRecord1:
+    Description: "CNAME 1 to add on dns.is404.net (name -> value)"
+    Value: !Sub "${DomainIdentity.DkimDNSTokenName1} -> ${DomainIdentity.DkimDNSTokenValue1}"
+  DkimRecord2:
+    Description: "CNAME 2 to add on dns.is404.net (name -> value)"
+    Value: !Sub "${DomainIdentity.DkimDNSTokenName2} -> ${DomainIdentity.DkimDNSTokenValue2}"
+  DkimRecord3:
+    Description: "CNAME 3 to add on dns.is404.net (name -> value)"
+    Value: !Sub "${DomainIdentity.DkimDNSTokenName3} -> ${DomainIdentity.DkimDNSTokenValue3}"
+  SendEmailPolicyArn:
+    Description: Send-only policy attached to AppServerRole
+    Value: !Ref SendEmailPolicy

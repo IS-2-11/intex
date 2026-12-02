@@ -60,6 +60,24 @@ function loadConfig(env = process.env) {
     mfaKey = Buffer.from(crypto.hkdfSync("sha256", sessionSecret, Buffer.alloc(0), "srca-mfa-v1", 32));
   }
 
+  // ---- email (E-01) ----
+  // EMAIL_ENABLED=true sends through Amazon SES in production (instance role, no keys) and uses the
+  // log transport elsewhere. EMAIL_FROM must be the SES-verified address the IAM policy allows. The
+  // From domain has no mailbox, so replies go to EMAIL_REPLY_TO.
+  const emailEnabled = String(env.EMAIL_ENABLED || "false").toLowerCase() === "true";
+  const emailAddr = (name) => {
+    const v = (env[name] || "").trim();
+    if (v && !/^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/.test(v)) problems.push(`${name} must be a single email address`);
+    return v;
+  };
+  const emailFrom = emailAddr("EMAIL_FROM");
+  const emailReplyTo = emailAddr("EMAIL_REPLY_TO");
+  const staffAlertEmail = emailAddr("STAFF_ALERT_EMAIL");
+  if (emailEnabled && isProduction && !emailFrom) problems.push("EMAIL_FROM is required when EMAIL_ENABLED=true");
+  if (emailEnabled && isProduction && !emailReplyTo) problems.push("EMAIL_REPLY_TO is required when EMAIL_ENABLED=true (the From domain has no mailbox)");
+  const publicBaseUrl = (env.PUBLIC_BASE_URL || (isProduction ? "https://solomonrise.2-11.is404.net" : `http://localhost:${port}`)).replace(/\/+$/, "");
+  if (!/^https?:\/\/[^\s]+$/.test(publicBaseUrl)) problems.push("PUBLIC_BASE_URL must be an http(s) URL");
+
   if (problems.length) {
     // Only setting NAMES and rules are printed, never values.
     throw new Error(`Configuration problem:\n - ${problems.join("\n - ")}`);
@@ -79,6 +97,15 @@ function loadConfig(env = process.env) {
     sessionSecret,
     mfaKey,
     bcryptCost: 12,
+    email: {
+      enabled: emailEnabled,
+      useSes: emailEnabled && isProduction, // everywhere else the log transport is used
+      from: emailFrom || "no-reply@example.com",
+      replyTo: emailReplyTo,
+      staffAlertEmail,
+      region: env.AWS_REGION || env.AWS_DEFAULT_REGION || "us-east-2",
+      baseUrl: publicBaseUrl,
+    },
     trustProxyHops,
     db: {
       host: env.DB_HOST || "localhost",
