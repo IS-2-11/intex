@@ -137,12 +137,18 @@ test("W-02 / P-05: public home shows ONLY approved metrics with as-of date; staf
   assert.match(reports.text, /Education/);
 });
 
-test("W-03: /contact lists public team contacts and /about lists leadership", async () => {
+test("W-03: public contacts, About details and published partners", async () => {
+  const orgType = await ctx.db("org_type").first("org_type_id");
+  await ctx.db("organization").insert([
+    { org_name: "Public Example Partner", org_type_id: orgType.org_type_id, is_public_partner: true },
+    { org_name: "Private Example Organization", org_type_id: orgType.org_type_id, is_public_partner: false },
+  ]);
   await ctx.db("team_member").insert([
     {
       first_name: "Grace", last_name: "Talo", role_title: "Country Director",
       member_group: "leadership", bio: "Leads local operations.",
       is_public_contact: true, contact_topics: "Partnerships", public_email: "grace@srca.example", sort_order: 1,
+      photo_path: "/assets/home.webp",
     },
     {
       first_name: "Hidden", last_name: "Staff", role_title: "Analyst",
@@ -155,8 +161,15 @@ test("W-03: /contact lists public team contacts and /about lists leadership", as
   assert.match(contact.text, /Grace Talo/);
   assert.match(contact.text, /grace@srca\.example/);
   assert.doesNotMatch(contact.text, /Hidden Staff/);
+  assert.ok(contact.text.includes('class="contact-portrait" src="/assets/home.webp"'));
+  assert.ok(contact.text.includes('href="/inquire?type=other&amp;from=/contact"'));
+  const dataSaverContact = await request(ctx.app).get("/contact").set("Cookie", "srca_data_saver=1");
+  assert.doesNotMatch(dataSaverContact.text, /class="contact-portrait"/);
 
   const about = await request(ctx.app).get("/about");
   assert.equal(about.status, 200);
   assert.match(about.text, /Grace Talo/);
+  assert.match(about.text, /CT 134 of 2026/);
+  assert.match(about.text, /Public Example Partner/);
+  assert.doesNotMatch(about.text, /Private Example Organization|Hidden Staff/);
 });

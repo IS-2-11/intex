@@ -48,6 +48,7 @@ const TABLES = {
       { name: "role_title", label: "Role title", type: "text", required: true, max: 100 },
       { name: "member_group", label: "Group", type: "select", required: true, options: ["board", "leadership", "staff"] },
       { name: "bio", label: "Bio", type: "textarea", required: false, max: 3000 },
+      { name: "photo_path", label: "Approved portrait path (for example, /assets/portrait.webp)", type: "text", required: false, max: 255 },
       { name: "is_public_contact", label: "Show on /contact", type: "boolean", required: false },
       { name: "contact_topics", label: "Contact topics", type: "text", required: false, max: 300 },
       { name: "public_email", label: "Public email (required if public contact)", type: "text", required: false, max: 254 },

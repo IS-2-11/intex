@@ -321,6 +321,7 @@ textarea { resize: vertical; min-height: 9rem; }
 .published-note { margin-top: 1rem; }
 .published-note__body { white-space: pre-wrap; margin: 0; }
 .contact-cta, .team-section, .help-card { margin-top: 1.4rem; }
+.contact-portrait { display: block; width: 6rem; height: 6rem; object-fit: cover; border-radius: var(--radius); margin-bottom: .75rem; }
 .crm-controls { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin-bottom: 1rem; }
 .crm-subform { margin: 1rem 0 1.4rem; }
 .check-inline { display: inline-flex; align-items: center; gap: .4rem; font-weight: 600; }

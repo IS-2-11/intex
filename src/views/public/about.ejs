@@ -19,6 +19,13 @@
   <% } %>
 </section>
 
+<section class="wrap about-approach" aria-labelledby="history-heading">
+  <div class="section-intro"><h2 id="history-heading">Our history</h2></div>
+  <p>Solomon Rise &amp; Care Association was established in the Solomon Islands in 2025. Its work includes school support, home repairs, clean water and sanitation, and humanitarian assistance.</p>
+  <h3>Legal status</h3>
+  <p>Our organization’s profile lists Solomon Rise &amp; Care Association under the Charitable Trust Act (CT 134 of 2026).</p>
+</section>
+
 <section class="wrap about-approach" aria-labelledby="approach-heading">
   <div class="section-intro"><h2 id="approach-heading">Our approach</h2></div>
   <ul class="grid grid--three card-list">
@@ -37,7 +44,7 @@
   </ul>
 
   <% if (teamMembers.length) { %>
-    <div class="section-intro team-section"><h2 id="team-heading">Leadership &amp; team</h2></div>
+    <div class="section-intro team-section"><h2 id="team-heading">Leadership &amp; board</h2></div>
     <ul class="grid grid--three card-list">
       <% teamMembers.forEach((m) => { %>
         <li class="card">
@@ -49,6 +56,13 @@
     </ul>
   <% } %>
 
-  <p class="notice notice--draft" role="note">Content can be updated and published by staff from the content editor.</p>
+  <div class="section-intro team-section"><h2 id="partners-heading">Partners</h2></div>
+  <% if (partners.length) { %>
+    <ul>
+      <% partners.forEach((name) => { %><li><%= name %></li><% }) %>
+    </ul>
+  <% } else { %>
+    <p>We work with local leaders and The Church of Jesus Christ of Latter-day Saints to identify urgent needs and deliver humanitarian assistance.</p>
+  <% } %>
   <a class="btn" href="/contact">Contact our team</a>
 </section>

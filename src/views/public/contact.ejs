@@ -1,12 +1,15 @@
 <section class="wrap wrap--narrow">
   <h1>Contact Solomon Rise</h1>
-  <p class="lead">Reach the right person on our team or send an inquiry online.</p>
+  <p class="lead">Get in touch with Solomon Rise &amp; Care Association in Honiara, Solomon Islands.</p>
 
   <% if (contacts.length) { %>
     <h2>Named contacts</h2>
     <ul class="grid grid--three card-list">
       <% contacts.forEach((c) => { %>
         <li class="card">
+          <% if (!(typeof dataSaver !== "undefined" && dataSaver) && /^\/assets\/[a-z0-9_-]+\.(webp|jpe?g|png)$/i.test(c.photo_path)) { %>
+            <img class="contact-portrait" src="<%= c.photo_path %>" alt="" width="96" height="96" loading="lazy">
+          <% } %>
           <h3><%= c.first_name %> <%= c.last_name %></h3>
           <p class="table-meta"><%= c.role_title %></p>
           <% if (c.contact_topics) { %><p><%= c.contact_topics %></p><% } %>
@@ -14,13 +17,16 @@
         </li>
       <% }) %>
     </ul>
-  <% } else { %>
-    <p class="notice notice--draft" role="note">Named staff contacts will appear here once published in the staff directory.</p>
   <% } %>
+
+  <section class="card contact-cta">
+    <h2>General inquiries</h2>
+    <p>Email <a href="mailto:solomonriseandcare@gmail.com">solomonriseandcare@gmail.com</a>.</p>
+  </section>
 
   <section class="card contact-cta">
     <h2>Online inquiry form</h2>
     <p>Questions about funding programs, university partnerships, business support, or volunteering? Use our inquiry form and our team will follow up within 5 business days.</p>
-    <p><a class="btn" href="/inquire?from=/contact">Open inquiry form</a></p>
+    <p><a class="btn" href="/inquire?type=other&amp;from=/contact">Open inquiry form</a></p>
   </section>
 </section>
