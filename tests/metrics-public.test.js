@@ -73,7 +73,7 @@ async function signInViewer() {
   return agent;
 }
 
-test("W-08 / P-02: cookie notice, data saver cookie, and accessibility page", async () => {
+test("W-08 / P-02: cookie notice and accessibility page", async () => {
   const agent = request.agent(ctx.app);
   const home1 = await agent.get("/");
   assert.equal(home1.status, 200);
@@ -84,14 +84,13 @@ test("W-08 / P-02: cookie notice, data saver cookie, and accessibility page", as
   assert.equal(ack.status, 303);
   assert.equal(ack.headers.location, "/about");
 
-  const ds = await agent.post("/preferences/data-saver").type("form").send({ mode: "on", next: "https://evil.example" });
-  assert.equal(ds.status, 303);
-  assert.equal(ds.headers.location, "/");
-
   const home2 = await agent.get("/");
   assert.doesNotMatch(home2.text, /Cookie notice/);
-  assert.doesNotMatch(home2.text, /\/assets\/waterfront\.webp/);
-  assert.match(home2.text, /Data saver: On/);
+  assert.match(home2.text, /\/assets\/waterfront\.webp/);
+  assert.doesNotMatch(home2.text, /Data saver/);
+
+  const gone = await agent.post("/preferences/data-saver").type("form").send({ mode: "on" });
+  assert.equal(gone.status, 404);
 
   const a11y = await agent.get("/accessibility");
   assert.equal(a11y.status, 200);

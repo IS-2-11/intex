@@ -1,10 +1,6 @@
-<%# The photo is a background for text. Skip loading it when Data Saver is enabled. %>
-<% if (typeof dataSaver !== 'undefined' && dataSaver) { %>
-  <div class="shore-photo shore-photo--saved" aria-hidden="true"></div>
-<% } else { %>
-  <picture class="shore-photo" aria-hidden="true">
-    <source media="(prefers-reduced-data: reduce)" srcset="/assets/waterfront-small.webp">
-    <source media="(max-width: 620px)" srcset="/assets/waterfront-small.webp">
-    <img src="/assets/waterfront.webp" alt="" width="1440" height="1080" fetchpriority="high">
-  </picture>
-<% } %>
+<%# The photo is a background for text. Phones get the smaller file. %>
+<picture class="shore-photo" aria-hidden="true">
+  <source media="(prefers-reduced-data: reduce)" srcset="/assets/waterfront-small.webp">
+  <source media="(max-width: 620px)" srcset="/assets/waterfront-small.webp">
+  <img src="/assets/waterfront.webp" alt="" width="1280" height="960" fetchpriority="high">
+</picture>
