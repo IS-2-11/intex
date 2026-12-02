@@ -1,15 +1,28 @@
-<%# Staff navigation with the Sign out button. Needs res.locals.user and csrfToken() (set up in app.js). %>
-<nav class="staff-nav" aria-label="Staff">
-  <div class="staff-nav__inner">
-    <ul>
-      <% if (user.role_name === 'field') { %><li><a href="/field">Field app</a></li><% } else { %><li><a href="/admin"<%- currentPath === '/admin' ? ' aria-current="page"' : '' %>>Staff home</a></li><% } %>
-      <% if (user.role_name !== 'field') { %><li><a href="/admin/inquiries"<%- currentPath.startsWith('/admin/inquiries') ? ' aria-current="page"' : '' %>>Inquiries</a></li><% } %>
-      <% if (user.role_name === 'admin') { %>
-        <li><a href="/admin/users"<%- currentPath.startsWith('/admin/users') ? ' aria-current="page"' : '' %>>Users</a></li>
-        <li><a href="/admin/audit"<%- currentPath.startsWith('/admin/audit') ? ' aria-current="page"' : '' %>>Audit log</a></li>
-      <% } %>
-      <li><a href="/account/password">Change password</a></li>
-    </ul>
-    <span>Signed in as <strong><%= user.first_name %> <%= user.last_name %></strong> (<%= user.role_name %>)</span>
+<%
+  const role = user.role_name;
+  const roleLabel = { admin: 'Administrator', editor: 'Editor', viewer: 'Viewer', field: 'Field staff' };
+  const links = role === 'field' ? [['/field', 'Field app']] : [
+    ['/admin', 'Overview'],
+    ['/admin/inquiries', 'Inquiries'],
+    ...(role === 'admin' ? [['/admin/users', 'Staff users'], ['/admin/audit', 'Audit log']] : []),
+    ...(['admin', 'editor'].includes(role) ? [['/field', 'Field app']] : []),
+  ];
+  links.push(['/account/password', 'Change password']);
+  const active = (href) => currentPath === href || (href !== '/admin' && currentPath.startsWith(href + '/'));
+%>
+<aside class="staff-nav">
+  <div class="staff-profile">
+    <span class="staff-profile__avatar" aria-hidden="true"><%= user.first_name.slice(0, 1) %><%= user.last_name.slice(0, 1) %></span>
+    <div>
+      <strong><%= user.first_name %> <%= user.last_name %></strong>
+      <span><%= roleLabel[role] %></span>
+    </div>
   </div>
-</nav>
+  <nav aria-label="Staff navigation">
+    <ul>
+      <% links.forEach(([href, label]) => { %>
+        <li><a href="<%= href %>"<%- active(href) ? ' aria-current="page"' : '' %>><%= label %></a></li>
+      <% }) %>
+    </ul>
+  </nav>
+</aside>

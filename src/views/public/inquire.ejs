@@ -13,9 +13,8 @@
 %>
 <section class="page-hero page-hero--short">
   <div class="page-hero__inner">
-    <p class="eyebrow">Get in touch</p>
     <h1>Contact Solomon Rise</h1>
-    <p class="page-hero__lead">Tell us how you would like to be involved. A member of the team will reply.</p>
+    <p class="page-hero__lead">Tell us how you’d like to get involved, or send a question to the Solomon Rise team.</p>
   </div>
 </section>
 
@@ -35,7 +34,7 @@
   <% } %>
 
   <form class="card form" method="post" action="/inquire" novalidate data-types="<%= JSON.stringify(typeSlugs) %>">
-    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <input type="hidden" name="_csrf" value="<%= inquiryCsrfToken %>">
     <input type="hidden" name="from" value="<%= values.from %>">
 
     <p class="form__hint"><span class="req" aria-hidden="true">*</span> marks a required field.</p>

@@ -1,17 +1,31 @@
-<%- include('../partials/staff-nav') %>
-<section class="wrap">
-  <h1>Staff area</h1>
-  <p class="lead">Welcome, <%= user.first_name %>.</p>
+<section class="wrap workspace-overview">
+  <div class="workspace-heading">
+    <p class="eyebrow">Staff workspace</p>
+    <h1>Welcome, <%= user.first_name %></h1>
+    <p>Manage incoming messages and find your staff tools.</p>
+  </div>
   <% if (adminStatus && adminStatus.warn) { %>
     <div class="alert" role="alert"><p>There is only <%= adminStatus.activeAdmins %> active admin. Add a second admin so someone can reset sign-in problems if one admin is unavailable.</p></div>
   <% } %>
-  <ul>
-    <li><a href="/admin/inquiries">Inquiries and replies</a></li>
-    <% if (user.role_name === 'admin') { %>
-      <li><a href="/admin/users">Manage staff users</a></li>
-      <li><a href="/admin/audit">View the audit log</a></li>
-    <% } %>
-    <li><a href="/account/password">Change my password</a></li>
-  </ul>
-  <p>More tools (contacts, content, field reports) will appear here as they are built.</p>
+  <section aria-labelledby="inquiry-overview">
+    <h2 id="inquiry-overview">Inquiry activity</h2>
+    <dl class="metrics">
+      <div class="card metric"><dt>Inquiries received</dt><dd><%= inquiryTotal.toLocaleString('en') %></dd></div>
+      <div class="card metric"><dt>Awaiting a first reply</dt><dd><%= awaitingReply.toLocaleString('en') %></dd></div>
+    </dl>
+    <p class="form__hint">Counts exclude inquiries marked as spam.</p>
+  </section>
+  <section aria-labelledby="actions-heading">
+    <h2 id="actions-heading">Quick actions</h2>
+    <ul class="grid card-list workspace-actions">
+      <li><a class="card action-card" href="/admin/inquiries"><strong>Open inquiries</strong><span>See incoming messages and follow-ups.</span></a></li>
+      <% if (user.role_name === 'admin' || user.role_name === 'editor') { %>
+        <li><a class="card action-card" href="/field"><strong>Open field app</strong><span>Record visits, photos and program results.</span></a></li>
+      <% } %>
+      <% if (user.role_name === 'admin') { %>
+        <li><a class="card action-card" href="/admin/users"><strong>Manage staff</strong><span>Manage access, roles and sign-in resets.</span></a></li>
+        <li><a class="card action-card" href="/admin/audit"><strong>View audit log</strong><span>Review changes made in the workspace.</span></a></li>
+      <% } %>
+    </ul>
+  </section>
 </section>

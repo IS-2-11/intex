@@ -19,8 +19,17 @@ function createAdminRouter({ db, csrf, users, mailer }) {
   });
 
   router.get("/", staff, async (req, res) => {
-    const status = req.user.role_name === "admin" ? await users.adminStatus() : null;
-    res.render("admin/index", { title: "Staff area", adminStatus: status });
+    const [adminStatus, counts] = await Promise.all([
+      req.user.role_name === "admin" ? users.adminStatus() : null,
+      db("inquiry").where({ is_spam: false }).count({ total: "*", replied: "first_response_at" }).first(),
+    ]);
+    const inquiryTotal = Number(counts.total);
+    res.render("admin/index", {
+      title: "Staff area",
+      adminStatus,
+      inquiryTotal,
+      awaitingReply: inquiryTotal - Number(counts.replied),
+    });
   });
 
   // ---------- users ----------

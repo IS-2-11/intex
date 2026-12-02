@@ -1,8 +1,7 @@
-<%- include('../partials/staff-nav') %>
 <section class="wrap">
   <h1>Audit log</h1>
   <p>Newest first. <%= total %> entries. Passwords and codes are never recorded.</p>
-  <div class="table-wrap">
+  <div class="table-wrap" role="region" aria-label="Audit log results" tabindex="0">
   <table class="table">
     <thead><tr><th scope="col">When (UTC)</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col">Record</th><th scope="col">Details</th></tr></thead>
     <tbody>

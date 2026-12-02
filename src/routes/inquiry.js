@@ -30,7 +30,7 @@ function createInquiryRouter({ db, config, csrf, limiter, now = () => Date.now()
       title: "Contact us",
       description: "Contact Solomon Rise & Care Association about donating, partnering or volunteering.",
       pageClass: "page-inquire",
-      lookups, values, errors, csrfToken, formError,
+      lookups, values, errors, inquiryCsrfToken: csrfToken, formError,
     });
   }
 

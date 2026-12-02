@@ -51,7 +51,7 @@ function renderNet() {
     b.replaceChildren("Please sign in again to send your entries. Nothing is lost. ", el("a", { href: "/login?next=/field", textContent: "Sign in" }));
   } else if (!online) {
     b.hidden = false;
-    b.textContent = "You are offline. You can keep working. Entries will be sent when the internet is back.";
+    b.textContent = "Offline. Reports stay on this phone until you reconnect.";
   } else b.hidden = true;
 }
 
@@ -168,7 +168,7 @@ function isBlank(e) {
 async function openForm(e) {
   if (e.status === "failed") { e.status = "draft"; e.error = ""; } // fixing a rejected entry: back to a draft
   app.entry = e;
-  $("form-h").textContent = e.status === "draft" && isBlank(e) ? "New entry" : "Entry";
+  $("form-h").textContent = e.status === "draft" && isBlank(e) ? "New field report" : "Field report";
   $("errors").hidden = true;
   buildTypeChoices();
   buildProgramSelect();
@@ -247,7 +247,7 @@ async function startGps() {
   const e = app.entry;
   const run = ++app.gpsRun;
   app.gpsBusy = true;
-  renderGps(0);
+  renderGps();
   const result = await captureGps((a) => { if (run === app.gpsRun) renderGps(a); });
   if (run !== app.gpsRun) return;
   app.gpsBusy = false;
@@ -269,6 +269,7 @@ function photoCard(p, index) {
   li.dataset.photo = p.photo_uuid;
   li.querySelector(".photo__thumb").src = p.thumb;
   li.querySelector(".photo__thumb").alt = `Photo ${index + 1}`;
+  li.querySelector(".photo__storage").textContent = p.upload_status === "uploaded" ? "Uploaded" : "On this phone";
   li.querySelector(".photo__meta").textContent = `Photo ${index + 1} · ${Math.round(p.bytes / 1024)} KB`;
   li.querySelector('[data-f="shows_people"]').checked = p.shows_people;
   li.querySelector('[data-f="shows_minor"]').checked = p.shows_minor;
@@ -487,6 +488,7 @@ async function init() {
     if (!app.lookups) return toast("Connect to the internet once so the app can load your projects.");
     openForm(newEntry());
   };
+  if (app.lookups) $("new-entry").disabled = false;
   $("back").onclick = closeForm;
   $("sync-now").onclick = () => sync.syncNow({ resetBackoff: true });
   $("gps-retry").onclick = startGps;
@@ -510,8 +512,13 @@ async function init() {
   sync.startAutoSync();
   await refreshFromServer();
   await renderAll();
+  $("new-entry").disabled = false;
   // After each send round, refresh the office statuses.
   sync.onChange(() => { if (!sync.isRunning() && navigator.onLine) refreshFromServer().then(renderAll); });
 }
 
-init();
+init().catch(() => {
+  const banner = $("banner");
+  banner.textContent = "Your reports could not load. Reload the app to try again.";
+  banner.hidden = false;
+});
