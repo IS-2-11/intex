@@ -3,6 +3,7 @@
 //   1. start the server with an admin login called srac_admin (like RDS)
 //   2. run infra/sql/01-roles.sql unchanged (creates srac_owner and srac_app)
 //   3. run db/schema.sql and db/seed.sql as srac_admin (they switch to srac_owner themselves)
+//   (steps 2-3 live in scripts/lib/dbsetup.js, shared with `npm run dev:local`)
 //   4. hand back a connection for the app role, srac_app, which only has DML rights
 // Everything lives in a temp directory that is removed on stop(). Passwords are random per run.
 "use strict";
@@ -15,7 +16,7 @@ const crypto = require("node:crypto");
 const EmbeddedPostgres = require("embedded-postgres").default;
 const { Client } = require("pg");
 
-const ROOT = path.join(__dirname, "..", "..");
+const { applyRoles, applySchemaAndLookups, applyDemoSeed } = require("../../scripts/lib/dbsetup");
 
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -28,7 +29,8 @@ function freePort() {
   });
 }
 
-async function startTestDatabase() {
+// options.demo: also load db/demo-seed.sql (fake demo data)
+async function startTestDatabase(options = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "srac-test-pg-"));
   const port = await freePort();
   const adminPassword = crypto.randomBytes(16).toString("hex");
@@ -53,10 +55,9 @@ async function startTestDatabase() {
   const admin = new Client({ host: "127.0.0.1", port, user: "srac_admin", password: adminPassword, database: "srac" });
   await admin.connect();
   try {
-    await admin.query(fs.readFileSync(path.join(ROOT, "infra", "sql", "01-roles.sql"), "utf8"));
-    await admin.query(`ALTER ROLE srac_app PASSWORD '${appPassword}'`);
-    await admin.query(fs.readFileSync(path.join(ROOT, "db", "schema.sql"), "utf8"));
-    await admin.query(fs.readFileSync(path.join(ROOT, "db", "seed.sql"), "utf8"));
+    await applyRoles(admin, appPassword);
+    await applySchemaAndLookups(admin);
+    if (options.demo) await applyDemoSeed(admin);
   } finally {
     await admin.end();
   }
