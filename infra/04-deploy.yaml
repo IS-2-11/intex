@@ -1,0 +1,188 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  SR&C deployment access (stack 4, optional) - lets an approved GitHub Actions deployment release
+  the app to Elastic Beanstalk with short-term access, so there are no AWS keys to store or leak.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    arch: GitHub Actions (main branch, approved production environment) -> short-term role -> Beanstalk
+    must:
+      - Only the exact repository, GitHub environment and main branch may use the role
+      - Never add permission to read secrets or change IAM, RDS or the network
+
+Parameters:
+  AppStackName:
+    Type: String
+    Default: srac-prod-app
+    AllowedPattern: ^[A-Za-z][A-Za-z0-9-]{0,127}$
+    Description: Name of the app hosting stack, which is also the Beanstalk application name
+  EnvironmentName:
+    Type: String
+    Default: srac-prod-app-web
+    AllowedPattern: ^[A-Za-z0-9][A-Za-z0-9-]{2,38}[A-Za-z0-9]$
+    Description: Beanstalk environment GitHub may update
+  GitHubSubjectPrefix:
+    Type: String
+    Default: repo:IS-2-11@363206501/intex@1478255484
+    AllowedPattern: ^repo:[A-Za-z0-9-]+(@[0-9]+)?/[A-Za-z0-9._-]+(@[0-9]+)?$
+    Description: >-
+      How GitHub identifies the repository. To find it, run
+      gh api repos/OWNER/REPO/actions/oidc/customization/sub
+  GitHubEnvironment:
+    Type: String
+    Default: production
+    AllowedPattern: ^[A-Za-z0-9_-]+$
+    Description: GitHub environment that requires approval
+
+Resources:
+  GitHubProvider:
+    Type: AWS::IAM::OIDCProvider
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Lets AWS verify short-term tokens from GitHub Actions. An AWS account can only have one for this URL; if it already exists, update the template to use it.
+        mutable: review-required
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList:
+        - sts.amazonaws.com
+
+  DeployPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Smaller replacement for AdministratorAccess-AWSElasticBeanstalk, which can also change databases, start servers and pass broad roles. Beanstalk uses the caller's access for some work during releases. If a release is denied, add only the missing action.
+        must:
+          - No access to Secrets Manager, IAM, RDS or the network
+        mutable: review-required
+    Properties:
+      Description: Release the SR&C app to its Beanstalk environment
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AddAppVersions
+            Effect: Allow
+            Action: elasticbeanstalk:CreateApplicationVersion
+            Resource: !Sub "arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:applicationversion/${AppStackName}/*"
+          - Sid: ReleaseToOneEnvironment
+            Effect: Allow
+            Action: elasticbeanstalk:UpdateEnvironment
+            Resource:
+              - !Sub "arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:environment/${AppStackName}/${EnvironmentName}"
+              - !Sub "arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:application/${AppStackName}"
+              - !Sub "arn:${AWS::Partition}:elasticbeanstalk:${AWS::Region}:${AWS::AccountId}:applicationversion/${AppStackName}/*"
+          # Viewing only. Many of these actions can't be limited to one resource.
+          - Sid: ViewReleaseStatus
+            Effect: Allow
+            Action:
+              - elasticbeanstalk:DescribeApplications
+              - elasticbeanstalk:DescribeApplicationVersions
+              - elasticbeanstalk:DescribeConfigurationSettings
+              - elasticbeanstalk:DescribeEnvironmentHealth
+              - elasticbeanstalk:DescribeEnvironmentResources
+              - elasticbeanstalk:DescribeEnvironments
+              - elasticbeanstalk:DescribeEvents
+              - elasticbeanstalk:DescribeInstancesHealth
+              - autoscaling:DescribeAutoScalingGroups
+              - autoscaling:DescribeAutoScalingInstances
+              - autoscaling:DescribeLaunchConfigurations
+              - autoscaling:DescribeLoadBalancers
+              - autoscaling:DescribeLoadBalancerTargetGroups
+              - autoscaling:DescribeScalingActivities
+              - cloudwatch:DescribeAlarms
+              - ec2:DescribeImages
+              - ec2:DescribeInstances
+              - ec2:DescribeInstanceStatus
+              - ec2:DescribeLaunchTemplates
+              - ec2:DescribeLaunchTemplateVersions
+              - ec2:DescribeSecurityGroups
+              - ec2:DescribeSubnets
+              - ec2:DescribeVpcs
+              - elasticloadbalancing:DescribeListeners
+              - elasticloadbalancing:DescribeLoadBalancers
+              - elasticloadbalancing:DescribeRules
+              - elasticloadbalancing:DescribeTargetGroups
+              - elasticloadbalancing:DescribeTargetHealth
+            Resource: "*"
+            Condition:
+              StringEquals:
+                aws:RequestedRegion: !Ref AWS::Region
+          - Sid: FindBeanstalkBucket
+            Effect: Allow
+            Action:
+              - s3:GetBucketAcl
+              - s3:GetBucketLocation
+              - s3:GetBucketPolicy
+              - s3:ListBucket
+            Resource: !Sub "arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}"
+          - Sid: UploadAppAndReleaseFiles
+            Effect: Allow
+            Action:
+              - s3:GetObject
+              - s3:GetObjectAcl
+              - s3:GetObjectVersion
+              - s3:PutObject
+            Resource:
+              - !Sub "arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/${AppStackName}/*"
+              - !Sub "arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/resources/environments/*"
+          # Beanstalk's own stack for the environment, not the srac-prod stacks
+          - Sid: ReadBeanstalkStack
+            Effect: Allow
+            Action:
+              - cloudformation:DescribeStackEvents
+              - cloudformation:DescribeStackResource
+              - cloudformation:DescribeStackResources
+              - cloudformation:DescribeStacks
+              - cloudformation:GetTemplate
+              - cloudformation:ListStackResources
+            Resource: !Sub "arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/awseb-e-*-stack/*"
+          # Adds the extra server during a release, then removes one
+          - Sid: ChangeReleaseServers
+            Effect: Allow
+            Action:
+              - autoscaling:AttachInstances
+              - autoscaling:DetachInstances
+              - autoscaling:ResumeProcesses
+              - autoscaling:SetDesiredCapacity
+              - autoscaling:SuspendProcesses
+              - autoscaling:TerminateInstanceInAutoScalingGroup
+              - autoscaling:UpdateAutoScalingGroup
+            Resource: !Sub "arn:${AWS::Partition}:autoscaling:${AWS::Region}:${AWS::AccountId}:autoScalingGroup:*:autoScalingGroupName/awseb-e-*"
+          - Sid: MoveTrafficDuringRelease
+            Effect: Allow
+            Action:
+              - elasticloadbalancing:DeregisterTargets
+              - elasticloadbalancing:RegisterTargets
+            Resource: !Sub "arn:${AWS::Partition}:elasticloadbalancing:${AWS::Region}:${AWS::AccountId}:targetgroup/awseb-*/*"
+
+  DeployRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: The subject includes the repository's permanent ID, so another repository with the same name can't use this role. It only accepts approved production deployments from main.
+        must:
+          - Keep exact StringEquals checks for aud, sub and ref; never use wildcards
+        mutable: review-required
+    Properties:
+      Description: Used by approved GitHub Actions deployments of the SR&C app
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Ref GitHubProvider
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub "${GitHubSubjectPrefix}:environment:${GitHubEnvironment}"
+                token.actions.githubusercontent.com:ref: refs/heads/main
+      ManagedPolicyArns:
+        - !Ref DeployPolicy
+
+Outputs:
+  DeployRoleArn:
+    Description: Save as the AWS_DEPLOY_ROLE_ARN secret in the GitHub production environment
+    Value: !GetAtt DeployRole.Arn

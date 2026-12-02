@@ -16,9 +16,9 @@ Internet -> load balancer (public, 2 zones) -> app server (port 80) -> PostgreSQ
 Each firewall only accepts traffic from the step before it. App servers have public IPs so they
 can reach the internet without a NAT gateway, but only the load balancer can connect to them.
 
-> **HTTPS isn't set up yet.** Until HTTPS and the HTTP redirect work, don't use the site to
-> collect logins or personal information. `test-app/` is a temporary test page that doesn't save
-> data.
+The live site is https://solomonrise.2-11.is404.net. HTTP from any address redirects there.
+`test-app/` is a temporary test page that doesn't save data, so don't use it to collect logins or
+personal information.
 
 ## Before creating the stacks
 
@@ -44,10 +44,14 @@ Also choose your budget alerts. An AWS project spend limit doesn't count credits
    `SourceBucket` and `SourceKey`. Choose a `CnamePrefix` that's available. Stack 3 creates IAM
    roles, so it needs `CAPABILITY_IAM`.
 4. Turn on deletion protection for each stack. The database also has its own.
-5. Create the app's login (`srac_app` by default) in PostgreSQL using the password from its
-   secret, and only give it the access it needs. **Creating the secret doesn't create the
-   login.** Connect through Session Manager. Never open port 5432 to the internet, and don't
-   put the password in commands, logs or files.
+5. Create the database roles with `sql/01-roles.sql`. **Creating the secret doesn't create the
+   login.** Run the file as `srac_admin`, then set the `srac_app` password to match its secret.
+   Send PostgreSQL only an encrypted password (a SCRAM verifier), not the real password.
+   Connect through Session Manager. Never open port 5432 to the internet, and don't put the
+   password in commands, logs or files.
+6. Create tables as `srac_owner` so the app can use them: sign in as `srac_admin`, run
+   `SET ROLE srac_owner;`, then run the schema SQL. Run `CREATE EXTENSION` commands before
+   `SET ROLE`.
 
 ## What the app needs
 
@@ -72,8 +76,12 @@ available. It doesn't log in or check the certificate.
   in the templates.
 - **App password:** change it in PostgreSQL and its secret, then reload the app servers. AWS
   changes the admin password automatically. The app must never use the admin login.
-- **HTTPS:** get an ACM certificate in the same region for a web address you control, then add
-  its ID as `CertificateArn`. The HTTP-to-HTTPS redirect is a separate step that's still needed.
+- **HTTPS:** get an ACM certificate in the same region for a web address you control. Add its
+  DNS validation record, and keep it for renewals. Point the address to the Beanstalk address
+  with a CNAME. Add the certificate as `CertificateArn` and test HTTPS. Then turn on the
+  redirect with `SiteHostName` and `HttpListenerArn` (the port 80 listener). Beanstalk doesn't
+  manage the redirect rule. If Beanstalk replaces the load balancer or its HTTP listener,
+  update `HttpListenerArn`.
 - **Cleanup:** back up any data you need first. Turn off deletion protection, then delete the
   stacks in reverse order: app, database, network. CloudFormation keeps a final database
   snapshot, which may cost money. Check for leftover S3 files and snapshots.

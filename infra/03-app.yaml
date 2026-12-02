@@ -75,10 +75,26 @@ Parameters:
     Type: String
     Default: ""
     AllowedPattern: ^$|^arn:aws[a-z-]*:acm:[a-z0-9-]+:[0-9]{12}:certificate/[a-f0-9-]+$
-    Description: HTTPS certificate ID in this region. Leave blank until the web address is ready. The HTTP redirect is set up separately.
+    Description: HTTPS certificate ID in this region. Leave blank until the web address is ready. Turn on and test HTTPS before adding the redirect.
+  SiteHostName:
+    Type: String
+    Default: ""
+    AllowedPattern: ^$|^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$
+    Description: Public web address, without https://. The certificate must cover it. Used for the redirect.
+  HttpListenerArn:
+    Type: String
+    Default: ""
+    AllowedPattern: ^$|^arn:aws[a-z-]*:elasticloadbalancing:[a-z0-9-]+:[0-9]{12}:listener/app/.+$
+    Description: >-
+      ID of the port 80 listener that Beanstalk created. Leave blank until HTTPS works, then find
+      it with aws elbv2 describe-listeners. Update it if Beanstalk replaces the load balancer or listener.
 
 Conditions:
   HasCertificate: !Not [!Equals [!Ref CertificateArn, ""]]
+  RedirectToHttps: !And
+    - !Condition HasCertificate
+    - !Not [!Equals [!Ref SiteHostName, ""]]
+    - !Not [!Equals [!Ref HttpListenerArn, ""]]
 
 Resources:
   # ---------- Permissions ----------
@@ -338,7 +354,7 @@ Resources:
           OptionName: SystemType
           Value: enhanced
 
-        # HTTPS: added once there is a certificate. The HTTP redirect is a separate step.
+        # HTTPS: added once there is a certificate. HttpsRedirect below handles HTTP visitors.
         - !If
           - HasCertificate
           - Namespace: aws:elbv2:listener:443
@@ -429,6 +445,36 @@ Resources:
             - ":"
             - - Fn::ImportValue: !Sub "${DatabaseStackName}-AppSecretArn"
               - password
+
+  # ---------- Send HTTP visitors to HTTPS ----------
+  HttpsRedirect:
+    Type: AWS::ElasticLoadBalancingV2::ListenerRule
+    Condition: RedirectToHttps
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Always redirects to SiteHostName because the certificate does not cover the Beanstalk address. The load balancer handles it, so app releases do not affect it. Health checks go straight to the servers and are not redirected. Beanstalk does not manage or save this rule.
+        must:
+          - Turn on and test HTTPS for SiteHostName first
+          - Update HttpListenerArn if Beanstalk replaces the load balancer or listener; otherwise, the redirect stops working
+          - Keep this rule first so visitors cannot use the site over HTTP
+        mutable: review-required
+    Properties:
+      ListenerArn: !Ref HttpListenerArn
+      Priority: 1
+      Conditions:
+        - Field: path-pattern
+          PathPatternConfig:
+            Values:
+              - "*"
+      Actions:
+        - Type: redirect
+          RedirectConfig:
+            Protocol: HTTPS
+            Port: "443"
+            Host: !Ref SiteHostName
+            Path: "/#{path}"
+            Query: "#{query}"
+            StatusCode: HTTP_301
 
 Outputs:
   ApplicationName:

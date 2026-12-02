@@ -1,0 +1,88 @@
+# Releases the app to Elastic Beanstalk:
+#   merge to main -> tests -> someone approves in GitHub -> Beanstalk release -> check the live site
+#
+# GitHub gets short-term AWS access from infra/04-deploy.yaml. No AWS keys are stored.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+    # These changes don't need an app release. AWS templates are always updated separately.
+    paths-ignore:
+      - "**.md"
+      - "infra/*.yaml"
+      - "infra/sql/**"
+      - ".github/workflows/test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Only one release at a time. Don't cancel one that has already started.
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+env:
+  # Folder to release. Change this to "." when the real app is added to the top of the repository.
+  APP_DIR: infra/test-app
+  SITE_URL: https://solomonrise.2-11.is404.net
+
+jobs:
+  tests:
+    uses: ./.github/workflows/test.yml
+
+  deploy:
+    name: deploy
+    needs: tests
+    # You can also start this by hand, but it can only release main.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    # Waits for someone to approve it.
+    environment:
+      name: production
+      url: ${{ env.SITE_URL }}
+    permissions:
+      contents: read
+      id-token: write # Needed to request short-term AWS access
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Only includes files saved in Git, so a stray .env or node_modules can't be released.
+      - name: Package the app
+        run: |
+          if [ "$APP_DIR" = "." ]; then TREE="HEAD"; else TREE="HEAD:$APP_DIR"; fi
+          git archive --format=zip --output="$RUNNER_TEMP/app.zip" "$TREE"
+          unzip -l "$RUNNER_TEMP/app.zip"
+
+      - name: Get short-term AWS access
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-2
+          role-duration-seconds: 3600
+          mask-aws-account-id: true
+
+      - name: Release to Elastic Beanstalk
+        uses: aws-actions/aws-elasticbeanstalk-deploy@26fdabf779d6a7607a4996513ed8d342a0734baa # v1.1.3
+        with:
+          aws-region: us-east-2
+          application-name: srac-prod-app
+          environment-name: srac-prod-app-web
+          # The run number keeps the name unique, even when releasing the same commit again.
+          version-label: ${{ github.sha }}-${{ github.run_number }}-${{ github.run_attempt }}
+          deployment-package-path: ${{ runner.temp }}/app.zip
+          # Only update what already exists. CloudFormation creates AWS resources.
+          create-application-if-not-exists: "false"
+          create-environment-if-not-exists: "false"
+          create-s3-bucket-if-not-exists: "false"
+          # This repository's logs are public, so hide AWS account details.
+          mask-resource-identifiers: "true"
+
+      - name: Check the live site
+        run: |
+          curl --fail --silent --show-error --location --max-time 15 \
+            --retry 6 --retry-delay 10 --retry-all-errors "$SITE_URL/health/ready"
