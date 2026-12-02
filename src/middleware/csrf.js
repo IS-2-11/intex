@@ -27,15 +27,17 @@ function safeEqual(a, b) {
   return ab.length === bb.length && crypto.timingSafeEqual(ab, bb);
 }
 
-function createCsrf({ secret, secure, now = () => Date.now() }) {
+// cookieName/cookiePath default to the inquiry form's; the staff pages use a second instance
+// (path "/") so the two never overwrite each other.
+function createCsrf({ secret, secure, now = () => Date.now(), cookieName = COOKIE, cookiePath = "/inquire" }) {
   function issue(res) {
     const token = `${now()}.${crypto.randomBytes(18).toString("base64url")}`;
     const value = `${token}.${sign(secret, token)}`;
-    res.cookie(COOKIE, value, {
+    res.cookie(cookieName, value, {
       httpOnly: true, // page scripts can't read it
       sameSite: "lax",
       secure, // HTTPS only in production
-      path: "/inquire",
+      path: cookiePath,
       maxAge: MAX_AGE_MS,
     });
     return value;
@@ -43,7 +45,7 @@ function createCsrf({ secret, secure, now = () => Date.now() }) {
 
   // Returns { ok, expired, value, issuedAt }. "value" is the verified token to put in the form.
   function verifyCookie(req) {
-    const raw = req.cookies?.[COOKIE];
+    const raw = req.cookies?.[cookieName];
     if (typeof raw !== "string") return { ok: false };
     const parts = raw.split(".");
     if (parts.length !== 3) return { ok: false };

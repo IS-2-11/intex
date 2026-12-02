@@ -1,0 +1,26 @@
+<%- include('../partials/staff-nav') %>
+<section class="wrap">
+  <h1>Audit log</h1>
+  <p>Newest first. <%= total %> entries. Passwords and codes are never recorded.</p>
+  <div class="table-wrap">
+  <table class="table">
+    <thead><tr><th scope="col">When (UTC)</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col">Record</th><th scope="col">Details</th></tr></thead>
+    <tbody>
+    <% rows.forEach((r) => { const d = typeof r.details === 'string' ? JSON.parse(r.details) : r.details; %>
+      <tr>
+        <td><%= new Date(r.occurred_at).toISOString().slice(0, 19).replace('T', ' ') %></td>
+        <td><%= r.first_name ? r.first_name + ' ' + r.last_name : 'Not signed in' %></td>
+        <td><%= r.action %><%= d && d.event ? ' / ' + d.event : '' %></td>
+        <td><%= r.table_name %><%= r.record_id != null ? ' #' + r.record_id : '' %></td>
+        <td><%= d ? JSON.stringify(Object.fromEntries(Object.entries(d).filter(([k]) => k !== 'event'))).replace(/^\{\}$/, '') : '' %></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+  </div>
+  <nav class="pager" aria-label="Pages">
+    <% if (page > 1) { %><a href="/admin/audit?page=<%= page - 1 %>">Newer</a><% } %>
+    <span>Page <%= page %> of <%= pages %></span>
+    <% if (page < pages) { %><a href="/admin/audit?page=<%= page + 1 %>">Older</a><% } %>
+  </nav>
+</section>

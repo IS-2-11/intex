@@ -117,7 +117,7 @@ ul { padding-left: 1.2rem; }
 .field[hidden], .org-fields[hidden] { display: none; }
 .field-row { display: grid; gap: 1.1rem; grid-template-columns: 1fr; }
 .field > label, legend { font-weight: 700; }
-input[type="text"], input[type="email"], input[type="tel"], select, textarea {
+input[type="text"], input[type="email"], input[type="tel"], input[type="password"], select, textarea {
   width: 100%; font: inherit; color: var(--ink); background: #fff; padding: .7rem .8rem; border: 1px solid #7d95a1; border-radius: .5rem;
 }
 textarea { resize: vertical; min-height: 9rem; }
@@ -147,3 +147,27 @@ textarea { resize: vertical; min-height: 9rem; }
 }
 
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
+
+/* ---- staff area (sign in, admin) ---- */
+.staff-nav { background: #fff; border-bottom: 1px solid var(--line); }
+.staff-nav__inner { max-width: 72rem; margin: 0 auto; padding: .4rem 1rem; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1.25rem; }
+.staff-nav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; flex: 1; }
+.staff-nav a { display: inline-block; padding: .4rem 0; }
+.staff-nav form { margin: 0; }
+.inline-form { display: inline; margin: 0; }
+.site-header .inline-form { display: inline-flex; align-items: center; gap: .6rem; }
+.btn--link { background: none; border: 0; color: var(--teal); text-decoration: underline; padding: .4rem 0; font: inherit; cursor: pointer; }
+.btn--danger { background: var(--danger); border-color: var(--danger); }
+.btn--danger:hover { background: #8c1d17; border-color: #8c1d17; }
+.table-wrap { overflow-x: auto; }
+.table { border-collapse: collapse; width: 100%; background: #fff; font-size: .95rem; }
+.table th, .table td { text-align: left; padding: .55rem .7rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.table th { background: var(--navy); color: #fff; }
+.user-actions { display: flex; flex-wrap: wrap; gap: .4rem .8rem; align-items: center; }
+.user-actions select { width: auto; padding: .35rem .5rem; }
+.qr { display: block; width: 15rem; height: 15rem; border: 1px solid var(--line); background: #fff; }
+.secret { font: 700 1.2rem ui-monospace, Consolas, monospace; letter-spacing: .08em; word-break: break-all; }
+.temp-password { font: 700 1.4rem ui-monospace, Consolas, monospace; background: #fff; border: 2px dashed var(--teal); padding: .6rem 1rem; display: inline-block; user-select: all; }
+.pager { display: flex; gap: 1rem; align-items: center; margin-top: 1rem; }
+.code-input { font: 700 1.6rem ui-monospace, Consolas, monospace !important; letter-spacing: .3em; max-width: 14rem; }
+.footer-links .staff-link a { opacity: .85; font-size: .9rem; }

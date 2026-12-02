@@ -16,11 +16,19 @@ const { notFound, errorHandler } = require("./src/middleware/errors");
 const { createHealthRouter } = require("./src/routes/health");
 const publicRoutes = require("./src/routes/public");
 const { createInquiryRouter } = require("./src/routes/inquiry");
+const { createSession, loadUser, staffCsrf } = require("./src/middleware/auth");
+const { createAuthRouter } = require("./src/routes/auth");
+const { createAdminRouter } = require("./src/routes/admin");
+const { createPasswords } = require("./src/services/passwords");
+const { createMfa } = require("./src/services/mfa");
+const { createUsers } = require("./src/services/users");
 
 function createApp({ config, db, now = () => Date.now(), logRequests = !config.isTest }) {
   const app = express();
 
   app.disable("x-powered-by"); // don't advertise the framework
+  app.set("db", db); // read by loadUser (src/middleware/auth.js) so other route files can reuse it
+  app.set("config", config);
   app.set("trust proxy", config.trustProxyHops); // see config: exact number of proxies in front of us
   app.set("view engine", "ejs");
   app.set("views", path.join(__dirname, "src", "views"));
@@ -81,6 +89,7 @@ function createApp({ config, db, now = () => Date.now(), logRequests = !config.i
     res.locals.title = "Solomon Rise";
     res.locals.description = "Solomon Rise & Care Association";
     res.locals.pageClass = "";
+    res.locals.user = null; // set by loadUser when a staff member is signed in
     next();
   });
 
@@ -90,6 +99,20 @@ function createApp({ config, db, now = () => Date.now(), logRequests = !config.i
 
   const csrf = createCsrf({ secret: config.sessionSecret, secure: config.isProduction, now });
   const limiter = createRateLimiter({ ...config.inquiryRateLimit, now });
+
+  // Staff sign-in: sessions live in the "session" table; loadUser turns a fully signed-in session
+  // (password + MFA code) into req.user. Visitors without a session cookie cost no database work.
+  const { middleware: sessionMiddleware, store } = createSession({ config, db });
+  app.locals.sessionStore = store;
+  const staffCsrfInstance = createCsrf({ secret: config.sessionSecret, secure: config.isProduction, now, cookieName: "srca_staff_csrf", cookiePath: "/" });
+  const passwords = createPasswords({ cost: config.bcryptCost });
+  const users = createUsers({ db, passwords });
+  const mfa = createMfa({ key: config.mfaKey, now, db });
+  app.use(sessionMiddleware);
+  app.use(loadUser);
+  app.use(staffCsrf({ csrf: staffCsrfInstance, now }));
+  app.use("/", createAuthRouter({ db, config, csrf: staffCsrfInstance, users, passwords, mfa }));
+  app.use("/admin", createAdminRouter({ db, csrf: staffCsrfInstance, users }));
 
   app.use("/", publicRoutes);
   app.use("/inquire", createInquiryRouter({ db, config, csrf, limiter, now }));

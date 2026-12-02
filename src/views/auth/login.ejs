@@ -1,0 +1,18 @@
+<section class="wrap wrap--form">
+  <h1>Staff sign in</h1>
+  <p>For Solomon Rise &amp; Care staff and volunteers with an account. You will be asked for a code from your authenticator app after your password.</p>
+  <% if (error) { %><div class="alert" role="alert" id="login-error"><p><%= error %></p></div><% } %>
+  <form class="card form" method="post" action="/login" novalidate>
+    <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+    <input type="hidden" name="next" value="<%= next %>">
+    <div class="field">
+      <label for="f-email">Email</label>
+      <input id="f-email" name="email" type="email" autocomplete="username" maxlength="254" required value="<%= email %>"<%- error ? ' aria-invalid="true" aria-describedby="login-error"' : '' %>>
+    </div>
+    <div class="field">
+      <label for="f-password">Password</label>
+      <input id="f-password" name="password" type="password" autocomplete="current-password" maxlength="200" required<%- error ? ' aria-invalid="true" aria-describedby="login-error"' : '' %>>
+    </div>
+    <button class="btn" type="submit">Sign in</button>
+  </form>
+</section>

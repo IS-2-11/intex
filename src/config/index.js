@@ -47,6 +47,19 @@ function loadConfig(env = process.env) {
   const trustProxyHops = Number(env.TRUST_PROXY_HOPS ?? (isProduction ? 2 : 0));
   if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0 || trustProxyHops > 5) problems.push("TRUST_PROXY_HOPS must be 0 to 5");
 
+  // ---- staff sign-in: key that encrypts the MFA (TOTP) secrets stored in the database ----
+  // Preferred: MFA_ENCRYPTION_KEY (64 hex characters = 32 bytes). If it is not set, the key is
+  // derived from SESSION_SECRET with HKDF-SHA256 (info "srca-mfa-v1"), so no extra setting is
+  // needed. Trade-off: rotating SESSION_SECRET then makes every stored MFA secret unreadable
+  // (admins must reset MFA), so production should set MFA_ENCRYPTION_KEY separately.
+  let mfaKey;
+  if (env.MFA_ENCRYPTION_KEY) {
+    if (!/^[0-9a-fA-F]{64}$/.test(env.MFA_ENCRYPTION_KEY)) problems.push("MFA_ENCRYPTION_KEY must be exactly 64 hex characters");
+    else mfaKey = Buffer.from(env.MFA_ENCRYPTION_KEY, "hex");
+  } else if (sessionSecret) {
+    mfaKey = Buffer.from(crypto.hkdfSync("sha256", sessionSecret, Buffer.alloc(0), "srca-mfa-v1", 32));
+  }
+
   if (problems.length) {
     // Only setting NAMES and rules are printed, never values.
     throw new Error(`Configuration problem:\n - ${problems.join("\n - ")}`);
@@ -64,6 +77,8 @@ function loadConfig(env = process.env) {
     isTest,
     port,
     sessionSecret,
+    mfaKey,
+    bcryptCost: 12,
     trustProxyHops,
     db: {
       host: env.DB_HOST || "localhost",
@@ -78,6 +93,12 @@ function loadConfig(env = process.env) {
     // Tunable limits (defaults match the plan: 5 inquiries per visitor per hour, 3 s minimum fill time).
     inquiryRateLimit: { max: 5, windowMs: 60 * 60 * 1000 },
     inquiryMinFillMs: 3000,
+    // Staff sign-in limits: failed attempts per visitor address, and per account (so one account
+    // can't be guessed at from many addresses). The window is 15 minutes.
+    loginRateLimit: { max: 10, windowMs: 15 * 60 * 1000 },
+    loginAccountRateLimit: { max: 5, windowMs: 15 * 60 * 1000 },
+    sessionIdleMs: 30 * 60 * 1000,
+    sessionAbsoluteMs: 12 * 60 * 60 * 1000,
   };
 }
 

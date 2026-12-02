@@ -1,0 +1,20 @@
+<section class="wrap wrap--form">
+  <h1>Set up two-step sign in</h1>
+  <p>Staff accounts need a code from an authenticator app (such as Google Authenticator, Microsoft Authenticator or Authy) as well as a password.</p>
+  <ol>
+    <li>Scan this QR code with the app.</li>
+    <li>Or choose "enter a key" in the app and type this key: <span class="secret"><%= secretText %></span></li>
+    <li>Type the 6-digit code the app shows, below.</li>
+  </ol>
+  <img class="qr" src="<%= qr %>" width="240" height="240" alt="QR code for your authenticator app. The same key is written above the code if you can't scan it.">
+  <% if (error) { %><div class="alert" role="alert" id="code-error"><p><%= error %></p></div><% } %>
+  <form class="card form" method="post" action="/mfa/setup" novalidate>
+    <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+    <div class="field">
+      <label for="f-code">6-digit code</label>
+      <input class="code-input" id="f-code" name="code" type="text" inputmode="numeric" pattern="[0-9 ]*" autocomplete="one-time-code" maxlength="7" required<%- error ? ' aria-invalid="true" aria-describedby="code-error"' : '' %>>
+    </div>
+    <button class="btn" type="submit">Turn on and sign in</button>
+  </form>
+  <p>There are no backup codes. If you lose your phone, an admin can reset this for you.</p>
+</section>

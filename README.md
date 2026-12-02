@@ -1,8 +1,9 @@
 # SR&C INTEX project (Team 2-11)
 
 A website, admin site and offline-first field app for Solomon Rise & Care (SR&C), a nonprofit in
-the Solomon Islands. Right now the app has the **public site** and the **inquiry form**
-(saved to PostgreSQL). Admin, CRM screens, login and the field app come next.
+the Solomon Islands. Right now the app has the **public site**, the **inquiry form**
+(saved to PostgreSQL) and **staff sign in** (password + authenticator app code, roles, user
+admin, audit log). CRM screens and the field app come next.
 
 - [`db/`](db/README.md): database schema (54 tables), lookup data and how to apply them
 - [`infra/`](infra/README.md): AWS templates, setup guide and the old hosting test page
@@ -39,7 +40,49 @@ The app refuses to start in production if a required one is missing.
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Database login. In production the user is `srac_app`. |
 | `DB_SSL` | `true` on RDS: encrypted connection that verifies the RDS certificate (`db/certs/`). Required in production. |
 | `SESSION_SECRET` | Secret (32+ random characters) that signs the form's security token. **Required in production.** |
+| `MFA_ENCRYPTION_KEY` | Optional but recommended in production: 64 hex characters (32 bytes) that encrypt staff MFA secrets. Make one with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. If unset, the key is derived from `SESSION_SECRET` (see below). |
 | `TRUST_PROXY_HOPS` | Proxies in front of the app. Defaults to 2 in production (load balancer + nginx) and 0 locally. |
+
+## Staff sign in, MFA and roles (P-02, P-03, P-04)
+
+- **Pages:** `/login`, `/mfa/setup` (first time: QR code + key), `/mfa/verify`, `POST /logout`,
+  `/account/password`, `/admin` (staff home), `/admin/users` (admin only), `/admin/audit` (admin only).
+  The footer has a small "Staff sign in" link.
+- **Sessions:** stored in the `session` table; the cookie `srca_sid` holds only a signed random id
+  (httpOnly, SameSite=Lax, Secure in production). The id is replaced after the password step and
+  again after the code step. Idle timeout 30 min (sliding), absolute limit 12 h. Every request
+  re-reads the account, so deactivating a user or changing a role applies at once. Changing a
+  password signs the user out of their other sessions.
+- **Passwords:** bcrypt (cost 12 via `bcryptjs`), at least 12 characters, a small common-password list is refused.
+  Unknown email, wrong password and inactive account give the same message and take the same time.
+  Failed attempts are limited (10 per address and 5 per account per 15 minutes, in memory like the inquiry limiter).
+- **MFA:** TOTP (RFC 6238, 6 digits, 30 s, previous/next step accepted). The secret is encrypted with
+  AES-256-GCM (bound to the user id) in `staff_user.mfa_secret`. A used code can't be used again: the newest
+  used time step per user is kept in the `session` table (row `mfa-last:<id>`), so it works across restarts and
+  several servers. There are no recovery codes (D-037): an admin uses "Reset two-step" on /admin/users.
+- **Encryption key trade-off:** with `MFA_ENCRYPTION_KEY` unset the key is derived from `SESSION_SECRET`
+  (HKDF-SHA256, info `srca-mfa-v1`). That needs no extra setting, but changing `SESSION_SECRET` later makes all
+  stored MFA secrets unreadable (every user would need an MFA reset). Set `MFA_ENCRYPTION_KEY` in production
+  to keep the two independent. Losing or changing that key has the same effect.
+- **Roles:** `loadUser`, `requireLogin`, `requireRole(...names)` in `src/middleware/auth.js` (`req.user` is
+  `{ user_id, email, first_name, last_name, role_name, can_publish }`). Paths under `/api` and `/field/api` get JSON
+  401/403; pages get a redirect to `/login?next=...` or a 403 page. `next` can only be a same-site path.
+  Views can use `<%= csrfToken() %>` in a hidden `_csrf` field for any staff form.
+- **Last admin rule:** the last active admin can't be deactivated or demoted. The admin pages warn while there are fewer than 2.
+- **Audit log:** `audit(db, { userId, action, tableName, recordId, details })` in `src/services/audit.js`. The
+  table only allows the actions create/update/delete/publish/withdraw/export/login, so finer events (logout, mfa_reset, role_changed...) are in `details.event`.
+
+### Create the first admin
+
+Run this once per database from a machine that can reach it (never commit the values; the password is never printed):
+
+```bash
+# same DB_* settings as the app (DB_SSL=true uses the RDS certificate in db/certs)
+ADMIN_EMAIL=you@example.org ADMIN_FIRST_NAME=First ADMIN_LAST_NAME=Last node scripts/create-admin.js
+# it asks for the password (hidden) unless ADMIN_PASSWORD is set; it refuses an email that already exists
+```
+
+The new admin signs in at `/login`, scans the QR code and is in. Then create the second admin under /admin/users.
 
 ## How the database is set up
 
