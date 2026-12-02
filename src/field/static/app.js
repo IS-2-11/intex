@@ -488,6 +488,7 @@ async function init() {
     if (!app.lookups) return toast("Connect to the internet once so the app can load your projects.");
     openForm(newEntry());
   };
+  if (app.lookups) $("new-entry").disabled = false;
   $("back").onclick = closeForm;
   $("sync-now").onclick = () => sync.syncNow({ resetBackoff: true });
   $("gps-retry").onclick = startGps;
@@ -511,8 +512,13 @@ async function init() {
   sync.startAutoSync();
   await refreshFromServer();
   await renderAll();
+  $("new-entry").disabled = false;
   // After each send round, refresh the office statuses.
   sync.onChange(() => { if (!sync.isRunning() && navigator.onLine) refreshFromServer().then(renderAll); });
 }
 
-init();
+init().catch(() => {
+  const banner = $("banner");
+  banner.textContent = "Your reports could not load. Reload the app to try again.";
+  banner.hidden = false;
+});

@@ -305,6 +305,28 @@ test("list is newest first, filters by status, hides spam and paginates", async 
   assert.equal((await viewer.agent.get("/admin/inquiries?page=9999")).status, 200);
 });
 
+test("signed-in staff can use the public donor inquiry form and sign out", async () => {
+  hold();
+  const { agent } = await staffAgent("viewer");
+  const tokenFor = (html, action) => extractToken(html.split(`action="${action}"`)[1]?.split("</form>")[0] || "");
+  const form = await agent.get("/inquire?type=donor");
+  assert.equal(form.status, 200);
+  const inquiryToken = tokenFor(form.text, "/inquire");
+  const logoutToken = tokenFor(form.text, "/logout");
+  assert.ok(inquiryToken && logoutToken);
+  assert.notEqual(inquiryToken, logoutToken);
+
+  ctx.clock.t += 10000;
+  const invalid = await agent.post("/inquire").type("form").send(body(inquiryToken, { message: "" }));
+  assert.equal(invalid.status, 422);
+  assert.equal(tokenFor(invalid.text, "/inquire"), inquiryToken);
+  const saved = await agent.post("/inquire").type("form").send(body(inquiryToken));
+  assert.equal(saved.status, 303);
+  assert.equal(saved.headers.location, "/inquire/thanks");
+  const signedOut = await agent.post("/logout").type("form").send({ _csrf: logoutToken });
+  assert.equal(signedOut.status, 303);
+});
+
 test("staff overview counts inquiries and first replies without counting spam", async () => {
   hold();
   const viewer = await staffAgent("viewer");

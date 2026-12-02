@@ -279,4 +279,32 @@ textarea { resize: vertical; min-height: 9rem; }
   .staff-nav ul { display: grid; gap: .22rem; }
 }
 
+.inquiry-table__label { display: none; }
+
+@media (max-width: 620px) {
+  .inquiry-table, .inquiry-table tbody, .inquiry-table tr { display: block; }
+  .inquiry-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .inquiry-table tr { padding: .65rem .8rem; border-bottom: 1px solid var(--line); }
+  .inquiry-table tr:last-child { border-bottom: 0; }
+  .inquiry-table td {
+    display: grid;
+    grid-template-columns: 6rem minmax(0, 1fr);
+    gap: .45rem;
+    padding: .18rem 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+  .inquiry-table .inquiry-table__name, .inquiry-table .inquiry-table__empty { display: block; }
+  .inquiry-table__name a { display: inline-flex; align-items: center; min-height: 2.75rem; font-size: 1.12rem; }
+  .inquiry-table__label { display: block; color: var(--muted); font-weight: 700; }
+  .inquiry-table .status-label { white-space: normal; }
+}
+
 @media (forced-colors: active) { select { appearance: auto; background-image: none; } }

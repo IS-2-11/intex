@@ -13,21 +13,32 @@
     <button class="btn btn--small" type="submit">Filter</button>
   </form>
   <div class="table-wrap" role="region" aria-label="Inquiry results" tabindex="0">
-  <table class="table">
-    <thead><tr><th scope="col">Received (UTC)</th><th scope="col">Type</th><th scope="col">Name</th><th scope="col">Organization</th><th scope="col">Status</th></tr></thead>
-    <tbody>
-    <% rows.forEach((r) => { %>
-      <tr>
-        <td><a href="/admin/inquiries/<%= r.inquiry_id %>"><%= new Date(r.submitted_at).toISOString().slice(0, 16).replace('T', ' ') %></a></td>
-        <td><%= r.type_name %></td>
-        <td><%= r.first_name %> <%= r.last_name %></td>
-        <td><%= r.org_name || '' %></td>
-        <td><span class="status-label"><%= r.status_name %></span><% if (!r.first_response_at) { %><span class="table-meta">No reply yet</span><% } %></td>
-      </tr>
-    <% }) %>
-    <% if (!rows.length) { %><tr><td colspan="5">Nothing to show.</td></tr><% } %>
-    </tbody>
-  </table>
+    <table class="table inquiry-table" role="table">
+      <thead role="rowgroup">
+        <tr role="row">
+          <th scope="col" role="columnheader">Name</th>
+          <th scope="col" role="columnheader">Received (UTC)</th>
+          <th scope="col" role="columnheader">Type</th>
+          <th scope="col" role="columnheader">Organization</th>
+          <th scope="col" role="columnheader">Status</th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        <% rows.forEach((r) => { const received = new Date(r.submitted_at).toISOString(); %>
+          <tr role="row">
+            <td role="cell" class="inquiry-table__name"><a href="/admin/inquiries/<%= r.inquiry_id %>"><%= r.first_name %> <%= r.last_name %></a></td>
+            <td role="cell"><span class="inquiry-table__label" aria-hidden="true">Received (UTC)</span><time datetime="<%= received %>"><%= received.slice(0, 16).replace('T', ' ') %></time></td>
+            <td role="cell"><span class="inquiry-table__label" aria-hidden="true">Type</span><span><%= r.type_name %></span></td>
+            <td role="cell"><span class="inquiry-table__label" aria-hidden="true">Organization</span><span><%= r.org_name || 'Individual' %></span></td>
+            <td role="cell">
+              <span class="inquiry-table__label" aria-hidden="true">Status</span>
+              <div><span class="status-label"><%= r.status_name %></span><% if (!r.first_response_at) { %><span class="table-meta">No reply yet</span><% } %></div>
+            </td>
+          </tr>
+        <% }) %>
+        <% if (!rows.length) { %><tr role="row"><td role="cell" class="inquiry-table__empty" colspan="5">Nothing to show.</td></tr><% } %>
+      </tbody>
+    </table>
   </div>
   <nav class="pager" aria-label="Pages">
     <% const q = status ? '&status=' + encodeURIComponent(status) : ''; %>

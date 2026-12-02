@@ -34,7 +34,7 @@
   <% } %>
 
   <form class="card form" method="post" action="/inquire" novalidate data-types="<%= JSON.stringify(typeSlugs) %>">
-    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <input type="hidden" name="_csrf" value="<%= inquiryCsrfToken %>">
     <input type="hidden" name="from" value="<%= values.from %>">
 
     <p class="form__hint"><span class="req" aria-hidden="true">*</span> marks a required field.</p>
