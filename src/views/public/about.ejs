@@ -43,17 +43,22 @@
     </li>
   </ul>
 
-  <% if (teamMembers.length) { %>
-    <div class="section-intro team-section"><h2 id="team-heading">Leadership &amp; board</h2></div>
-    <ul class="grid grid--three card-list">
-      <% teamMembers.forEach((m) => { %>
-        <li class="card">
-          <h3><%= m.first_name %> <%= m.last_name %></h3>
-          <p class="table-meta"><%= m.role_title %> · <%= m.member_group %></p>
-          <% if (m.bio) { %><p><%= m.bio %></p><% } %>
-        </li>
-      <% }) %>
-    </ul>
+  <% for (const [group, heading] of [["leadership", "Leadership"], ["board", "Board of directors"]]) { %>
+    <% const members = teamMembers.filter((member) => member.member_group === group); %>
+    <div class="section-intro team-section"><h2 id="<%= group %>-heading"><%= heading %></h2></div>
+    <% if (members.length) { %>
+      <ul class="grid grid--three card-list">
+        <% members.forEach((member) => { %>
+          <li class="card">
+            <h3><%= member.first_name %> <%= member.last_name %></h3>
+            <p class="table-meta"><%= member.role_title %></p>
+            <% if (member.bio) { %><p><%= member.bio %></p><% } %>
+          </li>
+        <% }) %>
+      </ul>
+    <% } else { %>
+      <p>Profiles will be added once the association confirms the current roster.</p>
+    <% } %>
   <% } %>
 
   <div class="section-intro team-section"><h2 id="partners-heading">Partners</h2></div>

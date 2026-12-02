@@ -2,8 +2,8 @@
   <h1>Contact Solomon Rise</h1>
   <p class="lead">Get in touch with Solomon Rise &amp; Care Association in Honiara, Solomon Islands.</p>
 
+  <h2>Named contacts</h2>
   <% if (contacts.length) { %>
-    <h2>Named contacts</h2>
     <ul class="grid grid--three card-list">
       <% contacts.forEach((c) => { %>
         <li class="card">
@@ -17,6 +17,8 @@
         </li>
       <% }) %>
     </ul>
+  <% } else { %>
+    <p>Named contact details are pending confirmation. In the meantime, our general inbox and inquiry form can help you reach the right person.</p>
   <% } %>
 
   <section class="card contact-cta">

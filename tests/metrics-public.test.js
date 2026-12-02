@@ -138,6 +138,10 @@ test("W-02 / P-05: public home shows ONLY approved metrics with as-of date; staf
 });
 
 test("W-03: public contacts, About details and published partners", async () => {
+  const emptyContact = await request(ctx.app).get("/contact");
+  assert.equal(emptyContact.status, 200);
+  assert.match(emptyContact.text, /Named contact details are pending confirmation/);
+  assert.ok(emptyContact.text.includes("mailto:solomonriseandcare@gmail.com"));
   const orgType = await ctx.db("org_type").first("org_type_id");
   await ctx.db("organization").insert([
     { org_name: "Public Example Partner", org_type_id: orgType.org_type_id, is_public_partner: true },
@@ -159,6 +163,7 @@ test("W-03: public contacts, About details and published partners", async () => 
   const contact = await request(ctx.app).get("/contact");
   assert.equal(contact.status, 200);
   assert.match(contact.text, /Grace Talo/);
+  assert.doesNotMatch(contact.text, /Named contact details are pending confirmation/);
   assert.match(contact.text, /grace@srca\.example/);
   assert.doesNotMatch(contact.text, /Hidden Staff/);
   assert.ok(contact.text.includes('class="contact-portrait" src="/assets/home.webp"'));
@@ -170,6 +175,8 @@ test("W-03: public contacts, About details and published partners", async () => 
   assert.equal(about.status, 200);
   assert.match(about.text, /Grace Talo/);
   assert.match(about.text, /CT 134 of 2026/);
+  assert.match(about.text, /Board of directors/);
+  assert.match(about.text, /Profiles will be added once the association confirms the current roster/);
   assert.match(about.text, /Public Example Partner/);
   assert.doesNotMatch(about.text, /Private Example Organization|Hidden Staff/);
 });
