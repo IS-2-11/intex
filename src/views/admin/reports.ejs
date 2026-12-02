@@ -1,0 +1,55 @@
+<section class="wrap">
+  <div class="staff-heading">
+    <h1>Impact reports</h1>
+    <p>
+      Aggregated from <strong>Approved</strong> field reports.
+      <% if (metrics.asOfDate) { %>
+        As of <%= metrics.asOfDate.toISOString().slice(0, 16).replace('T', ' ') %> UTC.
+      <% } else { %>
+        No approved field reports yet.
+      <% } %>
+    </p>
+  </div>
+
+  <dl class="metrics">
+    <div class="card metric"><dt>People served</dt><dd><%= metrics.peopleServed.toLocaleString('en') %></dd></div>
+    <div class="card metric"><dt>Approved reports</dt><dd><%= metrics.approvedEntries.toLocaleString('en') %></dd></div>
+    <div class="card metric"><dt>Pending review</dt><dd><%= metrics.pendingEntries.toLocaleString('en') %></dd></div>
+    <div class="card metric"><dt>Needs update</dt><dd><%= metrics.needsUpdateEntries.toLocaleString('en') %></dd></div>
+    <div class="card metric"><dt>Employees reported</dt><dd><%= metrics.employees.toLocaleString('en') %></dd></div>
+    <div class="card metric"><dt>Overdue inquiries</dt><dd><%= metrics.overdueInquiries.toLocaleString('en') %></dd></div>
+  </dl>
+
+  <h2>Impact by pillar</h2>
+  <div class="table-wrap" role="region" aria-label="Impact by pillar" tabindex="0">
+    <table class="table">
+      <thead><tr><th scope="col">Pillar</th><th scope="col">Approved reports</th><th scope="col">People served</th></tr></thead>
+      <tbody>
+        <% metrics.byPillar.forEach((p) => { %>
+          <tr>
+            <td><%= p.name %></td>
+            <td><%= p.approvedEntries.toLocaleString('en') %></td>
+            <td><%= p.peopleServed.toLocaleString('en') %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Last 6 months (approved reports)</h2>
+  <div class="table-wrap" role="region" aria-label="Monthly impact trend" tabindex="0">
+    <table class="table">
+      <thead><tr><th scope="col">Month</th><th scope="col">Approved reports</th><th scope="col">People served</th></tr></thead>
+      <tbody>
+        <% metrics.monthlyTrend.forEach((m) => { %>
+          <tr>
+            <td><%= m.month %></td>
+            <td><%= m.approvedEntries.toLocaleString('en') %></td>
+            <td><%= m.peopleServed.toLocaleString('en') %></td>
+          </tr>
+        <% }) %>
+        <% if (!metrics.monthlyTrend.length) { %><tr><td colspan="3">No approved reports in the last 6 months.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</section>

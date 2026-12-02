@@ -65,7 +65,7 @@ function sniffImage(buf) {
   return null;
 }
 
-function createFieldRouter({ db, config, storage, guardPage, guardApi, now = () => Date.now() }) {
+function createFieldRouter({ db, config, storage, guardPage, guardApi, geocoder = null, now = () => Date.now() }) {
   const router = express.Router();
   const version = appVersion();
   const swSource = fs.readFileSync(SW_FILE, "utf8")
@@ -122,9 +122,17 @@ function createFieldRouter({ db, config, storage, guardPage, guardApi, now = () 
     const checked = validateEntry(req.body, await getValidationLookups(db), now());
     if (!checked.valid) return res.status(422).json({ error: "validation_failed", errors: checked.errors });
     const result = await saveFieldEntry(db, req.user, checked.value, new Date(now()));
+    let placeName = null;
+    if (result.created && checked.value.location?.location_source === "gps" && geocoder) {
+      try {
+        placeName = await geocoder.reverseGeocode(checked.value.location.latitude, checked.value.location.longitude);
+        if (placeName) await db("field_entry").where({ entry_id: result.entry_id }).update({ place_name: placeName });
+      } catch { /* reverse geocoding is optional; never fail offline sync */ }
+    }
     res.status(result.created ? 201 : 200).json({
       status: result.created ? "created" : result.conflict ? "conflict" : "existing", client_uuid: checked.value.client_uuid,
       entry_id: result.entry_id, review_status: result.review_status, version_no: result.version_no, photos: result.photos,
+      ...(placeName ? { place_name: placeName } : {}),
     });
   });
 

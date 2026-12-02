@@ -11,6 +11,31 @@
   </div>
 </section>
 
+<section class="wrap wrap--impact" aria-labelledby="impact-heading">
+  <div class="section-intro">
+    <h2 id="impact-heading">Live community results</h2>
+    <p>
+      Numbers below come only from staff-reviewed and approved field reports.
+      <% if (metrics.asOfDate) { %>
+        <strong>As of <%= metrics.asOfDate.toISOString().slice(0, 10) %> (UTC).</strong>
+      <% } else { %>
+        <strong>Awaiting first approved field report.</strong>
+      <% } %>
+    </p>
+  </div>
+  <dl class="metrics">
+    <div class="card metric"><dt>People served</dt><dd><%= metrics.peopleServed.toLocaleString('en') %></dd></div>
+    <div class="card metric"><dt>Approved field reports</dt><dd><%= metrics.approvedEntries.toLocaleString('en') %></dd></div>
+    <div class="card metric"><dt>Active programs</dt><dd><%= metrics.activePrograms.toLocaleString('en') %></dd></div>
+  </dl>
+  <% if (publishedHome) { %>
+    <article class="card published-note">
+      <h3><%= publishedHome.title %></h3>
+      <p class="published-note__body"><%= publishedHome.body %></p>
+    </article>
+  <% } %>
+</section>
+
 <section class="wrap wrap--pillars" aria-labelledby="work-heading">
   <div class="section-intro">
     <h2 id="work-heading">Where we focus our work</h2>
@@ -21,16 +46,25 @@
       <span class="pillar__mark pillar__mark--study" aria-hidden="true"></span>
       <h3>Education</h3>
       <p>Support learning and help students build skills they can use close to home.</p>
+      <% const ed = metrics.byPillar.find((p) => p.slug === 'education'); if (ed) { %>
+        <p class="table-meta"><%= ed.peopleServed.toLocaleString('en') %> served · <%= ed.approvedEntries %> approved reports</p>
+      <% } %>
     </li>
     <li class="card pillar">
       <span class="pillar__mark pillar__mark--water" aria-hidden="true"></span>
       <h3>Basic needs</h3>
       <p>Work with communities on essentials like clean water, sanitation and shelter.</p>
+      <% const bn = metrics.byPillar.find((p) => p.slug === 'basic-needs'); if (bn) { %>
+        <p class="table-meta"><%= bn.peopleServed.toLocaleString('en') %> served · <%= bn.approvedEntries %> approved reports</p>
+      <% } %>
     </li>
     <li class="card pillar">
       <span class="pillar__mark pillar__mark--work" aria-hidden="true"></span>
       <h3>Jobs</h3>
       <p>Help people earn a living, from a first job to the skills to grow a small business.</p>
+      <% const jb = metrics.byPillar.find((p) => p.slug === 'jobs'); if (jb) { %>
+        <p class="table-meta"><%= jb.peopleServed.toLocaleString('en') %> served · <%= jb.approvedEntries %> approved reports</p>
+      <% } %>
     </li>
   </ul>
 </section>

@@ -2,23 +2,42 @@
   <div class="workspace-heading">
     <p class="eyebrow">Staff workspace</p>
     <h1>Welcome, <%= user.first_name %></h1>
-    <p>Manage incoming messages and find your staff tools.</p>
+    <p>Live program impact, incoming inquiries, and staff management tools.</p>
   </div>
   <% if (adminStatus && adminStatus.warn) { %>
     <div class="alert" role="alert"><p>There is only <%= adminStatus.activeAdmins %> active admin. Add a second admin so someone can reset sign-in problems if one admin is unavailable.</p></div>
   <% } %>
+
+  <section aria-labelledby="impact-overview">
+    <h2 id="impact-overview">Program impact (approved field reports)</h2>
+    <dl class="metrics">
+      <div class="card metric"><dt>People served</dt><dd><%= metrics.peopleServed.toLocaleString('en') %></dd></div>
+      <div class="card metric"><dt>Approved reports</dt><dd><%= metrics.approvedEntries.toLocaleString('en') %></dd></div>
+      <div class="card metric"><dt>Pending review</dt><dd><%= metrics.pendingEntries.toLocaleString('en') %></dd></div>
+      <div class="card metric"><dt>Active programs</dt><dd><%= metrics.activePrograms.toLocaleString('en') %></dd></div>
+    </dl>
+    <p class="form__hint"><a href="/admin/reports">View full impact breakdown</a></p>
+  </section>
+
   <section aria-labelledby="inquiry-overview">
     <h2 id="inquiry-overview">Inquiry activity</h2>
     <dl class="metrics">
       <div class="card metric"><dt>Inquiries received</dt><dd><%= inquiryTotal.toLocaleString('en') %></dd></div>
       <div class="card metric"><dt>Awaiting a first reply</dt><dd><%= awaitingReply.toLocaleString('en') %></dd></div>
+      <div class="card metric"><dt>Overdue (5+ business days)</dt><dd><%= metrics.overdueInquiries.toLocaleString('en') %></dd></div>
     </dl>
     <p class="form__hint">Counts exclude inquiries marked as spam.</p>
   </section>
+
   <section aria-labelledby="actions-heading">
     <h2 id="actions-heading">Quick actions</h2>
     <ul class="grid card-list workspace-actions">
-      <li><a class="card action-card" href="/admin/inquiries"><strong>Open inquiries</strong><span>See incoming messages and follow-ups.</span></a></li>
+      <li><a class="card action-card" href="/admin/reports"><strong>Impact reports</strong><span>See approved metrics by pillar and month.</span></a></li>
+      <li><a class="card action-card" href="/admin/inquiries"><strong>Open inquiries</strong><span>Assign owners, filter, reply, and export CSV.</span></a></li>
+      <li><a class="card action-card" href="/admin/content"><strong>Site content</strong><span>Edit pages, publish versions, and restore history.</span></a></li>
+      <li><a class="card action-card" href="/admin/consent"><strong>Photo &amp; story consent</strong><span>Search consents and withdraw if requested.</span></a></li>
+      <li><a class="card action-card" href="/admin/data"><strong>Data tables</strong><span>Add or update programs, team contacts, and lookups.</span></a></li>
+      <li><a class="card action-card" href="/admin/help"><strong>Help &amp; backups</strong><span>Staff how-to guide and backup/restore notes.</span></a></li>
       <% if (user.role_name === 'admin' || user.role_name === 'editor') { %>
         <li><a class="card action-card" href="/field"><strong>Open field app</strong><span>Record visits, photos and program results.</span></a></li>
       <% } %>

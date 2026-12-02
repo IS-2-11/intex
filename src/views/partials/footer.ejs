@@ -1,3 +1,7 @@
+<%
+  const ds = typeof dataSaver !== 'undefined' && dataSaver;
+  const ca = typeof cookieAck !== 'undefined' && cookieAck;
+%>
 <footer class="site-footer<%= staffLayout ? ' site-footer--compact' : '' %>">
   <div class="site-footer__inner">
     <div>
@@ -9,9 +13,28 @@
     <ul class="footer-links">
       <% if (!staffLayout) { %>
         <li><a href="/get-involved">Get involved</a></li>
-        <li><a href="/inquire">Contact</a></li>
+        <li><a href="/contact">Named contacts</a></li>
+        <li><a href="/inquire">Inquiry form</a></li>
       <% } %>
       <li><a href="/privacy">Privacy policy</a></li>
+      <li><a href="/accessibility">Accessibility</a></li>
+      <% if (!staffLayout) { %>
+        <li>
+          <form class="inline-form" method="post" action="/preferences/data-saver">
+            <input type="hidden" name="next" value="<%= currentPath %>">
+            <button class="btn btn--small btn--ghost" type="submit">Data saver: <%= ds ? 'On' : 'Off' %></button>
+          </form>
+        </li>
+      <% } %>
     </ul>
   </div>
+  <% if (!staffLayout && !ca) { %>
+    <div class="cookie-banner" role="region" aria-label="Cookie notice">
+      <p>This site uses only essential cookies for security, sign-in, and your data-saver choice. No advertising or tracking cookies are used. <a href="/privacy">Privacy policy</a>.</p>
+      <form class="inline-form" method="post" action="/preferences/cookie-notice">
+        <input type="hidden" name="next" value="<%= currentPath %>">
+        <button class="btn btn--small" type="submit">Got it</button>
+      </form>
+    </div>
+  <% } %>
 </footer>

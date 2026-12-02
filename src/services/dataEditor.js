@@ -1,0 +1,310 @@
+// A-04: Allow-listed generic CRUD service for SRCA reference & content tables.
+// Every table and column is explicitly defined below (never dynamic table/column SQL).
+"use strict";
+
+const { audit } = require("./audit");
+
+class ValidationError extends Error {}
+
+const TABLES = {
+  program: {
+    label: "Programs & Businesses",
+    pk: "program_id",
+    publishField: { name: "is_published", value: true },
+    fields: [
+      { name: "program_name", label: "Name", type: "text", required: true, max: 150 },
+      { name: "program_type", label: "Type", type: "select", required: true, options: ["project", "business"] },
+      { name: "pillar_id", label: "Pillar", type: "fk", required: true, table: "pillar", valueCol: "pillar_id", labelCol: "pillar_name" },
+      { name: "description", label: "Description", type: "textarea", required: true, max: 5000 },
+      { name: "province_id", label: "Province", type: "fk", required: true, table: "province", valueCol: "province_id", labelCol: "province_name" },
+      { name: "location_name", label: "Location name", type: "text", required: true, max: 100 },
+      { name: "latitude", label: "Latitude (-13 to -5)", type: "number", required: true, step: "any" },
+      { name: "longitude", label: "Longitude (155 to 171)", type: "number", required: true, step: "any" },
+      { name: "start_date", label: "Start date", type: "date", required: false },
+      { name: "program_status", label: "Status", type: "select", required: false, options: ["planned", "active", "completed"] },
+      { name: "monthly_cost_target", label: "Monthly cost target (SBD, business only)", type: "number", required: false, step: "0.01" },
+      { name: "is_published", label: "Published", type: "boolean", required: false },
+    ],
+  },
+  team_member: {
+    label: "Team & Named Contacts",
+    pk: "member_id",
+    fields: [
+      { name: "first_name", label: "First name", type: "text", required: true, max: 80 },
+      { name: "last_name", label: "Last name", type: "text", required: true, max: 80 },
+      { name: "role_title", label: "Role title", type: "text", required: true, max: 100 },
+      { name: "member_group", label: "Group", type: "select", required: true, options: ["board", "leadership", "staff"] },
+      { name: "bio", label: "Bio", type: "textarea", required: false, max: 3000 },
+      { name: "is_public_contact", label: "Show on /contact", type: "boolean", required: false },
+      { name: "contact_topics", label: "Contact topics", type: "text", required: false, max: 300 },
+      { name: "public_email", label: "Public email (required if public contact)", type: "text", required: false, max: 254 },
+      { name: "sort_order", label: "Sort order", type: "number", required: false, step: "1" },
+    ],
+  },
+  organization: {
+    label: "Organizations",
+    pk: "organization_id",
+    fields: [
+      { name: "org_name", label: "Organization name", type: "text", required: true, max: 150 },
+      { name: "org_type_id", label: "Organization type", type: "fk", required: true, table: "org_type", valueCol: "org_type_id", labelCol: "type_name" },
+      { name: "is_public_partner", label: "Public partner", type: "boolean", required: false },
+    ],
+  },
+  story: {
+    label: "Stories",
+    pk: "story_id",
+    publishField: { name: "status", value: "published" },
+    fields: [
+      { name: "story_title", label: "Title", type: "text", required: true, max: 150 },
+      { name: "body", label: "Story text", type: "textarea", required: true, max: 15000 },
+      { name: "program_id", label: "Program", type: "fk", required: true, table: "program", valueCol: "program_id", labelCol: "program_name" },
+      { name: "status", label: "Status", type: "select", required: true, options: ["draft", "published", "withdrawn"] },
+    ],
+  },
+  document: {
+    label: "Accountability Documents",
+    pk: "document_id",
+    publishField: { name: "is_published", value: true },
+    fields: [
+      { name: "title", label: "Title", type: "text", required: true, max: 150 },
+      { name: "doc_type_id", label: "Document type", type: "fk", required: true, table: "doc_type", valueCol: "doc_type_id", labelCol: "type_name" },
+      { name: "period_year", label: "Year", type: "number", required: true, step: "1" },
+      { name: "file_path", label: "File path", type: "text", required: true, max: 255 },
+      { name: "is_published", label: "Published", type: "boolean", required: false },
+    ],
+  },
+  spending: {
+    label: "Annual Spending",
+    pk: "spending_id",
+    fields: [
+      { name: "fiscal_year", label: "Fiscal year", type: "number", required: true, step: "1" },
+      { name: "category", label: "Category", type: "text", required: true, max: 100 },
+      { name: "pillar_id", label: "Pillar (blank = admin)", type: "fk", required: false, table: "pillar", valueCol: "pillar_id", labelCol: "pillar_name" },
+      { name: "amount_usd", label: "Amount (USD)", type: "number", required: true, step: "0.01" },
+    ],
+  },
+  pillar: {
+    label: "Pillars",
+    pk: "pillar_id",
+    fields: [
+      { name: "pillar_name", label: "Name", type: "text", required: true, max: 60 },
+      { name: "slug", label: "Slug", type: "text", required: true, max: 60 },
+      { name: "summary", label: "Summary", type: "textarea", required: true, max: 1000 },
+      { name: "goals", label: "Goals", type: "textarea", required: true, max: 1000 },
+    ],
+  },
+  province: { label: "Provinces", pk: "province_id", fields: [{ name: "province_name", label: "Province name", type: "text", required: true, max: 60 }] },
+  country: {
+    label: "Countries",
+    pk: "country_id",
+    fields: [
+      { name: "country_name", label: "Country name", type: "text", required: true, max: 80 },
+      { name: "iso_code", label: "ISO-2 code", type: "text", required: true, max: 2 },
+    ],
+  },
+  org_type: { label: "Organization Types", pk: "org_type_id", fields: [{ name: "type_name", label: "Type name", type: "text", required: true, max: 40 }] },
+  inquiry_type: { label: "Inquiry Types", pk: "inquiry_type_id", fields: [{ name: "type_name", label: "Type name", type: "text", required: true, max: 40 }] },
+  support_type: { label: "Support Types", pk: "support_type_id", fields: [{ name: "support_name", label: "Support name", type: "text", required: true, max: 40 }] },
+  giving_range: {
+    label: "Giving Ranges",
+    pk: "giving_range_id",
+    fields: [
+      { name: "range_label", label: "Label", type: "text", required: true, max: 40 },
+      { name: "min_usd", label: "Min USD", type: "number", required: true, step: "0.01" },
+      { name: "max_usd", label: "Max USD (blank = no upper limit)", type: "number", required: false, step: "0.01" },
+    ],
+  },
+  crm_status: {
+    label: "CRM Statuses",
+    pk: "status_id",
+    fields: [
+      { name: "status_name", label: "Status name", type: "text", required: true, max: 40 },
+      { name: "sort_order", label: "Sort order", type: "number", required: true, step: "1" },
+    ],
+  },
+  contact_type: { label: "Contact Types", pk: "contact_type_id", fields: [{ name: "type_name", label: "Type name", type: "text", required: true, max: 40 }] },
+  entry_type: { label: "Field Entry Types", pk: "entry_type_id", fields: [{ name: "type_name", label: "Type name", type: "text", required: true, max: 40 }] },
+  review_status: { label: "Review Statuses", pk: "review_status_id", fields: [{ name: "status_name", label: "Status name", type: "text", required: true, max: 40 }] },
+  metric_type: {
+    label: "Metric Types",
+    pk: "metric_type_id",
+    fields: [
+      { name: "metric_name", label: "Metric name", type: "text", required: true, max: 40 },
+      { name: "unit", label: "Unit", type: "text", required: true, max: 30 },
+    ],
+  },
+  doc_type: { label: "Document Types", pk: "doc_type_id", fields: [{ name: "type_name", label: "Type name", type: "text", required: true, max: 40 }] },
+  email_type: { label: "Email Types", pk: "email_type_id", fields: [{ name: "type_name", label: "Type name", type: "text", required: true, max: 40 }] },
+};
+
+function listTables() {
+  return Object.entries(TABLES).map(([name, def]) => ({ name, label: def.label, fieldCount: def.fields.length }));
+}
+
+function getTableDef(tableName) {
+  return Object.prototype.hasOwnProperty.call(TABLES, tableName) ? TABLES[tableName] : null;
+}
+
+function coerceBody(def, body) {
+  const data = {};
+  for (const f of def.fields) {
+    const raw = body[f.name];
+    if (f.type === "boolean") {
+      data[f.name] = raw === "1" || raw === "on" || raw === "true" || raw === true;
+      continue;
+    }
+    const str = raw === undefined || raw === null ? "" : String(raw).trim();
+    if (!str) {
+      if (f.required) throw new ValidationError(`${f.label} is required.`);
+      data[f.name] = null;
+      continue;
+    }
+    if (f.type === "number" || f.type === "fk") {
+      const n = Number(str);
+      if (!Number.isFinite(n)) throw new ValidationError(`${f.label} must be a number.`);
+      data[f.name] = f.type === "fk" || f.step === "1" ? Math.trunc(n) : n;
+    } else if (f.type === "select") {
+      if (!f.options.includes(str)) throw new ValidationError(`${f.label} must be one of: ${f.options.join(", ")}.`);
+      data[f.name] = str;
+    } else if (f.type === "date") {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(str)) throw new ValidationError(`${f.label} must be YYYY-MM-DD.`);
+      data[f.name] = str;
+    } else {
+      if (f.max && str.length > f.max) throw new ValidationError(`${f.label} must be ${f.max} characters or fewer.`);
+      data[f.name] = f.name === "iso_code" ? str.toUpperCase() : str;
+    }
+  }
+  return data;
+}
+
+function requiresPublishPermission(def, data) {
+  if (!def.publishField) return false;
+  return data[def.publishField.name] === def.publishField.value;
+}
+
+function applyLifecycleColumns(tableName, data, actorId) {
+  const now = new Date();
+  if (tableName === "story") {
+    if (data.status === "published") {
+      data.published_by_user_id = actorId;
+      data.published_at = now;
+      data.withdrawn_at = null;
+    } else if (data.status === "withdrawn") {
+      data.withdrawn_at = now;
+    } else {
+      data.published_by_user_id = null;
+      data.published_at = null;
+      data.withdrawn_at = null;
+    }
+  } else if (tableName === "document") {
+    data.published_at = data.is_published ? now : null;
+  }
+}
+
+function friendlyPgError(err) {
+  if (err?.code === "23505") return "A record with that unique value already exists.";
+  if (err?.code === "23503") return "Cannot save or delete because another record depends on this value.";
+  if (err?.code === "23514") return "Values violate a database validation rule (for example: coordinates, cost target, or required email).";
+  return null;
+}
+
+function createDataEditor({ db }) {
+  async function loadTableView(tableName) {
+    const def = getTableDef(tableName);
+    if (!def) return null;
+    const fkLookups = {};
+    await Promise.all(
+      def.fields
+        .filter((f) => f.type === "fk")
+        .map(async (f) => {
+          fkLookups[f.name] = await db(f.table).orderBy(f.labelCol).select(f.valueCol, f.labelCol);
+        })
+    );
+    const rows = await db(tableName).orderBy(def.pk, "desc").limit(100);
+    return { tableName, def, fkLookups, rows };
+  }
+
+  async function createRow(actorId, tableName, body, { canPublish }) {
+    const def = getTableDef(tableName);
+    if (!def) return { ok: false, notFound: true };
+    const data = coerceBody(def, body);
+    if (requiresPublishPermission(def, data) && !canPublish) {
+      return { ok: false, forbidden: true, error: "Only roles with publish permission can publish records." };
+    }
+    applyLifecycleColumns(tableName, data, actorId);
+    try {
+      return await db.transaction(async (trx) => {
+        const [inserted] = await trx(tableName).insert(data).returning(def.pk);
+        const id = inserted[def.pk];
+        await audit(trx, {
+          userId: actorId,
+          action: requiresPublishPermission(def, data) ? "publish" : "create",
+          tableName,
+          recordId: id,
+          details: { event: "data_editor_create" },
+        });
+        return { ok: true, id };
+      });
+    } catch (err) {
+      const msg = friendlyPgError(err);
+      if (msg) throw new ValidationError(msg);
+      throw err;
+    }
+  }
+
+  async function updateRow(actorId, tableName, id, body, { canPublish }) {
+    const def = getTableDef(tableName);
+    if (!def) return { ok: false, notFound: true };
+    const data = coerceBody(def, body);
+    if (requiresPublishPermission(def, data) && !canPublish) {
+      return { ok: false, forbidden: true, error: "Only roles with publish permission can publish records." };
+    }
+    applyLifecycleColumns(tableName, data, actorId);
+    try {
+      return await db.transaction(async (trx) => {
+        const existing = await trx(tableName).where({ [def.pk]: id }).first();
+        if (!existing) return { ok: false, notFound: true };
+        await trx(tableName).where({ [def.pk]: id }).update(data);
+        await audit(trx, {
+          userId: actorId,
+          action: requiresPublishPermission(def, data) ? "publish" : "update",
+          tableName,
+          recordId: id,
+          details: { event: "data_editor_update" },
+        });
+        return { ok: true, id };
+      });
+    } catch (err) {
+      const msg = friendlyPgError(err);
+      if (msg) throw new ValidationError(msg);
+      throw err;
+    }
+  }
+
+  async function deleteRow(actorId, tableName, id) {
+    const def = getTableDef(tableName);
+    if (!def) return { ok: false, notFound: true };
+    try {
+      return await db.transaction(async (trx) => {
+        const count = await trx(tableName).where({ [def.pk]: id }).del();
+        if (!count) return { ok: false, notFound: true };
+        await audit(trx, {
+          userId: actorId,
+          action: "delete",
+          tableName,
+          recordId: id,
+          details: { event: "data_editor_delete" },
+        });
+        return { ok: true };
+      });
+    } catch (err) {
+      const msg = friendlyPgError(err);
+      if (msg) throw new ValidationError(msg);
+      throw err;
+    }
+  }
+
+  return { listTables, getTableDef, loadTableView, createRow, updateRow, deleteRow, ValidationError };
+}
+
+module.exports = { createDataEditor, TABLES, ValidationError };

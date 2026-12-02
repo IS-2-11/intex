@@ -1,6 +1,9 @@
 <section class="wrap">
   <p><a href="/admin/inquiries">Back to inquiries</a></p>
-  <h1><%= inquiry.type_name %> inquiry <span class="record-id">#<%= inquiry.inquiry_id %></span></h1>
+  <h1>
+    <%= inquiry.type_name %> inquiry <span class="record-id">#<%= inquiry.inquiry_id %></span>
+    <% if (inquiry.isOverdue) { %><span class="status-label status-label--warn">Overdue (5+ business days)</span><% } %>
+  </h1>
   <% if (error) { %><div class="alert" role="alert"><p><%= error %></p></div><% } %>
   <% if (notice) { %><div class="notice" role="status"><p><%= notice %></p></div><% } %>
   <% if (inquiry.is_spam) { %><div class="alert"><p>This inquiry was marked as spam automatically. No email was sent for it.</p></div><% } %>
@@ -15,6 +18,7 @@
         <dt>Organization</dt><dd><%= inquiry.org_name || '(individual)' %><%= inquiry.job_title ? ', ' + inquiry.job_title : '' %></dd>
         <dt>Location</dt><dd><%= [inquiry.state_region, inquiry.country_name].filter(Boolean).join(', ') || '(not given)' %></dd>
         <dt>Newsletter</dt><dd><%= inquiry.newsletter_opt_in ? 'Yes' : 'No' %></dd>
+        <dt>Assigned owner</dt><dd><%= inquiry.owner_first_name ? `${inquiry.owner_first_name} ${inquiry.owner_last_name}` : 'Unassigned' %></dd>
         <dt>Received (UTC)</dt><dd><%= new Date(inquiry.submitted_at).toISOString().slice(0, 16).replace('T', ' ') %> from <%= inquiry.source_page %></dd>
       </dl>
     </section>
@@ -31,19 +35,83 @@
     </section>
   </div>
 
-  <h2>Status</h2>
+  <h2>Status &amp; owner</h2>
   <% if (canWrite) { %>
-    <form class="inline-form" method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/status">
-      <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
-      <label for="st">CRM status</label>
-      <select id="st" name="status_id">
-        <% statuses.forEach((s) => { %><option value="<%= s.status_id %>"<%- s.status_id === inquiry.status_id ? ' selected' : '' %>><%= s.status_name %></option><% }) %>
-      </select>
-      <button class="btn btn--small" type="submit">Save status</button>
-    </form>
+    <div class="crm-controls">
+      <form class="inline-form" method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/status">
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+        <label for="st">CRM status</label>
+        <select id="st" name="status_id">
+          <% statuses.forEach((s) => { %><option value="<%= s.status_id %>"<%- s.status_id === inquiry.status_id ? ' selected' : '' %>><%= s.status_name %></option><% }) %>
+        </select>
+        <button class="btn btn--small" type="submit">Save status</button>
+      </form>
+
+      <form class="inline-form" method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/owner">
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+        <label for="ow">Owner</label>
+        <select id="ow" name="owner_user_id">
+          <option value="">Unassigned</option>
+          <% staff.forEach((u) => { %><option value="<%= u.user_id %>"<%- u.user_id === inquiry.owner_user_id ? ' selected' : '' %>><%= u.first_name %> <%= u.last_name %></option><% }) %>
+        </select>
+        <button class="btn btn--small" type="submit">Assign owner</button>
+      </form>
+    </div>
   <% } else { %>
-    <p><%= inquiry.status_name %></p>
+    <p>Status: <%= inquiry.status_name %> · Owner: <%= inquiry.owner_first_name ? `${inquiry.owner_first_name} ${inquiry.owner_last_name}` : 'Unassigned' %></p>
   <% } %>
+
+  <h2>Additional contacts</h2>
+  <div class="table-wrap" role="region" aria-label="Additional contacts" tabindex="0">
+    <table class="table">
+      <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Email</th><th scope="col">Phone</th></tr></thead>
+      <tbody>
+        <% inquiry.additionalContacts.forEach((ac) => { %>
+          <tr>
+            <td><%= ac.first_name %> <%= ac.last_name %></td>
+            <td><%= ac.role_title || '' %></td>
+            <td><%= ac.email || '' %></td>
+            <td><%= ac.phone || '' %></td>
+          </tr>
+        <% }) %>
+        <% if (!inquiry.additionalContacts.length) { %><tr><td colspan="4">No additional contacts yet.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+  <% if (canWrite) { %>
+    <form class="card form crm-subform" method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/contacts">
+      <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+      <h3>Add additional contact</h3>
+      <div class="field-row">
+        <div class="field"><label for="ac-first">First name</label><input id="ac-first" name="first_name" type="text" maxlength="80" required></div>
+        <div class="field"><label for="ac-last">Last name</label><input id="ac-last" name="last_name" type="text" maxlength="80" required></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label for="ac-email">Email</label><input id="ac-email" name="email" type="email" maxlength="254"></div>
+        <div class="field"><label for="ac-phone">Phone</label><input id="ac-phone" name="phone" type="text" maxlength="30"></div>
+      </div>
+      <div class="field"><label for="ac-role">Role / title</label><input id="ac-role" name="role_title" type="text" maxlength="100"></div>
+      <button class="btn btn--small" type="submit">Add contact</button>
+    </form>
+  <% } %>
+
+  <h2>Contact notes</h2>
+  <% if (canWrite) { %>
+    <form class="card form crm-subform" method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/notes">
+      <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+      <div class="field"><label for="note-text">Add internal note</label><textarea id="note-text" name="note_text" rows="3" maxlength="4000" required></textarea></div>
+      <button class="btn btn--small" type="submit">Save note</button>
+    </form>
+  <% } %>
+  <ul class="card-list">
+    <% inquiry.notes.forEach((n) => { %>
+      <li class="card">
+        <p class="table-meta">#<%= n.note_num %> · <%= n.author_first_name %> <%= n.author_last_name %> · <%= new Date(n.created_at).toISOString().slice(0, 16).replace('T', ' ') %> UTC</p>
+        <p class="inquiry-message"><%= n.note_text %></p>
+      </li>
+    <% }) %>
+    <% if (!inquiry.notes.length) { %><li class="card">No notes yet.</li><% } %>
+  </ul>
 
   <h2>Email history</h2>
   <div class="table-wrap" role="region" aria-label="Inquiry email history" tabindex="0">

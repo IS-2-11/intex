@@ -133,6 +133,10 @@ function loadConfig(env = process.env) {
       region: env.AWS_REGION || env.AWS_DEFAULT_REGION || "us-east-2",
       localDir: env.PHOTOS_LOCAL_DIR || path.join(__dirname, "..", "..", "var", "photos"),
     },
+    geocode: {
+      enabled: !isTest && String(env.GEOCODE_ENABLED || "true").toLowerCase() !== "false",
+      userAgent: env.GEOCODE_USER_AGENT || "SRC-INTEX-student-project",
+    },
   };
 }
 
