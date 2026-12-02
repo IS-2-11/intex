@@ -1,0 +1,17 @@
+<%- include('../partials/staff-nav') %>
+<section class="wrap">
+  <h1>Staff area</h1>
+  <p class="lead">Welcome, <%= user.first_name %>.</p>
+  <% if (adminStatus && adminStatus.warn) { %>
+    <div class="alert" role="alert"><p>There is only <%= adminStatus.activeAdmins %> active admin. Add a second admin so someone can reset sign-in problems if one admin is unavailable.</p></div>
+  <% } %>
+  <ul>
+    <li><a href="/admin/inquiries">Inquiries and replies</a></li>
+    <% if (user.role_name === 'admin') { %>
+      <li><a href="/admin/users">Manage staff users</a></li>
+      <li><a href="/admin/audit">View the audit log</a></li>
+    <% } %>
+    <li><a href="/account/password">Change my password</a></li>
+  </ul>
+  <p>More tools (contacts, content, field reports) will appear here as they are built.</p>
+</section>

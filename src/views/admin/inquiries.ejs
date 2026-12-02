@@ -1,0 +1,37 @@
+<%- include('../partials/staff-nav') %>
+<section class="wrap">
+  <h1>Inquiries</h1>
+  <form class="inline-form" method="get" action="/admin/inquiries">
+    <label for="f-status">Show</label>
+    <select id="f-status" name="status">
+      <option value="">All (not spam)</option>
+      <% statuses.forEach((s) => { %><option value="<%= s.status_id %>"<%- String(s.status_id) === status ? ' selected' : '' %>><%= s.status_name %></option><% }) %>
+      <option value="spam"<%- status === 'spam' ? ' selected' : '' %>>Marked as spam</option>
+    </select>
+    <button class="btn btn--small" type="submit">Filter</button>
+  </form>
+  <p><%= total %> inquir<%= total === 1 ? 'y' : 'ies' %>, newest first.</p>
+  <div class="table-wrap">
+  <table class="table">
+    <thead><tr><th scope="col">Received (UTC)</th><th scope="col">Type</th><th scope="col">Name</th><th scope="col">Organization</th><th scope="col">Status</th></tr></thead>
+    <tbody>
+    <% rows.forEach((r) => { %>
+      <tr>
+        <td><a href="/admin/inquiries/<%= r.inquiry_id %>"><%= new Date(r.submitted_at).toISOString().slice(0, 16).replace('T', ' ') %></a></td>
+        <td><%= r.type_name %></td>
+        <td><%= r.first_name %> <%= r.last_name %></td>
+        <td><%= r.org_name || '' %></td>
+        <td><%= r.status_name %><%= r.first_response_at ? '' : ' (no reply yet)' %></td>
+      </tr>
+    <% }) %>
+    <% if (!rows.length) { %><tr><td colspan="5">Nothing to show.</td></tr><% } %>
+    </tbody>
+  </table>
+  </div>
+  <nav class="pager" aria-label="Pages">
+    <% const q = status ? '&status=' + encodeURIComponent(status) : ''; %>
+    <% if (page > 1) { %><a href="/admin/inquiries?page=<%= page - 1 %><%= q %>">Newer</a><% } %>
+    <span>Page <%= page %> of <%= pages %></span>
+    <% if (page < pages) { %><a href="/admin/inquiries?page=<%= page + 1 %><%= q %>">Older</a><% } %>
+  </nav>
+</section>

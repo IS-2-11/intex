@@ -1,0 +1,13 @@
+<section class="wrap wrap--form">
+  <h1>Enter your code</h1>
+  <p>Open your authenticator app and type the 6-digit code for Solomon Rise. If you lost your phone, ask an admin to reset your two-step sign in.</p>
+  <% if (error) { %><div class="alert" role="alert" id="code-error"><p><%= error %></p></div><% } %>
+  <form class="card form" method="post" action="/mfa/verify" novalidate>
+    <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+    <div class="field">
+      <label for="f-code">6-digit code</label>
+      <input class="code-input" id="f-code" name="code" type="text" inputmode="numeric" pattern="[0-9 ]*" autocomplete="one-time-code" maxlength="7" required autofocus<%- error ? ' aria-invalid="true" aria-describedby="code-error"' : '' %>>
+    </div>
+    <button class="btn" type="submit">Verify and sign in</button>
+  </form>
+</section>

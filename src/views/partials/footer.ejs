@@ -6,6 +6,11 @@
       <li><a href="/get-involved">Get involved</a></li>
       <li><a href="/inquire">Contact us</a></li>
       <li><a href="/privacy">Privacy policy</a></li>
+      <% if (user) { %>
+        <li class="staff-link"><a href="<%= user.role_name === 'field' ? '/field' : '/admin' %>">Staff area (<%= user.first_name %>)</a></li>
+      <% } else { %>
+        <li class="staff-link"><a href="/login">Staff sign in</a></li>
+      <% } %>
     </ul>
   </div>
 </footer>

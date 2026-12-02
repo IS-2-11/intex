@@ -1,0 +1,15 @@
+<%# Staff navigation with the Sign out button. Needs res.locals.user and csrfToken() (set up in app.js). %>
+<nav class="staff-nav" aria-label="Staff">
+  <div class="staff-nav__inner">
+    <ul>
+      <% if (user.role_name === 'field') { %><li><a href="/field">Field app</a></li><% } else { %><li><a href="/admin"<%- currentPath === '/admin' ? ' aria-current="page"' : '' %>>Staff home</a></li><% } %>
+      <% if (user.role_name !== 'field') { %><li><a href="/admin/inquiries"<%- currentPath.startsWith('/admin/inquiries') ? ' aria-current="page"' : '' %>>Inquiries</a></li><% } %>
+      <% if (user.role_name === 'admin') { %>
+        <li><a href="/admin/users"<%- currentPath.startsWith('/admin/users') ? ' aria-current="page"' : '' %>>Users</a></li>
+        <li><a href="/admin/audit"<%- currentPath.startsWith('/admin/audit') ? ' aria-current="page"' : '' %>>Audit log</a></li>
+      <% } %>
+      <li><a href="/account/password">Change password</a></li>
+    </ul>
+    <span>Signed in as <strong><%= user.first_name %> <%= user.last_name %></strong> (<%= user.role_name %>)</span>
+  </div>
+</nav>

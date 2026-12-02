@@ -58,10 +58,10 @@ async function findOrCreateOrganization(trx, name, orgTypeId) {
 }
 
 /**
- * Saves one inquiry. `data` = { values, typeName, sourcePage, isSpam } from the route.
+ * Saves one inquiry. `data` = { values, typeName, sourcePage, isSpam, mailer } from the route.
  * Returns { inquiryId, contactId }.
  */
-async function saveInquiry(db, { values, typeName, sourcePage, isSpam }) {
+async function saveInquiry(db, { values, typeName, sourcePage, isSpam, mailer = null }) {
   return db.transaction(async (trx) => {
     const statusNewId = await idByName(trx, "crm_status", "status_id", "status_name", "New");
     const contactTypeId = await idByName(trx, "contact_type", "contact_type_id", "type_name", CONTACT_TYPE_FOR[typeName]);
@@ -132,6 +132,9 @@ async function saveInquiry(db, { values, typeName, sourcePage, isSpam }) {
 
     await trx("inquiry_pillar").insert(values.pillarIds.map((pillar_id) => ({ inquiry_id: inquiryId, pillar_id })));
     await trx("inquiry_support_type").insert(values.supportTypeIds.map((support_type_id) => ({ inquiry_id: inquiryId, support_type_id })));
+
+    // Outbox: the email rows commit together with the inquiry (or not at all). Sending happens later.
+    if (mailer) await mailer.enqueueInquiryEmails(trx, { inquiryId, toAddress: values.email, isSpam });
 
     return { inquiryId, contactId };
   });

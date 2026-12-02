@@ -19,3 +19,6 @@ Thumbs.db
 
 # Public AWS RDS CA bundle (certificates only, no private keys) that the app uses to verify the database
 !db/certs/rds-us-east-2-bundle.pem
+
+# Photos uploaded by the field app in local development
+var/

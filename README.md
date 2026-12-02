@@ -1,8 +1,10 @@
 # SR&C INTEX project (Team 2-11)
 
 A website, admin site and offline-first field app for Solomon Rise & Care (SR&C), a nonprofit in
-the Solomon Islands. Right now the app has the **public site** and the **inquiry form**
-(saved to PostgreSQL). Admin, CRM screens, login and the field app come next.
+the Solomon Islands. Right now the app has the **public site**, the **inquiry form**
+(saved to PostgreSQL), **staff sign in** (password + authenticator code, roles, user admin, audit log),
+the **offline field app** (`/field`), **email** (Amazon SES) and the first **CRM** pages (`/admin/inquiries`).
+Plan, status and team workflow live in the team's OneDrive (`PLAN.md` section 7, `PROGRESS.md`).
 
 - [`db/`](db/README.md): database schema (54 tables), lookup data and how to apply them
 - [`infra/`](infra/README.md): AWS templates, setup guide and the old hosting test page
@@ -12,6 +14,21 @@ real data about SR&C's staff, donors or families. The plan and progress tracker 
 team's OneDrive INTEX folder (`PLAN.md`, `PROGRESS.md`), not in this repository.
 
 ## Run it on your computer
+
+Quickest (only Node 24 needed, Windows or Mac):
+
+```bash
+npm ci
+npm run dev:local        # first run takes about a minute; then open http://localhost:3000
+```
+
+It starts its own PostgreSQL 18 (kept in `var/devdb/`), loads the tables, lookups and FAKE demo data, and
+starts the app. Ctrl+C stops both. Sign in at `/login` as `admin@example.com`, `editor@example.com`,
+`viewer@example.com` or `field@example.com`; the password is `LOCAL_DEMO_PASSWORD` from your `.env`, or the
+generated one in `var/dev-logins.txt`. For the two-step code run `npm run dev:code` in a second terminal.
+`npm run dev:local -- --reset` recreates the local database. It refuses to run against a non-local database.
+
+With your own PostgreSQL instead:
 
 You need Node.js 24 and PostgreSQL 18.
 
@@ -39,7 +56,99 @@ The app refuses to start in production if a required one is missing.
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Database login. In production the user is `srac_app`. |
 | `DB_SSL` | `true` on RDS: encrypted connection that verifies the RDS certificate (`db/certs/`). Required in production. |
 | `SESSION_SECRET` | Secret (32+ random characters) that signs the form's security token. **Required in production.** |
+| `MFA_ENCRYPTION_KEY` | Optional but recommended in production: 64 hex characters (32 bytes) that encrypt staff MFA secrets. Make one with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. If unset, the key is derived from `SESSION_SECRET` (see below). |
 | `TRUST_PROXY_HOPS` | Proxies in front of the app. Defaults to 2 in production (load balancer + nginx) and 0 locally. |
+| `EMAIL_ENABLED` | `true` turns email on (Amazon SES in production, a log-only transport elsewhere). Default `false`: queued mail is marked `skipped`. |
+| `EMAIL_FROM` | The SES-verified From address (stack `srac-prod-email` output `FromAddress`). Required in production when email is on. |
+| `EMAIL_REPLY_TO` | Shared team mailbox for `Reply-To` (the From domain has no mailbox). Required in production when email is on. |
+| `STAFF_ALERT_EMAIL` | Who gets the "new enquiry" notice. Unset = no owner notification. Also used as SES's feedback (bounce) forwarding address. |
+| `PUBLIC_BASE_URL` | Site address used in email links. Defaults to the production site, or `http://localhost:PORT` locally. |
+| `PHOTOS_BUCKET` | Name of the private S3 bucket for field photos. The app uses the server's AWS role (no keys). **Without it, photo uploads in production answer 503**; in development they go to a local folder. |
+| `PHOTOS_LOCAL_DIR` | Development only: folder for photos when there is no bucket (default `var/photos/`, ignored by Git). |
+| `AWS_REGION` | AWS region for SES and S3 (default `us-east-2`; Beanstalk/EC2 usually sets it). No keys: the instance role signs requests. |
+
+## Email (E-01)
+
+- **Outbox:** saving an inquiry also inserts `email_log` rows (`Owner notification` to `STAFF_ALERT_EMAIL`, `Auto-reply` to the visitor; none for spam) with status `queued`, in the same database transaction. After the request commits, a background sender (`src/services/mailer.js`) sends queued rows; a timer runs it every 60 s too. Each row is claimed with `SELECT ... FOR UPDATE SKIP LOCKED` in a short transaction, so two app servers never send the same row twice. The visitor never waits for, or sees an error from, email.
+- **Statuses:** `sent` (with `sent_at`), `failed` (permanent SES error, or 5 temporary errors in a row), `skipped` (email disabled, or SES sandbox said the recipient is not verified). Temporary errors keep the row `queued` and retry in that process after 1, 2, 4, 8 minutes; the attempt count is in memory (a restart resets it) because `email_log` has no attempts column.
+- **Sandbox:** while SES is in sandbox, only verified addresses can receive mail; everything else becomes `skipped` (not an error). Verify a test address in SES to try it, or ask AWS for production access.
+- **Content:** `email_log` has no subject or body, so the text is rebuilt at send time (`src/services/emailTemplates.js`). The auto-reply repeats nothing the visitor wrote except a sanitised first name (so the form cannot be used to send chosen text to strangers). The owner notice has type, name, organization, country, pillars and support plus a link; the message stays in the database behind sign in. Staff reply text is stored as a `contact_note` ("[Email reply #id] ...") and read back by the sender. Subjects and names have CR/LF removed; everything in HTML is escaped.
+- **Staff pages:** `/admin/inquiries` (admin, editor, viewer; filter by status; 25 per page) and `/admin/inquiries/:id` (admin and editor can change CRM status and send a reply; viewers read only; the field role gets 403). Status changes and replies are audited (never the reply text).
+- **Security notices:** when a staff password is changed/reset or MFA is enabled/reset, that person is emailed directly in the background (`email_log` needs an inquiry, so it cannot hold these). The outcome (sent/skipped/failed, no address) goes in the audit log.
+- **Logs** never contain bodies, subjects or full addresses (addresses are masked like `a***@example.com`).
+- **Test locally:** `npm test` uses a fake transport. To see mail in dev, run with `EMAIL_ENABLED=true STAFF_ALERT_EMAIL=alerts@example.org` (not production, so the log transport is used) and submit /inquire: the console prints one masked line per email and the rows show `sent` in `email_log`. Real SES only runs when `NODE_ENV=production`.
+
+## Staff sign in, MFA and roles (P-02, P-03, P-04)
+
+- **Pages:** `/login`, `/mfa/setup` (first time: QR code + key), `/mfa/verify`, `POST /logout`,
+  `/account/password`, `/admin` (staff home), `/admin/users` (admin only), `/admin/audit` (admin only).
+  The footer has a small "Staff sign in" link.
+- **Sessions:** stored in the `session` table; the cookie `srca_sid` holds only a signed random id
+  (httpOnly, SameSite=Lax, Secure in production). The id is replaced after the password step and
+  again after the code step. Idle timeout 30 min (sliding), absolute limit 12 h. Every request
+  re-reads the account, so deactivating a user or changing a role applies at once. Changing a
+  password signs the user out of their other sessions.
+- **Passwords:** bcrypt (cost 12 via `bcryptjs`), at least 12 characters, a small common-password list is refused.
+  Unknown email, wrong password and inactive account give the same message and take the same time.
+  Failed attempts are limited (10 per address and 5 per account per 15 minutes, in memory like the inquiry limiter).
+- **MFA:** TOTP (RFC 6238, 6 digits, 30 s, previous/next step accepted). The secret is encrypted with
+  AES-256-GCM (bound to the user id) in `staff_user.mfa_secret`. A used code can't be used again: the newest
+  used time step per user is kept in the `session` table (row `mfa-last:<id>`), so it works across restarts and
+  several servers. There are no recovery codes (D-037): an admin uses "Reset two-step" on /admin/users.
+- **Encryption key trade-off:** with `MFA_ENCRYPTION_KEY` unset the key is derived from `SESSION_SECRET`
+  (HKDF-SHA256, info `srca-mfa-v1`). That needs no extra setting, but changing `SESSION_SECRET` later makes all
+  stored MFA secrets unreadable (every user would need an MFA reset). Set `MFA_ENCRYPTION_KEY` in production
+  to keep the two independent. Losing or changing that key has the same effect.
+- **Roles:** `loadUser`, `requireLogin`, `requireRole(...names)` in `src/middleware/auth.js` (`req.user` is
+  `{ user_id, email, first_name, last_name, role_name, can_publish }`). Paths under `/api` and `/field/api` get JSON
+  401/403; pages get a redirect to `/login?next=...` or a 403 page. `next` can only be a same-site path.
+  Views can use `<%= csrfToken() %>` in a hidden `_csrf` field for any staff form.
+- **Last admin rule:** the last active admin can't be deactivated or demoted. The admin pages warn while there are fewer than 2.
+- **Audit log:** `audit(db, { userId, action, tableName, recordId, details })` in `src/services/audit.js`. The
+  table only allows the actions create/update/delete/publish/withdraw/export/login, so finer events (logout, mfa_reset, role_changed...) are in `details.event`.
+
+### Create the first admin
+
+Run this once per database from a machine that can reach it (never commit the values; the password is never printed):
+
+```bash
+# same DB_* settings as the app (DB_SSL=true uses the RDS certificate in db/certs)
+ADMIN_EMAIL=you@example.org ADMIN_FIRST_NAME=First ADMIN_LAST_NAME=Last node scripts/create-admin.js
+# it asks for the password (hidden) unless ADMIN_PASSWORD is set; it refuses an email that already exists
+```
+
+The new admin signs in at `/login`, scans the QR code and is in. Then create the second admin under /admin/users.
+
+## Field app (offline-first PWA at /field)
+
+Field staff record visits, numbers, GPS and photos on a phone with poor internet. It is plain
+JavaScript (no framework) served by the same app. Source: `src/field/static/` (screens, IndexedDB,
+GPS, photo resizing, sync), `src/field/sw.js` (service worker), `src/routes/field.js` (API),
+`src/services/fieldEntries.js`, `src/validation/fieldEntry.js`, `src/services/photoStorage.js`.
+
+- **Offline:** the service worker keeps the app files and the page after the first online visit.
+  Entries, photos and consent are saved in the phone's IndexedDB as the worker types. The list of
+  projects, entry types and numbers comes from `GET /field/api/lookups` and is cached on the phone.
+- **Sync (no lost or duplicated entries):** each entry has a `client_uuid` and each photo a
+  `photo_uuid` made on the phone. `POST /field/api/entries` saves the entry, its numbers, photo
+  records and consent records in ONE transaction and answers the same way if it is repeated.
+  `PUT /field/api/photos/:photo_uuid` uploads one whole photo (WebP or JPEG, max 3 MB, checked by its
+  first bytes), after its entry is confirmed. The phone deletes its full-size photo only after the
+  server confirms it, and keeps a ~10 KB thumbnail. It sends on app open, when the connection returns,
+  on the "Send now" button and on a timer (2 s, 4 s ... 5 min while failing, every 30 s otherwise).
+- **Conflicts (F-06, server half):** an entry sent with a `base_version` older than the server's `version_no` is kept as an `entry_version` row with `is_conflict = true` (once, never overwriting). The phone does not edit sent entries yet, so nothing sends `base_version` today.
+- **Photos:** resized on the phone to at most 2560 px WebP (JPEG if the browser cannot make WebP).
+  A photo with people needs a consent record per person (guardian name and relationship for under 18).
+  Photos are stored in S3 (`PHOTOS_BUCKET`, AES-256, key `field/<yyyy>/<mm>/<photo_uuid>.webp`).
+- **Who:** `recorded_by_user_id` always comes from the signed-in user, never from the phone.
+  Until the login is merged, `src/middleware/fieldGuard.js` is a fail-closed placeholder (nobody gets in).
+  `createApp` takes `fieldGuards` to swap in the real `requireRole`.
+- **CSRF:** API writes need the header `X-Requested-With: srca-field` and a JSON/image body, and are
+  refused if the browser says the request is cross-site. A page on another site cannot add that header
+  (no CORS is enabled). We did not use the form token of `/inquire` because it would expire while a phone is offline.
+- **Size budget (F-07):** `tests/field-shell.test.js` measures the first load (page, CSS, scripts,
+  manifest, icons, compressed) and fails over 150 KB (the project limit is 1 MB). It is about 27 KB.
+- **Try it by hand:** [`docs/field-offline-test.md`](docs/field-offline-test.md) is the offline acceptance test checklist.
 
 ## How the database is set up
 
@@ -87,10 +196,11 @@ src/config            reads and checks settings
 src/db                database connection (Knex)
 src/routes            health, public pages, inquiry form
 src/middleware        security helpers (form token, rate limit, error pages, logging)
-src/services          database work
+src/services          database work, email (email.js, emailTemplates.js, mailer.js)
 src/validation        form rules
 src/views, public     pages, styles, small script, fonts and images
-db/                   schema.sql, seed.sql, RDS certificate bundle
+db/                   schema.sql, seed.sql, demo-seed.sql, RDS certificate bundle
+scripts/              dev-local.js, dev-code.js, create-admin.js
 tests/                automated tests
 infra/                AWS templates and the old hosting test page
 ```

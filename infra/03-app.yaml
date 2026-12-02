@@ -89,7 +89,30 @@ Parameters:
       ID of the port 80 listener that Beanstalk created. Leave blank until HTTPS works, then find
       it with aws elbv2 describe-listeners. Update it if Beanstalk replaces the load balancer or listener.
 
+  PhotosBucketName:
+    Type: String
+    Default: ""
+    AllowedPattern: ^$|^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$
+    Description: Private photo bucket from the storage stack (PhotosBucketName output). Blank = field photo uploads are refused.
+  EmailFrom:
+    Type: String
+    Default: ""
+    AllowedPattern: ^$|^[a-z0-9._-]+@[a-z0-9.-]+$
+    Description: SES From address from the email stack (FromAddress output). Blank = email is turned off.
+  StaffEmail:
+    Type: String
+    Default: ""
+    NoEcho: true
+    AllowedPattern: ^$|^[^@\s'"`$;]+@[^@\s'"`$;]+$
+    Description: >-
+      Real staff inbox for new-inquiry alerts, Reply-To and SES bounce notices. Personal data: pass it at
+      deploy time only, never commit it. While SES is in test mode it must be a verified address.
+
 Conditions:
+  HasPhotosBucket: !Not [!Equals [!Ref PhotosBucketName, ""]]
+  EmailOn: !And
+    - !Not [!Equals [!Ref EmailFrom, ""]]
+    - !Not [!Equals [!Ref StaffEmail, ""]]
   HasCertificate: !Not [!Equals [!Ref CertificateArn, ""]]
   RedirectToHttps: !And
     - !Condition HasCertificate
@@ -144,7 +167,9 @@ Resources:
           - Sid: ReadAppSessionSecret
             Effect: Allow
             Action: secretsmanager:GetSecretValue
-            Resource: !Ref SessionSecret
+            Resource:
+              - !Ref SessionSecret
+              - !Ref MfaEncryptionKey
           - Sid: FindBeanstalkFiles
             Effect: Allow
             Action:
@@ -207,6 +232,27 @@ Resources:
       GenerateSecretString:
         PasswordLength: 64
         ExcludePunctuation: true
+
+  MfaEncryptionKey:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Separate 256-bit key (64 hex characters) that encrypts staff MFA secrets in the database, so changing SESSION_SECRET doesn't break everyone's two-step sign in.
+        must:
+          - Never print, commit or copy this value
+          - Changing it makes every stored MFA secret unreadable; admins would have to reset MFA for all staff
+        mutable: review-required
+        mutability:
+          GenerateSecretString: must-never-change
+    Properties:
+      Description: MFA_ENCRYPTION_KEY for the SR&C web app
+      GenerateSecretString:
+        PasswordLength: 64
+        ExcludeUppercase: true
+        ExcludePunctuation: true
+        ExcludeCharacters: ghijklmnopqrstuvwxyz
 
   AppServerRole:
     Type: AWS::IAM::Role
@@ -465,6 +511,38 @@ Resources:
         - Namespace: aws:elasticbeanstalk:application:environmentsecrets
           OptionName: SESSION_SECRET
           Value: !Ref SessionSecret
+        - Namespace: aws:elasticbeanstalk:application:environmentsecrets
+          OptionName: MFA_ENCRYPTION_KEY
+          Value: !Ref MfaEncryptionKey
+
+        # Field photos and email (only set when the stack parameters are filled in)
+        - !If
+          - HasPhotosBucket
+          - Namespace: aws:elasticbeanstalk:application:environment
+            OptionName: PHOTOS_BUCKET
+            Value: !Ref PhotosBucketName
+          - !Ref AWS::NoValue
+        - Namespace: aws:elasticbeanstalk:application:environment
+          OptionName: EMAIL_ENABLED
+          Value: !If [EmailOn, "true", "false"]
+        - !If
+          - EmailOn
+          - Namespace: aws:elasticbeanstalk:application:environment
+            OptionName: EMAIL_FROM
+            Value: !Ref EmailFrom
+          - !Ref AWS::NoValue
+        - !If
+          - EmailOn
+          - Namespace: aws:elasticbeanstalk:application:environment
+            OptionName: EMAIL_REPLY_TO
+            Value: !Ref StaffEmail
+          - !Ref AWS::NoValue
+        - !If
+          - EmailOn
+          - Namespace: aws:elasticbeanstalk:application:environment
+            OptionName: STAFF_ALERT_EMAIL
+            Value: !Ref StaffEmail
+          - !Ref AWS::NoValue
         - Namespace: aws:elasticbeanstalk:application:environmentsecrets
           OptionName: DB_PASSWORD
           Value: !Join

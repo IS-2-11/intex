@@ -47,6 +47,37 @@ function loadConfig(env = process.env) {
   const trustProxyHops = Number(env.TRUST_PROXY_HOPS ?? (isProduction ? 2 : 0));
   if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0 || trustProxyHops > 5) problems.push("TRUST_PROXY_HOPS must be 0 to 5");
 
+  // ---- staff sign-in: key that encrypts the MFA (TOTP) secrets stored in the database ----
+  // Preferred: MFA_ENCRYPTION_KEY (64 hex characters = 32 bytes). If it is not set, the key is
+  // derived from SESSION_SECRET with HKDF-SHA256 (info "srca-mfa-v1"), so no extra setting is
+  // needed. Trade-off: rotating SESSION_SECRET then makes every stored MFA secret unreadable
+  // (admins must reset MFA), so production should set MFA_ENCRYPTION_KEY separately.
+  let mfaKey;
+  if (env.MFA_ENCRYPTION_KEY) {
+    if (!/^[0-9a-fA-F]{64}$/.test(env.MFA_ENCRYPTION_KEY)) problems.push("MFA_ENCRYPTION_KEY must be exactly 64 hex characters");
+    else mfaKey = Buffer.from(env.MFA_ENCRYPTION_KEY, "hex");
+  } else if (sessionSecret) {
+    mfaKey = Buffer.from(crypto.hkdfSync("sha256", sessionSecret, Buffer.alloc(0), "srca-mfa-v1", 32));
+  }
+
+  // ---- email (E-01) ----
+  // EMAIL_ENABLED=true sends through Amazon SES in production (instance role, no keys) and uses the
+  // log transport elsewhere. EMAIL_FROM must be the SES-verified address the IAM policy allows. The
+  // From domain has no mailbox, so replies go to EMAIL_REPLY_TO.
+  const emailEnabled = String(env.EMAIL_ENABLED || "false").toLowerCase() === "true";
+  const emailAddr = (name) => {
+    const v = (env[name] || "").trim();
+    if (v && !/^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/.test(v)) problems.push(`${name} must be a single email address`);
+    return v;
+  };
+  const emailFrom = emailAddr("EMAIL_FROM");
+  const emailReplyTo = emailAddr("EMAIL_REPLY_TO");
+  const staffAlertEmail = emailAddr("STAFF_ALERT_EMAIL");
+  if (emailEnabled && isProduction && !emailFrom) problems.push("EMAIL_FROM is required when EMAIL_ENABLED=true");
+  if (emailEnabled && isProduction && !emailReplyTo) problems.push("EMAIL_REPLY_TO is required when EMAIL_ENABLED=true (the From domain has no mailbox)");
+  const publicBaseUrl = (env.PUBLIC_BASE_URL || (isProduction ? "https://solomonrise.2-11.is404.net" : `http://localhost:${port}`)).replace(/\/+$/, "");
+  if (!/^https?:\/\/[^\s]+$/.test(publicBaseUrl)) problems.push("PUBLIC_BASE_URL must be an http(s) URL");
+
   if (problems.length) {
     // Only setting NAMES and rules are printed, never values.
     throw new Error(`Configuration problem:\n - ${problems.join("\n - ")}`);
@@ -64,6 +95,17 @@ function loadConfig(env = process.env) {
     isTest,
     port,
     sessionSecret,
+    mfaKey,
+    bcryptCost: 12,
+    email: {
+      enabled: emailEnabled,
+      useSes: emailEnabled && isProduction, // everywhere else the log transport is used
+      from: emailFrom || "no-reply@example.com",
+      replyTo: emailReplyTo,
+      staffAlertEmail,
+      region: env.AWS_REGION || env.AWS_DEFAULT_REGION || "us-east-2",
+      baseUrl: publicBaseUrl,
+    },
     trustProxyHops,
     db: {
       host: env.DB_HOST || "localhost",
@@ -78,6 +120,19 @@ function loadConfig(env = process.env) {
     // Tunable limits (defaults match the plan: 5 inquiries per visitor per hour, 3 s minimum fill time).
     inquiryRateLimit: { max: 5, windowMs: 60 * 60 * 1000 },
     inquiryMinFillMs: 3000,
+    // Staff sign-in limits: failed attempts per visitor address, and per account (so one account
+    // can't be guessed at from many addresses). The window is 15 minutes.
+    loginRateLimit: { max: 10, windowMs: 15 * 60 * 1000 },
+    loginAccountRateLimit: { max: 5, windowMs: 15 * 60 * 1000 },
+    sessionIdleMs: 30 * 60 * 1000,
+    sessionAbsoluteMs: 12 * 60 * 60 * 1000,
+    // Field app photos. PHOTOS_BUCKET set -> private S3 bucket via the instance role (no keys).
+    // Not set -> local folder in development/tests; in production uploads answer 503 (see photoStorage.js).
+    photos: {
+      bucket: env.PHOTOS_BUCKET || "",
+      region: env.AWS_REGION || env.AWS_DEFAULT_REGION || "us-east-2",
+      localDir: env.PHOTOS_LOCAL_DIR || path.join(__dirname, "..", "..", "var", "photos"),
+    },
   };
 }
 
