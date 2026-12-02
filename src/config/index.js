@@ -78,6 +78,13 @@ function loadConfig(env = process.env) {
     // Tunable limits (defaults match the plan: 5 inquiries per visitor per hour, 3 s minimum fill time).
     inquiryRateLimit: { max: 5, windowMs: 60 * 60 * 1000 },
     inquiryMinFillMs: 3000,
+    // Field app photos. PHOTOS_BUCKET set -> private S3 bucket via the instance role (no keys).
+    // Not set -> local folder in development/tests; in production uploads answer 503 (see photoStorage.js).
+    photos: {
+      bucket: env.PHOTOS_BUCKET || "",
+      region: env.AWS_REGION || env.AWS_DEFAULT_REGION || "us-east-2",
+      localDir: env.PHOTOS_LOCAL_DIR || path.join(__dirname, "..", "..", "var", "photos"),
+    },
   };
 }
 

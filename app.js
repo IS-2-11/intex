@@ -16,8 +16,16 @@ const { notFound, errorHandler } = require("./src/middleware/errors");
 const { createHealthRouter } = require("./src/routes/health");
 const publicRoutes = require("./src/routes/public");
 const { createInquiryRouter } = require("./src/routes/inquiry");
+const { createFieldRouter } = require("./src/routes/field");
+const { placeholderGuardPage, placeholderGuardApi } = require("./src/middleware/fieldGuard");
+const { createPhotoStorage } = require("./src/services/photoStorage");
 
-function createApp({ config, db, now = () => Date.now(), logRequests = !config.isTest }) {
+// fieldGuards / photoStorage can be replaced (tests do; the login branch passes requireRole).
+function createApp({
+  config, db, now = () => Date.now(), logRequests = !config.isTest,
+  fieldGuards = { guardPage: placeholderGuardPage, guardApi: placeholderGuardApi },
+  photoStorage = createPhotoStorage(config),
+}) {
   const app = express();
 
   app.disable("x-powered-by"); // don't advertise the framework
@@ -93,6 +101,7 @@ function createApp({ config, db, now = () => Date.now(), logRequests = !config.i
 
   app.use("/", publicRoutes);
   app.use("/inquire", createInquiryRouter({ db, config, csrf, limiter, now }));
+  app.use("/field", createFieldRouter({ db, config, storage: photoStorage, ...fieldGuards, now }));
 
   app.use(notFound);
   app.use(errorHandler({ isProduction: config.isProduction }));

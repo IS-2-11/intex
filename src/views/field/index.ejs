@@ -1,0 +1,160 @@
+<%# The field app shell. It has NO per-user data on purpose: the service worker keeps one copy for
+    every user and shows it offline. Names and lists are filled in by app.js from IndexedDB/API. %>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SR&amp;C Field App</title>
+  <meta name="theme-color" content="#082e47">
+  <meta name="robots" content="noindex">
+  <link rel="manifest" href="/field/manifest.webmanifest">
+  <link rel="icon" href="/field/static/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="/field/static/icon-192.png">
+  <link rel="stylesheet" href="/field/static/app.css">
+  <script type="module" src="/field/static/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="top">
+    <div class="top__row">
+      <h1 class="top__title">SR&amp;C Field</h1>
+      <span id="net" class="pill pill--online" role="status">Online</span>
+    </div>
+    <div class="top__row">
+      <span id="counts" class="top__counts" role="status">Nothing waiting</span>
+      <button type="button" id="sync-now" class="btn btn--light">Send now</button>
+    </div>
+  </header>
+  <div id="banner" class="banner" role="status" hidden></div>
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <main id="main" tabindex="-1">
+    <noscript><p class="wrap">This app needs JavaScript. Please turn it on in your browser.</p></noscript>
+
+    <!-- HOME: new entry button and the lists -->
+    <section id="view-home" class="wrap" aria-labelledby="home-h">
+      <h2 id="home-h" class="sr-only">Your entries</h2>
+      <p id="hello" class="hello"></p>
+      <button type="button" id="new-entry" class="btn btn--big">+ New entry</button>
+      <h3 class="list-h">On this phone</h3>
+      <ul id="local-list" class="cards"></ul>
+      <p id="local-empty" class="hint">No entries on this phone yet.</p>
+      <h3 class="list-h">Sent to the office</h3>
+      <ul id="server-list" class="cards"></ul>
+      <p id="server-empty" class="hint">Nothing yet. This list updates when you are online.</p>
+    </section>
+
+    <!-- FORM: one entry -->
+    <section id="view-form" class="wrap" aria-labelledby="form-h" hidden>
+      <button type="button" id="back" class="linkbtn">&larr; Back to my entries</button>
+      <h2 id="form-h" tabindex="-1">Entry</h2>
+      <div id="errors" class="errors" role="alert" tabindex="-1" hidden></div>
+
+      <form id="entry-form" novalidate autocomplete="off">
+        <fieldset class="step">
+          <legend><span class="num" aria-hidden="true">1</span> What kind of entry?</legend>
+          <div id="type-choices" class="choices"></div>
+        </fieldset>
+
+        <fieldset class="step">
+          <legend><span class="num" aria-hidden="true">2</span> Where and when?</legend>
+          <label class="field">Project or business
+            <select id="program"></select>
+          </label>
+          <label class="field">Date
+            <input type="date" id="date">
+          </label>
+          <div class="gps" id="gps-box">
+            <p id="gps-text" role="status"></p>
+            <button type="button" id="gps-retry" class="btn btn--ghost">Try GPS again</button>
+          </div>
+        </fieldset>
+
+        <fieldset class="step" id="step-numbers">
+          <legend><span class="num" aria-hidden="true">3</span> Numbers</legend>
+          <div id="metrics"></div>
+          <p class="hint">Leave a box empty if you do not know. Numbers must be 0 or more.</p>
+        </fieldset>
+
+        <fieldset class="step">
+          <legend><span class="num" aria-hidden="true">4</span> Photos</legend>
+          <p class="hint">Up to 5 photos. They are made smaller on your phone to save data.</p>
+          <div class="row">
+            <button type="button" id="photo-camera" class="btn btn--ghost">Take photo</button>
+            <button type="button" id="photo-gallery" class="btn btn--ghost">Choose photo</button>
+          </div>
+          <input type="file" id="file-camera" accept="image/*" capture="environment" hidden>
+          <input type="file" id="file-gallery" accept="image/*" multiple hidden>
+          <p id="photo-status" class="hint" role="status"></p>
+          <ul id="photos" class="photos"></ul>
+        </fieldset>
+
+        <fieldset class="step">
+          <legend><span class="num" aria-hidden="true">5</span> Note</legend>
+          <label class="field">What did you see or do? (optional)
+            <textarea id="note" rows="4" maxlength="2000"></textarea>
+          </label>
+        </fieldset>
+
+        <div class="actions">
+          <button type="submit" class="btn btn--big">Save on phone</button>
+          <p id="autosave" class="hint" role="status">Your answers are saved on this phone as you type.</p>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <!-- Building blocks the script copies -->
+  <template id="tpl-photo">
+    <li class="photo" data-photo>
+      <div class="photo__top">
+        <img class="photo__thumb" alt="Photo you took" width="96" height="96">
+        <div>
+          <p class="photo__meta"></p>
+          <label class="check"><input type="checkbox" data-f="shows_people"> People are in this photo</label>
+        </div>
+      </div>
+      <div class="people-box" data-people-box>
+        <label class="check"><input type="checkbox" data-f="shows_minor"> A child (under 18) is in this photo</label>
+        <label class="field">How did they agree to the photo?
+          <select data-f="consent_method">
+            <option value="">Choose...</option>
+            <option value="verbal">They said yes (spoken)</option>
+            <option value="signed paper">They signed a paper</option>
+            <option value="in-app">They agreed on this phone</option>
+          </select>
+        </label>
+        <p class="hint">Write each person who agreed:</p>
+        <ul class="people" data-people></ul>
+        <div class="row">
+          <button type="button" class="btn btn--small btn--ghost" data-act="add-person">+ Add person</button>
+          <button type="button" class="btn btn--small btn--ghost" data-act="copy-people">Same people as last photo</button>
+        </div>
+      </div>
+      <button type="button" class="btn btn--small btn--danger" data-act="remove-photo">Remove photo</button>
+    </li>
+  </template>
+
+  <template id="tpl-person">
+    <li class="person" data-person>
+      <div class="two">
+        <label class="field">First name <input type="text" data-p="first" maxlength="80" autocomplete="off"></label>
+        <label class="field">Last name <input type="text" data-p="last" maxlength="80" autocomplete="off"></label>
+      </div>
+      <label class="check"><input type="checkbox" data-p="is_minor"> This person is under 18</label>
+      <div class="guardian" data-guardian hidden>
+        <div class="two">
+          <label class="field">Guardian first name <input type="text" data-p="guardian_first" maxlength="80" autocomplete="off"></label>
+          <label class="field">Guardian last name <input type="text" data-p="guardian_last" maxlength="80" autocomplete="off"></label>
+        </div>
+        <label class="field">Guardian is their... (mother, father, uncle)
+          <input type="text" data-p="guardian_relationship" maxlength="50" autocomplete="off">
+        </label>
+      </div>
+      <button type="button" class="btn btn--small btn--danger" data-act="remove-person">Remove person</button>
+    </li>
+  </template>
+</body>
+</html>
