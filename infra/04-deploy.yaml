@@ -139,6 +139,16 @@ Resources:
             Resource:
               - !Sub "arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/resources/*"
               - !Sub "arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/.elasticbeanstalk"
+          # CloudFormation UpdateStack reads Beanstalk platform templates from AWS-managed
+          # elasticbeanstalk-*-<region> buckets and our Beanstalk bucket. Read-only.
+          - Sid: ReadBeanstalkPlatformTemplates
+            Effect: Allow
+            Action:
+              - s3:GetObject
+              - s3:GetObjectVersion
+            Resource:
+              - !Sub "arn:${AWS::Partition}:s3:::elasticbeanstalk-*-${AWS::Region}/*"
+              - !Sub "arn:${AWS::Partition}:s3:::elasticbeanstalk-${AWS::Region}-${AWS::AccountId}/*"
           # Beanstalk's own stack for the environment (updates WaitConditions during rolling deployments),
           # not the srac-prod stacks.
           - Sid: ManageBeanstalkStack
