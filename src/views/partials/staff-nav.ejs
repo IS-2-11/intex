@@ -3,6 +3,8 @@
   const roleLabel = { admin: 'Administrator', editor: 'Editor', viewer: 'Viewer', field: 'Field staff' };
   const links = role === 'field' ? [['/field', 'Field app']] : [
     ['/admin', 'Overview'],
+    ['/admin/review', 'Review queue'],
+    ['/admin/entries', 'Field entries'],
     ['/admin/inquiries', 'Inquiries'],
     ...(role === 'admin' ? [['/admin/users', 'Staff users'], ['/admin/audit', 'Audit log']] : []),
     ...(['admin', 'editor'].includes(role) ? [['/field', 'Field app']] : []),

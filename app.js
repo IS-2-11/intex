@@ -27,6 +27,7 @@ const { createPhotoStorage } = require("./src/services/photoStorage");
 const { createMailer } = require("./src/services/mailer");
 const { createTransport } = require("./src/services/email");
 const { createCrmRouter } = require("./src/routes/crm");
+const { createReviewRouter } = require("./src/routes/reviews");
 
 // Field app access: signed-in staff with the field, admin or editor role. requireRole sends pages to
 // /login?next=... and answers 401/403 JSON under /field/api (the phone shows "sign in again" on 401).
@@ -131,6 +132,7 @@ function createApp({
   app.use("/", createAuthRouter({ db, config, csrf: staffCsrfInstance, users, passwords, mfa, mailer }));
   app.use("/admin", createAdminRouter({ db, csrf: staffCsrfInstance, users, mailer }));
   app.use("/admin", createCrmRouter({ db, csrf: staffCsrfInstance, mailer }));
+  app.use("/admin", createReviewRouter({ db, csrf: staffCsrfInstance, storage: photoStorage, now }));
 
   app.use("/", publicRoutes);
   app.use("/inquire", createInquiryRouter({ db, config, csrf, limiter, now, mailer }));

@@ -1,0 +1,19 @@
+<div class="table-wrap" role="region" aria-label="Field entries" tabindex="0">
+  <table class="table inquiry-table" role="table">
+    <thead role="rowgroup"><tr role="row">
+      <th scope="col" role="columnheader">Entry</th><th scope="col" role="columnheader">Project</th><th scope="col" role="columnheader">Date</th><th scope="col" role="columnheader">Recorded by</th><th scope="col" role="columnheader">Status</th>
+    </tr></thead>
+    <tbody role="rowgroup">
+      <% rows.forEach((r) => { %>
+        <tr role="row">
+          <td role="cell" class="inquiry-table__name"><a href="/admin/entries/<%= r.entry_id %>"><%= r.type_name %> #<%= r.entry_id %></a></td>
+          <td role="cell"><span class="inquiry-table__label" aria-hidden="true">Project</span><div><%= r.program_name %><span class="table-meta"><%= r.pillar_name %></span></div></td>
+          <td role="cell"><span class="inquiry-table__label" aria-hidden="true">Date</span><time datetime="<%= r.entry_date %>"><%= r.entry_date %></time></td>
+          <td role="cell"><span class="inquiry-table__label" aria-hidden="true">Recorded by</span><span><%= r.first_name %> <%= r.last_name %></span></td>
+          <td role="cell"><span class="inquiry-table__label" aria-hidden="true">Status</span><div><span class="status-label"><%= r.status_name %></span><% if (r.photos) { %><span class="table-meta"><%= r.photos %> photo<%= r.photos === 1 ? '' : 's' %></span><% } %></div></td>
+        </tr>
+      <% }) %>
+      <% if (!rows.length) { %><tr role="row"><td role="cell" class="inquiry-table__empty" colspan="5"><%= empty %></td></tr><% } %>
+    </tbody>
+  </table>
+</div>

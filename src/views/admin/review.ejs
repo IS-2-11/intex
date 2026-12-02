@@ -1,0 +1,16 @@
+<section class="wrap">
+  <div class="staff-heading">
+    <h1>Review queue</h1>
+    <p>Only approved entries count toward public results.</p>
+  </div>
+  <% if (saved) { %><div class="notice" role="status"><p>Saved as <%= saved.toLowerCase() %>.</p></div><% } %>
+  <nav class="review-tabs" aria-label="Review status">
+    <% Object.entries(tabs).forEach(([key, label]) => { %><a href="/admin/review?tab=<%= key %>"<%- key === tab ? ' aria-current="page"' : '' %>><%= label %> (<%= counts[key] %>)</a><% }) %>
+  </nav>
+  <%- include('../partials/entry-table', { rows, empty: tab === 'pending' ? 'Nothing is waiting for review.' : 'Nothing to show.' }) %>
+  <nav class="pager" aria-label="Pages">
+    <% if (page > 1) { %><a href="/admin/review?tab=<%= tab %>&page=<%= page - 1 %>">Previous</a><% } %>
+    <span>Page <%= page %> of <%= pages %></span>
+    <% if (page < pages) { %><a href="/admin/review?tab=<%= tab %>&page=<%= page + 1 %>">Next</a><% } %>
+  </nav>
+</section>

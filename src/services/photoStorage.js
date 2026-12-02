@@ -1,4 +1,5 @@
 // Where field photos are stored. Two adapters with the same tiny interface:
+//   get(key)                         -> the bytes, or null if that object does not exist
 //   put({ key, body, contentType })  -> stores the bytes (overwriting is fine: uploads are idempotent)
 //
 //   - S3: used when PHOTOS_BUCKET is set. Uses the EC2 instance role (no access keys anywhere) and
@@ -20,15 +21,26 @@ class StorageUnavailableError extends Error {
 
 function createS3Storage({ bucket, region }) {
   let client; // created on first use so tests and local runs never load the AWS SDK
+  const getClient = () => {
+    const { S3Client } = require("@aws-sdk/client-s3");
+    client ||= new S3Client({ region });
+    return client;
+  };
   return {
     kind: "s3",
-    async put({ key, body, contentType }) {
-      if (!client) {
-        const { S3Client } = require("@aws-sdk/client-s3");
-        client = new S3Client({ region });
+    async get(key) {
+      const { GetObjectCommand } = require("@aws-sdk/client-s3");
+      try {
+        const res = await getClient().send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+        return Buffer.from(await res.Body.transformToByteArray());
+      } catch (err) {
+        if (err.name === "NoSuchKey") return null;
+        throw err;
       }
+    },
+    async put({ key, body, contentType }) {
       const { PutObjectCommand } = require("@aws-sdk/client-s3");
-      await client.send(new PutObjectCommand({
+      await getClient().send(new PutObjectCommand({
         Bucket: bucket, Key: key, Body: body, ContentType: contentType, ServerSideEncryption: "AES256",
       }));
     },
@@ -40,6 +52,16 @@ function createLocalStorage({ dir }) {
   return {
     kind: "local",
     root,
+    async get(key) {
+      const target = path.resolve(root, key);
+      if (!target.startsWith(root + path.sep)) throw new Error("Bad storage key");
+      try {
+        return await fs.readFile(target);
+      } catch (err) {
+        if (err.code === "ENOENT") return null;
+        throw err;
+      }
+    },
     async put({ key, body }) {
       const target = path.resolve(root, key);
       // Keys are built by the server from validated UUIDs, but never trust that blindly.
@@ -55,6 +77,9 @@ function createLocalStorage({ dir }) {
 function createUnavailableStorage(reason) {
   return {
     kind: "unavailable",
+    async get() {
+      throw new StorageUnavailableError(reason);
+    },
     async put() {
       throw new StorageUnavailableError(reason);
     },

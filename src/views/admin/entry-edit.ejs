@@ -1,0 +1,18 @@
+<section class="wrap">
+  <p><a href="/admin/entries/<%= entry.entry_id %>">Back to entry</a></p>
+  <h1>Edit <%= entry.type_name.toLowerCase() %> <span class="record-id">#<%= entry.entry_id %></span></h1>
+  <% if (errors.length) { %><div class="alert" role="alert"><ul><% errors.forEach((e) => { %><li><%= e %></li><% }) %></ul></div><% } %>
+  <div class="notice"><p>Saving keeps the old version and sends this entry back to the review queue.</p></div>
+  <form class="card form" method="post" action="/admin/entries/<%= entry.entry_id %>/edit">
+    <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+    <input type="hidden" name="version" value="<%= form.version %>">
+    <div class="field"><label for="e-program">Project or business</label>
+      <select id="e-program" name="program_id"><% programs.forEach((p) => { %><option value="<%= p.program_id %>"<%- String(p.program_id) === String(form.program_id) ? ' selected' : '' %>><%= p.program_name %></option><% }) %></select></div>
+    <div class="field"><label for="e-date">Date</label><input id="e-date" name="entry_date" type="date" value="<%= form.entry_date %>" required></div>
+    <% metricTypes.forEach((t) => { const key = 'metric_' + t.metric_type_id; const name = t.metric_name.replace(/_/g, ' '); %>
+      <div class="field"><label for="e-<%= key %>"><%= name[0].toUpperCase() + name.slice(1) %> (<%= t.unit %>)</label><input id="e-<%= key %>" name="<%= key %>" type="text" inputmode="decimal" value="<%= form[key] ?? '' %>"></div>
+    <% }) %>
+    <div class="field"><label for="e-note">Note</label><textarea id="e-note" name="note" rows="5" maxlength="<%= NOTE_MAX %>"><%= form.note ?? '' %></textarea></div>
+    <div><button class="btn" type="submit">Save and send to review</button></div>
+  </form>
+</section>
