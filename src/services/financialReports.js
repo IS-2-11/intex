@@ -1,5 +1,30 @@
 "use strict";
 
+const ANNUAL_SECTIONS = [
+  { title: "Annual reports", types: ["Annual report"] },
+  { title: "Financial statements", types: ["Financial", "Audited financial statements", "Reviewed financial statements"], description: "Audited or reviewed statements, when available." },
+  { title: "Regulatory and tax filings", types: ["Annual regulatory filing", "Form 990", "Form 990-EZ", "Form 990-PF", "Form 990-N", "Form 990-T"], description: "Public filings and amendments, including Form 990 returns where applicable." },
+];
+
+const DISCLOSURE_SECTIONS = [
+  { title: "Registration and tax status", types: ["Registration and tax status", "Tax exemption application", "Tax exemption letter and correspondence"],
+    description: "Registration records and, where applicable, exemption applications, determination letters, and supporting correspondence.", statusLink: true },
+  { title: "Board and affiliations", types: ["Board roster and affiliations"], description: "Board members and their organizational affiliations." },
+  { title: "Governance policies", types: ["Bylaws", "Governance", "Conflict of interest policy", "Executive compensation policy", "Financial policy and internal controls", "Expense reimbursement policy", "Whistleblower policy"],
+    description: "Bylaws, conflict of interest, executive compensation, financial controls, reimbursement, and reporting concerns." },
+  { title: "Donor reporting", types: ["Use of funds and donor reporting", "Candid profile"], description: "Use-of-funds reports and published nonprofit profiles." },
+];
+
+function groupDocuments(sections, documents) {
+  const grouped = sections.map((section) => ({
+    ...section,
+    documents: documents.filter((document) => section.types.includes(document.type_name)),
+  }));
+  const other = documents.filter((document) => !sections.some((section) => section.types.includes(document.type_name)));
+  if (other.length) grouped.push({ title: "Other public records", documents: other });
+  return grouped;
+}
+
 // CRM documents reference either a public PDF in the site's static folders or a public HTTPS URL.
 function publicDocumentUrl(path) {
   const value = path.trim();
@@ -53,12 +78,13 @@ async function getFinancialReport(db, requestedYear) {
   const annualSpending = years.filter((item) => totalsByYear.has(item))
     .map((item) => ({ year: item, cents: totalsByYear.get(item) }));
   const maxAnnualCents = annualSpending.reduce((max, row) => row.cents > max ? row.cents : max, 1n);
+  const yearDocuments = annualDocuments.filter((row) => row.year === year);
 
   return {
     years, year, categories, areas, annualSpending, maxAnnualCents,
     totalCents: totalsByYear.get(year) ?? 0n,
-    documents: annualDocuments.filter((row) => row.year === year),
-    disclosureDocuments,
+    annualSections: groupDocuments(ANNUAL_SECTIONS, yearDocuments),
+    disclosureSections: groupDocuments(DISCLOSURE_SECTIONS, disclosureDocuments),
   };
 }
 

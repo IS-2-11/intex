@@ -173,13 +173,14 @@ ul { padding-left: 1.2rem; }
 .reports-hero h1 { font-size: clamp(1.95rem, 4.2vw, 3.2rem); }
 .reports-hero .page-hero__lead { max-width: 68ch; font-size: 1.1rem; }
 .reports-dashboard { padding-block: clamp(1.15rem, 3vw, 2rem) clamp(1.75rem, 4vw, 3rem); }
+.report-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; margin-bottom: 1rem; font-weight: 700; }
+.report-actions > a { min-height: 2.75rem; display: inline-flex; align-items: center; }
 .reports-year { display: grid; gap: .3rem; margin-bottom: 1rem; }
 .reports-year label { font-weight: 700; color: var(--navy); }
 .reports-year__controls { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
 .reports-year select { flex: 0 0 auto; min-width: 7rem; width: auto; }
-.reports-charts, .reports-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.reports-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
 .reports-charts { margin-bottom: .75rem; }
-.reports-grid { align-items: start; }
 .report-chart-caption { margin-bottom: .55rem; color: var(--muted); }
 .report-allocation { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem .9rem; }
 .report-donut { position: relative; display: grid; place-items: center; width: 7.25rem; margin-inline: auto; }
@@ -222,9 +223,15 @@ ul { padding-left: 1.2rem; }
 .reports-documents li { padding-block: .45rem; border-top: 1px solid var(--line); }
 .reports-documents li:first-child { border-top: 0; }
 .reports-documents a { display: flex; align-items: center; width: fit-content; min-height: 2.75rem; font-weight: 700; }
-.report-disclosures { margin-top: .75rem; }
+.report-disclosures + .report-disclosures, .report-spending { margin-top: .75rem; }
+.report-document-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .75rem; margin-top: .75rem; }
+.report-document-group { padding: .75rem .85rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--background); }
+.report-document-group h3 { font-size: 1.08rem; }
+.report-document-group p { margin: 0 0 .5rem; }
+.report-document-group p:last-child { margin-bottom: 0; }
+.report-document-empty { color: var(--muted); }
 @media (max-width: 48rem) {
-  .reports-charts, .reports-grid { grid-template-columns: minmax(0, 1fr); }
+  .reports-charts { grid-template-columns: minmax(0, 1fr); }
 }
 
 .section-intro { margin-bottom: clamp(1.4rem, 3vw, 2.3rem); }

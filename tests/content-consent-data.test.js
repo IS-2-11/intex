@@ -303,7 +303,7 @@ test("public financial reports reflect staff records by year and only link publi
   assert.match(updated.text, /<meter min="0" max="200050" value="200050"/);
   const prior = await visitor.get("/financial-reports?year=2024").expect(200);
   assert.match(prior.text, /Prior-year supplies/);
-  assert.match(prior.text, /No documents are published for 2024/);
+  assert.match(prior.text, /No public copy posted for 2024/);
 
   await save(`${docPath}/${doc.document_id}`, draft, 200);
   const unpublished = await visitor.get("/financial-reports?year=2025").expect(200);
@@ -335,6 +335,10 @@ test("standing disclosures appear year-round and annual filings stay in the corr
   const report = await visitor.get("/financial-reports?year=2025").expect(200);
   assert.match(report.text, /Annual reports and filings/);
   assert.match(report.text, /Public disclosures and governance/);
+  for (const heading of ["Annual reports", "Financial statements", "Regulatory and tax filings", "Registration and tax status", "Board and affiliations", "Governance policies", "Donor reporting"]) {
+    assert.ok(report.text.includes(`<h3>${heading}</h3>`));
+  }
+  assert.ok(report.text.indexOf('id="disclosures-heading"') < report.text.indexOf('id="spending-data"'));
   assert.match(report.text, /Approved public application/);
   assert.match(report.text, /Determination letter and correspondence/);
   assert.match(report.text, /2025 original return/);
