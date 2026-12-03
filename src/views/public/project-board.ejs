@@ -1,3 +1,10 @@
+<%#
+  Public University Project Board (GET /project-board in src/routes/public.js, data from
+  src/services/projectBoard.js). One card per open problem or unfinished published project, with the
+  pillar, status, deadline and any funding. "Express interest" opens the inquiry form as a University
+  inquiry with ?project=<key>, which pre-fills the message with the project title
+  (src/routes/inquiry.js). Dates are formatted in UTC because apply_by is a plain date.
+-%>
 <%
   const statusLabels = { open: 'Open opportunity', active: 'Ongoing', planned: 'Planned' };
   const deadlineFormat = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' });

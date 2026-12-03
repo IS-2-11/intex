@@ -1,3 +1,11 @@
+// University Project Board data (public /project-board page and the inquiry form's ?project= pre-fill).
+// Lists two kinds of entries:
+//   - open_problem rows that are open, already posted, and whose apply_by date has not passed in
+//     Solomon Islands time (Pacific/Guadalcanal), so a listing doesn't vanish early for local staff
+//   - published programs of type "project" that are not completed (planned or ongoing work)
+// Each entry gets a key: "<problem_id>" or "program-<program_id>". findBoardProject() validates the key
+// with a strict pattern (and the integer range) before querying, and only finds entries the board
+// would show, so the inquiry form can't be used to reveal unpublished or closed items.
 "use strict";
 
 function openProblems(db) {
