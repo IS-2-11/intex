@@ -1,3 +1,8 @@
+<%#
+  429 Too Many Requests page for the public inquiry form. src/routes/inquiry.js shows it when
+  the rate limiter (src/middleware/rateLimit.js) has seen too many messages from one connection in
+  an hour. This protects the CRM inbox from spam floods.
+-%>
 <section class="wrap wrap--narrow">
   <h1>Too many messages</h1>
   <p class="lead">We've received several messages from your connection in the last hour, so we've paused new ones for now. Please try again later.</p>

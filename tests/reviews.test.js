@@ -88,7 +88,9 @@ test("access: staff read, viewers cannot change anything, field staff and visito
     assert.equal((await request(ctx.app).get(p)).status, 303);
   }
   const page = (await agents.viewer.get(`/admin/entries/${id}`)).text;
-  assert.ok(!/Request changes|Edit this entry/.test(page));
+  assert.ok(!/Request changes/.test(page));
+  assert.ok(!page.includes(`href="/admin/entries/${id}/edit"`), "viewers get no edit link");
+  assert.ok((await agents.admin.get(`/admin/entries/${id}`)).text.includes(`href="/admin/entries/${id}/edit"`), "admins get the edit link");
   for (const a of ["approve", "request-changes"]) assert.equal((await agents.viewer.post(`/admin/review/${id}/${a}`, { version: 1, note: "x" })).status, 403);
   for (const role of ["viewer", "editor"]) {
     assert.equal((await agents[role].get(`/admin/entries/${id}/edit`)).status, 403);

@@ -1,3 +1,8 @@
+// Tests for public pages and impact numbers:
+//   - W-08/P-02: the essential-cookies notice and the accessibility page
+//   - W-02/P-05: the public home page shows ONLY approved field-report numbers (with an as-of
+//     date) while the staff dashboard sees every status
+//   - W-03: public contacts, About page profiles and published partners
 "use strict";
 
 const test = require("node:test");
@@ -181,7 +186,9 @@ test("W-03: public contacts, About details and published partners", async () => 
   assert.equal(portrait.status, 200);
   assert.equal(portrait.headers["content-type"], "image/webp");
   assert.match(about.text, /Board of directors/);
-  assert.match(about.text, /Fictional names and portraits are placeholders for layout review/);
+  // The board has no rows here, so it says profiles are coming; nothing is labelled as a sample.
+  assert.match(about.text, /Profiles will be added once the association confirms the current roster/);
+  assert.doesNotMatch(about.text, /Sample profile|Fictional names/);
   assert.match(about.text, /Public Example Partner/);
   assert.doesNotMatch(about.text, /Private Example Organization|Hidden Staff/);
 });

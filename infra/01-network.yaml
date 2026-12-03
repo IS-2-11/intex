@@ -1,3 +1,8 @@
+# AWS CloudFormation template, stack 1: networking (IS 404).
+# Creates the VPC, two public subnets (load balancer + app servers) and two private subnets
+# (database) across two Availability Zones, plus security groups that only let traffic flow
+# load balancer -> app -> database. No NAT gateway, to keep running costs low.
+# Deploy order: 01-network -> 02-database -> 03-app (04-06 optional). See infra/README.md.
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
   SR&C network (stack 1 of 3) - two-zone VPC with public subnets for the load balancer and app

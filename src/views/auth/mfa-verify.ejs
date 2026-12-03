@@ -1,3 +1,8 @@
+<%#
+  Step 2 of sign in: the 6-digit code from the staff member's authenticator app (TOTP).
+  POST /mfa/verify in src/routes/auth.js checks the code with otplib; only then is the session
+  marked as fully signed in. autocomplete="one-time-code" lets phones offer the code automatically.
+-%>
 <section class="wrap wrap--form">
   <h1>Enter your code</h1>
   <p>Open your authenticator app and type the 6-digit code for Solomon Rise. If you lost your phone, ask an admin to reset your two-step sign in.</p>

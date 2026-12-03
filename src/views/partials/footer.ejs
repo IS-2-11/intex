@@ -1,3 +1,9 @@
+<%#
+  Site footer, included by layouts/main.ejs. Staff pages get a compact one-line version.
+  Also holds the essential-cookies notice: it shows until the visitor clicks "Got it", which posts
+  to /preferences/cookie-notice (src/middleware/preferences.js) and sets the srca_cookie_ack cookie
+  (cookieAck comes from res.locals). The hero photo credit is required by its Creative Commons licence.
+-%>
 <%
   const ca = typeof cookieAck !== 'undefined' && cookieAck;
 %>
@@ -55,9 +61,11 @@
     <div class="site-footer__bottom">
       <p>© <%= new Date().getFullYear() %> Solomon Rise &amp; Care Association</p>
       <% if (pageClass === 'page-home') { %><p class="site-footer__photo-credit">Hero photo: <a href="https://flic.kr/p/dWNaH4">Sunrise at Nusa Tupe, by Kirsten Abernethy</a> · <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/">CC BY-NC-ND 4.0</a></p><% } %>
+      <% if (['page-home', 'page-involved', 'page-stories'].includes(pageClass)) { %><p class="site-footer__photo-credit">Program photos courtesy of Solomon Rise &amp; Care Association.</p><% } %>
     </div>
   <% } %>
 
+  <%# Cookie notice: hidden once the visitor has dismissed it (cookieAck). -%>
   <% if (!staffLayout && !ca) { %>
     <div class="cookie-banner" role="region" aria-label="Cookie notice">
       <p>This site uses only essential cookies for security and sign-in. No advertising or tracking cookies are used. <a href="/privacy">Privacy policy</a>.</p>

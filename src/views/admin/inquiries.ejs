@@ -1,3 +1,9 @@
+<%#
+  CRM inquiry list (GET /admin/inquiries, src/routes/crm.js -> src/services/crm.js).
+  Filters (status, type, pillar, owner, overdue) are kept in the query string, rebuilt below as
+  `qs` for the pager and `exportQs` for the CSV export link (admin only, audited). "Overdue" means
+  no staff reply after 5 business days (src/services/businessDays.js).
+-%>
 <%
   const params = [];
   if (filters.status) params.push('status=' + encodeURIComponent(filters.status));

@@ -28,6 +28,8 @@ const { createPhotoStorage } = require("./src/services/photoStorage");
 const { createMailer } = require("./src/services/mailer");
 const { createTransport } = require("./src/services/email");
 const { createCrmRouter } = require("./src/routes/crm");
+const { createTriage } = require("./src/services/triage");
+const { createAiProvider } = require("./src/services/aiProvider");
 const { createReviewRouter } = require("./src/routes/reviews");
 const { createGeocoder } = require("./src/services/geocode");
 const { createContentRouter } = require("./src/routes/content");
@@ -46,12 +48,15 @@ function createApp({
   transport = createTransport(config),
   mailer = createMailer({ db, config, transport, now }),
   geocoder = createGeocoder(config.geocode || {}),
+  aiProvider = createAiProvider(config.ai || { provider: "off" }), // null unless AI_PROVIDER=bedrock
+  triage = createTriage({ db, config: { ...config, ai: config.ai || { provider: "off" } }, provider: aiProvider, now }),
 }) {
   const app = express();
 
   app.disable("x-powered-by"); // don't advertise the framework
   app.set("db", db); // read by loadUser (src/middleware/auth.js) so other route files can reuse it
   app.set("config", config);
+  app.locals.triage = triage; // tests wait on triage.idle() because triage runs in the background
   app.locals.mailer = mailer; // server.js starts its timer; tests call mailer.processQueue()
   app.set("trust proxy", config.trustProxyHops); // see config: exact number of proxies in front of us
   app.set("view engine", "ejs");
@@ -139,7 +144,7 @@ function createApp({
   app.use(staffCsrf({ csrf: staffCsrfInstance, now }));
   app.use("/", createAuthRouter({ db, config, csrf: staffCsrfInstance, users, passwords, mfa, mailer }));
   app.use("/admin", createAdminRouter({ db, csrf: staffCsrfInstance, users, mailer, now }));
-  app.use("/admin", createCrmRouter({ db, csrf: staffCsrfInstance, mailer, now }));
+  app.use("/admin", createCrmRouter({ db, csrf: staffCsrfInstance, mailer, triage, now }));
   app.use("/admin", createReviewRouter({ db, csrf: staffCsrfInstance, storage: photoStorage, now }));
   app.use("/admin", createContentRouter({ db, csrf: staffCsrfInstance }));
   app.use("/admin", createConsentAdminRouter({ db, csrf: staffCsrfInstance }));
@@ -147,7 +152,7 @@ function createApp({
 
   app.use("/", createPublicRouter({ db }));
   app.use("/photos", createPublicPhotoRouter({ db, storage: photoStorage }));
-  app.use("/inquire", createInquiryRouter({ db, config, csrf, limiter, now, mailer }));
+  app.use("/inquire", createInquiryRouter({ db, config, csrf, limiter, now, mailer, triage }));
   app.use("/field", createFieldRouter({ db, config, storage: photoStorage, geocoder, ...fieldGuards, now }));
 
   app.use(notFound);

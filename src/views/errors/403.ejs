@@ -1,3 +1,8 @@
+<%#
+  403 Forbidden page. Shown by requireRole() in src/middleware/auth.js when a signed-in
+  staff member opens an area their role (admin / editor / viewer / field) is not allowed to use.
+  It points them back to the staff area instead of exposing anything about the page they asked for.
+-%>
 <section class="wrap wrap--narrow">
   <h1>You don't have access to this page</h1>
   <p class="lead">Your role doesn't include this area. If you think it should, ask an admin.</p>

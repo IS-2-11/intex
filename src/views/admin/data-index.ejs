@@ -1,3 +1,9 @@
+<%#
+  Records & lists index (GET /admin/data, src/routes/dataEditor.js). Lists every table the
+  generic data editor allows (an allow-list in src/services/dataEditor.js). Common tables
+  (programs, team, stories ...) are shown first; dropdown/lookup tables are tucked into a
+  <details> section so staff aren't overwhelmed.
+-%>
 <%
   const common = tables.filter((t) => t.group === 'common');
   const lookups = tables.filter((t) => t.group !== 'common');

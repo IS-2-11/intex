@@ -85,6 +85,7 @@ test("home page renders with one h1, security headers, and no framework banner",
   assert.equal(res.status, 200);
   assert.equal((res.text.match(/<h1/g) || []).length, 1);
   assert.match(res.text, /<h1>Solomon Rise &amp; Care Association<\/h1>/);
+  assert.match(res.text, /Program photos courtesy of Solomon Rise &amp; Care Association/);
   const csp = res.headers["content-security-policy"];
   assert.match(csp, /default-src 'self'/);
   assert.doesNotMatch(csp, /unsafe-inline/);

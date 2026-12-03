@@ -30,6 +30,7 @@ test("demo seed loads on schema + lookups, is repeatable, and demo logins work",
     const snapshot = async () => ({
       program: await count("program"), entry: await count("field_entry"), metric: await count("entry_metric"),
       contact: await count("contact"), inquiry: await count("inquiry"), story: await count("story"), team: await count("team_member"), staff: await count("staff_user"),
+      consent: await count("consent"), storyConsent: await count("story_consent"),
     });
 
     const first = await snapshot();
@@ -38,8 +39,11 @@ test("demo seed loads on schema + lookups, is repeatable, and demo logins work",
     assert.ok(first.metric >= 20);
     assert.ok(first.contact >= 5 && first.inquiry >= 5);
     assert.equal(first.story, 2);
-    assert.equal(first.team, 2);
+    assert.equal(first.team, 6); // the six fictional About-page profiles
     assert.equal(first.staff, 4);
+    // Each demo story has a demo consent, so the published one appears on its public story page.
+    assert.equal(first.consent, 2);
+    assert.equal(first.storyConsent, 2);
     assert.equal(await count("program", { program_type: "business" }), 3);
     // All three pillars are used; every review state appears.
     const pillars = await db("program").countDistinct({ n: "pillar_id" }).first();

@@ -1,3 +1,7 @@
+// Tests for reverse geocoding (src/services/geocode.js): turning GPS coordinates from the field
+// app into a readable place name. Checks the address formatting, that a failed lookup quietly
+// returns null (an entry is never lost because the map service is down), and that a GPS field
+// entry is saved with its place_name. The geocoder is faked, so no real network calls are made.
 "use strict";
 
 const test = require("node:test");

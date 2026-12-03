@@ -19,6 +19,7 @@ function createAdminRouter({ db, csrf, users, mailer, now = () => Date.now() }) 
     next();
   });
 
+  // Workspace home: dashboard numbers and the admin-count warning.
   router.get("/", staff, async (req, res) => {
     const [adminStatus, metrics] = await Promise.all([
       req.user.role_name === "admin" ? users.adminStatus() : null,
@@ -33,6 +34,7 @@ function createAdminRouter({ db, csrf, users, mailer, now = () => Date.now() }) 
     });
   });
 
+  // Impact reports page (approved data only).
   router.get("/reports", staff, async (req, res) => {
     const metrics = await getStaffDashboard(db, new Date(now()));
     res.render("admin/reports", {
@@ -49,6 +51,8 @@ function createAdminRouter({ db, csrf, users, mailer, now = () => Date.now() }) 
 
   router.get("/users", adminOnly, (req, res) => renderUsers(res));
 
+  // Small wrapper for the user-management buttons: validates the :id, runs the action, then
+  // re-renders the users page with a notice or the error message.
   const act = (fn, notice) => async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) return renderUsers(res, { status: 404, error: "User not found." });

@@ -6,6 +6,7 @@ const { audit } = require("./audit");
 const METHODS = ["verbal", "signed paper", "in-app"];
 
 function createConsentService({ db }) {
+  // Search consents by person name (or list the newest) for the admin consent page.
   async function listConsents({ query = "" } = {}) {
     const q = db("consent as c")
       .join("staff_user as u", "u.user_id", "c.recorded_by_user_id")
@@ -34,6 +35,7 @@ function createConsentService({ db }) {
     return rows.map((r) => ({ ...r, photoCount: photoCounts.get(r.consent_id) || 0 }));
   }
 
+  // Record a new consent after validating the person, method and scope.
   async function createConsent(actorId, input) {
     const personFirst = String(input.person_first || "").trim();
     const personLast = String(input.person_last || "").trim();
@@ -73,6 +75,7 @@ function createConsentService({ db }) {
     });
   }
 
+  // Withdraw a consent in one transaction: mark it withdrawn, unpublish linked photos and stories, audit.
   async function withdrawConsent(actorId, consentId, reasonRaw) {
     const reason = String(reasonRaw || "").trim() || "Withdrawn at person or guardian request";
     return db.transaction(async (trx) => {
@@ -101,6 +104,8 @@ function createConsentService({ db }) {
     });
   }
 
+  // Decides whether a photo may be shown: it must be fully uploaded, and either publishable (consent
+  // given and not withdrawn) or requested by signed-in staff.
   async function getPhotoForServing(photoId, user) {
     const row = await db("photo as p")
       .join("photo_publishable as pp", "pp.photo_id", "p.photo_id")

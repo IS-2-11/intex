@@ -52,6 +52,10 @@ h2 { font-size: 1.4rem; } h3 { font-size: 1.1rem; }
 .badge { display: inline-block; border-radius: .4rem; padding: .15rem .6rem; font-weight: 700; font-size: .9rem; border: 2px solid currentColor; background: #fff; }
 .badge--draft { color: #3b5568; } .badge--queued { color: var(--warn); } .badge--syncing { color: #12658a; }
 .badge--synced { color: var(--ok); } .badge--failed { color: var(--danger); }
+.fix-note { background: #fff; border: 2px solid #e0a100; border-radius: .75rem; padding: .75rem .9rem; margin: 0 0 1rem; }
+.fix-note__h { margin: 0; font-weight: 700; color: var(--warn); }
+.fix-note .hint { margin: .5rem 0 0; }
+.badge--fix { color: var(--warn); font-weight: 700; }
 .review-note { background: #fff3d6; border-left: 4px solid #e0a100; padding: .4rem .6rem; margin: .5rem 0 0; }
 .err-text { color: var(--danger); font-weight: 600; margin: .4rem 0 0; }
 
@@ -66,6 +70,8 @@ h2 { font-size: 1.4rem; } h3 { font-size: 1.1rem; }
 .choice { display: flex; align-items: center; gap: .7rem; min-height: 3.25rem; padding: .4rem .8rem; border: 2px solid #6e8795; border-radius: .6rem; font-weight: 700; background: #fff; }
 .choice:has(input:checked) { border-color: var(--teal); background: #e3f4f2; }
 .choice input { width: 1.4rem; height: 1.4rem; }
+.choice:has(input:disabled) { border-style: dashed; border-color: #b8cbd3; background: var(--mist); color: #5d7280; font-weight: 600; }
+.choice:has(input:disabled:checked) { border-style: solid; border-color: var(--teal); background: #e3f4f2; color: var(--ink); font-weight: 700; }
 .gps { margin-top: .5rem; padding: .6rem .75rem; border-radius: .5rem; background: var(--mist); border: 1px dashed #6e8795; }
 .gps p { margin: 0 0 .4rem; }
 .gps--ok { border-style: solid; border-color: var(--ok); }

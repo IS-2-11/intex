@@ -6,6 +6,8 @@ const { getPublicMetrics } = require("../services/metrics");
 const { listBoardProjects } = require("../services/projectBoard");
 const { getFinancialReport } = require("../services/financialReports");
 
+// Content for the three Get Involved paths. Kept in code (not the DB) because it rarely changes;
+// `type` matches an inquiry_type so the inquiry form can pre-select it.
 const PATHS = [
   {
     slug: "donors",
@@ -51,6 +53,7 @@ const PATHS = [
   },
 ];
 
+// The three SR&C pillars that have a public stories page (/stories/:slug).
 const STORY_PILLARS = [
   {
     slug: "education",
@@ -69,12 +72,15 @@ const STORY_PILLARS = [
   },
 ];
 
+// Factory: app.js passes in the Knex database connection, which keeps the router easy to test.
 function createPublicRouter({ db }) {
   const router = express.Router();
 
+  // Editable page text from the CMS. Only PUBLISHED versions are ever shown to the public.
   const publishedPage = (slug) =>
     db("page").where({ slug, status: "published" }).first("slug", "title", "body", "published_at");
 
+  // Home: impact numbers and the home intro run in parallel (Promise.all) to keep the page fast.
   router.get("/", async (req, res) => {
     const [metrics, publishedHome] = await Promise.all([
       getPublicMetrics(db),
@@ -89,6 +95,7 @@ function createPublicRouter({ db }) {
     });
   });
 
+  // About: CMS text, leadership/board profiles (leadership first) and public partner organizations.
   router.get("/about", async (req, res) => {
     const [publishedAbout, teamMembers, partners] = await Promise.all([
       publishedPage("about"),
@@ -110,6 +117,7 @@ function createPublicRouter({ db }) {
     });
   });
 
+  // Contact: only team members that staff flagged as public contacts.
   router.get("/contact", async (req, res) => {
     const contacts = await db("team_member")
       .where({ is_public_contact: true })
@@ -146,6 +154,7 @@ function createPublicRouter({ db }) {
     });
   });
 
+  // Overview of all three partner paths (path: null).
   router.get("/get-involved", (req, res) => {
     res.render("public/get-involved", {
       title: "Get involved",
@@ -158,6 +167,7 @@ function createPublicRouter({ db }) {
     });
   });
 
+  // One partner path; unknown slugs fall through (next()) to the 404 handler.
   router.get("/get-involved/:slug", (req, res, next) => {
     const path = PATHS.find((p) => p.slug === req.params.slug);
     if (!path) return next();
@@ -172,6 +182,9 @@ function createPublicRouter({ db }) {
     });
   });
 
+  // Stories for one pillar. A story is public only if it is published, not withdrawn, its program is
+  // published, its field entry (if any) was approved, it has at least one consent, and NONE of its
+  // consents has been withdrawn (the whereExists / whereNotExists subqueries below).
   router.get("/stories/:slug", async (req, res, next) => {
     const pillar = STORY_PILLARS.find((item) => item.slug === req.params.slug);
     if (!pillar) return next();
@@ -210,6 +223,7 @@ function createPublicRouter({ db }) {
     });
   });
 
+  // Static legal/accessibility pages.
   router.get("/privacy", (req, res) => {
     res.render("public/privacy", {
       title: "Privacy policy (draft)",

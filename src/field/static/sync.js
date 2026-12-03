@@ -54,22 +54,39 @@ export async function getJson(url) {
   return request("GET", url, { timeout: 20000 });
 }
 
+// The numbers and photos of an entry, as the server wants them.
+function metricsOf(e) {
+  const typeIds = e.allowed_metric_ids; // set by the form (null = any)
+  return Object.entries(e.metrics || {})
+    .filter(([id, v]) => v !== "" && v !== null && Number.isFinite(Number(v)) && (!typeIds || typeIds.includes(Number(id))))
+    .map(([id, v]) => ({ metric_type_id: Number(id), value: Number(v) }));
+}
+
 // What the server needs for an entry. recorded_by is NOT sent: the server takes it from the login.
 function buildPayload(e) {
-  const typeIds = e.allowed_metric_ids; // set by the form (null = any)
   return {
     client_uuid: e.client_uuid, program_id: e.program_id, entry_type_id: e.entry_type_id, entry_date: e.entry_date,
     note: e.note || null, device_created_at: e.device_created_at, location: e.location,
-    metrics: Object.entries(e.metrics || {})
-      .filter(([id, v]) => v !== "" && v !== null && Number.isFinite(Number(v)) && (!typeIds || typeIds.includes(Number(id))))
-      .map(([id, v]) => ({ metric_type_id: Number(id), value: Number(v) })),
-    photos: (e.photos || []).map((p) => ({
+    metrics: metricsOf(e),
+    photos: photosOf(e),
+  };
+}
+
+// A fix for an entry the office sent back: only what may change, plus the new photos.
+function buildFixPayload(e) {
+  return {
+    resubmit_id: e.resubmit_id, base_version: e.base_version, program_id: e.program_id, entry_date: e.entry_date,
+    note: e.note || null, metrics: metricsOf(e), photos: photosOf(e),
+  };
+}
+
+function photosOf(e) {
+  return (e.photos || []).map((p) => ({
       photo_uuid: p.photo_uuid, mime: p.mime, bytes: p.bytes, width: p.width, height: p.height, taken_at: p.taken_at,
       shows_people: p.shows_people, shows_minor: p.shows_people && p.shows_minor,
       consent_method: p.shows_people ? p.consent_method : undefined,
       people: p.shows_people ? p.people.map((c) => ({ ...c, consented_at: p.taken_at })) : [],
-    })),
-  };
+  }));
 }
 
 const messageOf = (data, fallback) => (data?.errors?.map((x) => x.message).join(" ") || data?.message || fallback);
@@ -84,7 +101,9 @@ async function save(e) {
 async function sendEntry(e) {
   try {
     if (!e.confirmed) {
-      const r = await request("POST", "/field/api/entries", { json: buildPayload(e), timeout: ENTRY_TIMEOUT_MS });
+      const r = e.mode === "fix"
+        ? await request("POST", `/field/api/entries/${e.client_uuid}/resubmit`, { json: buildFixPayload(e), timeout: ENTRY_TIMEOUT_MS })
+        : await request("POST", "/field/api/entries", { json: buildPayload(e), timeout: ENTRY_TIMEOUT_MS });
       if (r.status === 200 || r.status === 201) {
         e.confirmed = true;
         e.server_entry_id = r.data.entry_id;
@@ -117,6 +136,10 @@ async function sendEntry(e) {
         state.authNeeded = true; return "stop";
       } else if (r.status === 429 || r.status >= 500) {
         e.error = r.status === 503 ? "Photo storage is not ready yet. We will try again." : "The office server is busy. We will try again."; return "stop";
+      } else if (r.status === 413) {
+        // Too big for the server. Name the real problem instead of a vague "not accepted"; the photo
+        // stays on the phone (it is only deleted after the server confirms it), so nothing is lost.
+        e.status = "failed"; e.error = "This photo is too big to send. It is still saved on this phone. Ask the office for help."; await save(e); return "failed";
       } else {
         e.status = "failed"; e.error = messageOf(r.data, "The server did not accept a photo."); await save(e); return "failed";
       }

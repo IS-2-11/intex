@@ -1,3 +1,11 @@
+<%#
+  Site header and top navigation, included by layouts/main.ejs.
+  - Staff pages (staffLayout) show only "Public website" and Sign out; the side menu does the rest.
+  - Public pages show the main menu with Home / Get involved dropdowns (opened by
+    public/js/nav-dropdowns.js; without JavaScript the parent links still work).
+  - isCurrent() marks the current page with aria-current="page" for screen readers and styling.
+  - Sign out is a POST form with a CSRF token, not a link, so another site can't log staff out.
+-%>
 <% const isCurrent = (href) => currentPath === href || (href !== '/' && currentPath.startsWith(href + '/')); %>
 <header class="site-header">
   <div class="site-header__inner">
@@ -46,6 +54,7 @@
           </li>
           <li><a href="/about"<%- isCurrent('/about') ? ' aria-current="page"' : '' %>>About</a></li>
           <li><a href="/contact"<%- isCurrent('/contact') ? ' aria-current="page"' : '' %>>Contact</a></li>
+          <%# Signed-in staff browsing the public site get a shortcut back to their workspace. -%>
           <% if (user) { %>
             <li><a class="nav-staff" href="<%= user.role_name === 'field' ? '/field' : '/admin' %>">Staff workspace</a></li>
             <li>

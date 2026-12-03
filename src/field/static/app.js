@@ -39,6 +39,26 @@ function newEntry() {
   };
 }
 
+// A fix for an entry the office marked "Needs update". It replaces the phone's old copy (same
+// client_uuid), keeps the kind of entry and the place, and goes to the server's resubmit address.
+async function startFix(r) {
+  if (!app.lookups) return toast("Connect to the internet once so the app can load your projects.");
+  const old = await db.get("entries", r.client_uuid);
+  if (old?.mode === "fix" && old.base_version === r.version_no && old.status !== "synced") return openForm(old);
+  if (old) for (const p of old.photos || []) await db.del("photos", p.photo_uuid);
+  const metrics = {};
+  for (const m of r.fix.metrics) metrics[m.metric_type_id] = String(m.value);
+  openForm({
+    client_uuid: r.client_uuid, mode: "fix", base_version: r.version_no, resubmit_id: crypto.randomUUID(), review_note: r.review_note || "",
+    existing_photos: r.photos || 0, status: "draft", created_at: nowIso(), device_created_at: nowIso(), updated_at: nowIso(),
+    program_id: r.fix.program_id, entry_type_id: r.fix.entry_type_id, entry_date: r.entry_date, metrics, note: r.fix.note || "",
+    location: null, photos: [], confirmed: false, error: "",
+  });
+}
+
+// The office wants changes and this phone has no fix for this version yet.
+const canFix = (r, local) => Boolean(r?.fix) && !(local?.mode === "fix" && local.base_version === r.version_no);
+
 // ------------------------------------------------------------------ top bar and banner
 function renderNet() {
   const online = navigator.onLine;
@@ -82,7 +102,7 @@ function entryTitle(e) {
 
 function localCard(e, serverRow) {
   const li = el("li", { className: "card" });
-  li.append(el("p", { className: "card__title", textContent: entryTitle(e) }));
+  li.append(el("p", { className: "card__title", textContent: (e.mode === "fix" ? "Fix: " : "") + entryTitle(e) }));
   const photos = e.photos.length ? ` · ${e.photos.length} photo${e.photos.length > 1 ? "s" : ""}` : "";
   li.append(el("p", { className: "card__meta", textContent: `${e.entry_date}${photos}` }));
   li.append(badge(e.status));
@@ -90,6 +110,7 @@ function localCard(e, serverRow) {
   if (e.error && e.status !== "synced") li.append(el("p", { className: e.status === "failed" ? "err-text" : "hint", textContent: e.error }));
   if (serverRow) li.append(reviewBits(serverRow));
   const row = el("div", { className: "row" });
+  if (canFix(serverRow, e)) row.append(fixButton(serverRow));
   if (e.status === "draft" || (e.status === "failed" && !e.confirmed)) {
     row.append(el("button", { type: "button", className: "btn btn--small", textContent: e.status === "draft" ? "Continue" : "Fix it", onclick: () => openForm(e) }));
   }
@@ -101,6 +122,10 @@ function localCard(e, serverRow) {
   }
   if (row.childElementCount) li.append(row);
   return li;
+}
+
+function fixButton(r) {
+  return el("button", { type: "button", className: "btn btn--small", textContent: "Fix and resend", onclick: () => startFix(r) });
 }
 
 function reviewBits(r) {
@@ -122,6 +147,7 @@ async function renderHome() {
   $("server-list").replaceChildren(...others.map((r) => {
     const li = el("li", { className: "card" });
     li.append(el("p", { className: "card__title", textContent: `${r.entry_type} - ${r.program_name}` }), el("p", { className: "card__meta", textContent: r.entry_date + (r.photos ? ` · ${r.photos_uploaded} of ${r.photos} photos` : "") }), reviewBits(r));
+    if (canFix(r, null)) li.append(el("div", { className: "row" }, fixButton(r)));
     return li;
   }));
   $("server-empty").hidden = others.length > 0;
@@ -168,9 +194,18 @@ function isBlank(e) {
 async function openForm(e) {
   if (e.status === "failed") { e.status = "draft"; e.error = ""; } // fixing a rejected entry: back to a draft
   app.entry = e;
-  $("form-h").textContent = e.status === "draft" && isBlank(e) ? "New field report" : "Field report";
+  const fixing = e.mode === "fix";
+  $("form-h").textContent = fixing ? "Fix and resend" : e.status === "draft" && isBlank(e) ? "New field report" : "Field report";
   $("errors").hidden = true;
+  $("fix-note").hidden = !fixing;
+  $("fix-note-text").textContent = fixing ? (e.review_note || "No note from the office.") : "";
+  $("gps-box").hidden = fixing;
+  $("submit-btn").textContent = fixing ? "Resend to office" : "Submit report";
+  $("photo-hint").textContent = fixing
+    ? `You can add ${Math.max(0, MAX_PHOTOS - (e.existing_photos || 0))} more photo(s). They are made smaller on your phone to save data.`
+    : "Up to 5 photos. They are made smaller on your phone to save data.";
   buildTypeChoices();
+  for (const input of $("type-choices").querySelectorAll("input")) input.disabled = fixing;
   buildProgramSelect();
   $("date").max = todayLocal();
   $("date").value = e.entry_date;
@@ -180,7 +215,7 @@ async function openForm(e) {
   renderGps();
   show("form");
   await persist();
-  if (!e.location) startGps();
+  if (!e.location && !fixing) startGps();
   else app.gpsBusy = false;
 }
 
@@ -339,9 +374,9 @@ const blankPerson = () => ({ first: "", last: "", is_minor: false, guardian_firs
 
 async function addFiles(files) {
   const e = app.entry;
-  const room = MAX_PHOTOS - e.photos.length;
+  const room = MAX_PHOTOS - e.photos.length - (e.existing_photos || 0);
   const chosen = [...files].slice(0, Math.max(0, room));
-  if (files.length > chosen.length) toast(`Only ${MAX_PHOTOS} photos fit in one entry.`);
+  if (files.length > chosen.length) toast(e.existing_photos ? `This report already has ${e.existing_photos} photo(s). Only ${MAX_PHOTOS} fit in one entry.` : `Only ${MAX_PHOTOS} photos fit in one entry.`);
   for (const file of chosen) {
     $("photo-status").textContent = "Making the photo smaller...";
     try {
@@ -425,7 +460,8 @@ function validate(e) {
     if (vals.some((v) => !Number.isFinite(Number(v)) || Number(v) < 0)) errs.push(["Numbers must be 0 or more.", "#metrics input"]);
     else if (t.metric_type_ids && t.metric_type_ids.length && !vals.length) errs.push(["Add at least one number.", "#metrics input"]);
   }
-  if (app.gpsBusy) errs.push(["Still finding your location. Wait a moment, then save.", "#gps-retry"]);
+  if (e.mode === "fix") { /* the place stays as it was */ }
+  else if (app.gpsBusy) errs.push(["Still finding your location. Wait a moment, then save.", "#gps-retry"]);
   else if (!e.location) errs.push(["Tap Try GPS again, or wait for it to finish.", "#gps-retry"]);
   e.photos.forEach((p, i) => {
     const n = `Photo ${i + 1}`;
@@ -472,7 +508,8 @@ async function submitForm(ev) {
   app.gpsBusy = false;
   app.entry = null;
   show("home");
-  toast(navigator.onLine ? "Saved on phone. Sending now..." : "Saved on phone. It will send when the internet is back.");
+  const what = e.mode === "fix" ? "Fix saved on phone." : "Saved on phone.";
+  toast(navigator.onLine ? `${what} Sending now...` : `${what} It will send when the internet is back.`);
   await renderAll();
   sync.syncNow({ resetBackoff: true });
 }

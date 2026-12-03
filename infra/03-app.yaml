@@ -1,3 +1,7 @@
+# AWS CloudFormation template, stack 3: the Elastic Beanstalk application that runs our
+# Node.js/Express app (Procfile: node server.js) behind an HTTPS load balancer.
+# Sets the environment variables the app reads in src/config/index.js, the instance role with
+# least-privilege permissions, health checks (/health/*) and auto scaling limits.
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
   SR&C app hosting (stack 3 of 3) - load-balanced Elastic Beanstalk on Node.js 24 with

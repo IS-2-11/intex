@@ -81,22 +81,32 @@ jobs:
           create-s3-bucket-if-not-exists: "false"
           # This repository's logs are public, so hide AWS account details.
           mask-resource-identifiers: "true"
-          # RollingWithAdditionalBatch briefly reports Red (~60-90s) while the excess instance finishes
-          # terminating; we poll for Green health + /health/ready in the next step instead.
+          # RollingWithAdditionalBatch can report Degraded/Red for a few minutes while Beanstalk stops counting
+          # the terminated old instance; the next step waits for Green + this release + /health/ready.
           wait-for-environment-recovery: "false"
 
       - name: Check the live site
+        env:
+          EXPECTED_VERSION: ${{ github.sha }}-${{ github.run_number }}-${{ github.run_attempt }}
         run: |
-          for i in $(seq 1 12); do
-            HEALTH=$(aws elasticbeanstalk describe-environments \
+          # Wait up to 10 minutes (40 x 15 s) for Green health AND this run's version.
+          # Why 10: after a rolling deploy Beanstalk keeps counting the old, already terminated instance
+          # ("Incorrect application version found on 1 out of 2 instances") and reports Degraded/Red for
+          # a few minutes even though the new version is serving. The old 3-minute wait gave up too early
+          # on 12-03 (run 47198034377) and showed a false failure. Checking the version as well makes sure
+          # Green really means "our release", not an older one (see D-053 in the team's PROGRESS.md).
+          for i in $(seq 1 40); do
+            read -r HEALTH VERSION < <(aws elasticbeanstalk describe-environments \
               --region us-east-2 \
               --environment-names srac-prod-app-web \
-              --query "Environments[0].Health" \
+              --query "Environments[0].[Health,VersionLabel]" \
               --output text)
-            echo "Beanstalk health check $i/12: $HEALTH"
-            if [ "$HEALTH" = "Green" ]; then break; fi
+            if [ "$VERSION" = "$EXPECTED_VERSION" ]; then OURS=yes; else OURS=no; fi
+            echo "Beanstalk check $i/40: health $HEALTH, running this release: $OURS"
+            if [ "$HEALTH" = "Green" ] && [ "$OURS" = "yes" ]; then break; fi
             sleep 15
           done
           test "$HEALTH" = "Green"
+          test "$OURS" = "yes"
           curl --fail --silent --show-error --location --max-time 15 \
             --retry 6 --retry-delay 10 --retry-all-errors "$SITE_URL/health/ready"

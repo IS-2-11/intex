@@ -1,0 +1,18 @@
+<div class="report-document-groups">
+  <% for (const group of groups) { %>
+    <div class="report-document-group">
+      <h3><%= group.title %></h3>
+      <% if (group.description) { %><p><%= group.description %></p><% } %>
+      <% if (group.statusLink) { %><p><a href="/about#legal-status">Solomon Rise legal status</a></p><% } %>
+      <% if (group.documents.length) { %>
+        <ul class="reports-documents">
+          <% for (const document of group.documents) { %>
+            <li><small><%= document.type_name %></small><a href="<%= document.href %>"><%= document.title %></a></li>
+          <% } %>
+        </ul>
+      <% } else { %>
+        <p class="report-document-empty"><%= emptyMessage %></p>
+      <% } %>
+    </div>
+  <% } %>
+</div>

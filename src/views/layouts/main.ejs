@@ -1,3 +1,13 @@
+<%#
+  Master layout for every page except the offline field app (which sets layout: false).
+  express-ejs-layouts (configured in app.js) renders a view first, then injects its HTML here as
+  `body`. This file picks one of three page shells:
+    - staffLayout: signed-in staff pages get the side navigation (partials/staff-nav)
+    - authLayout:  sign-in / MFA pages get the photo background with a centered panel
+    - otherwise:   the normal public site
+  title, description, pageClass and currentPath come from res.locals defaults set in app.js.
+  The ?v=... on CSS/JS links is a manual cache-buster: change it when the file changes.
+-%>
 <%
   const staffLayout = Boolean(user && (pageClass === 'page-admin' || currentPath === '/account/password'));
   const authLayout = pageClass === 'page-auth' && !staffLayout;
@@ -11,7 +21,7 @@
   <meta name="description" content="<%= description %>">
   <meta name="theme-color" content="#082E47">
   <link rel="icon" href="/assets/brand-icon-color.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/css/site.css?v=financial-reports-9">
+  <link rel="stylesheet" href="/css/site.css?v=financial-reports-10">
   <% if (!staffLayout) { %>
     <script src="/js/nav-dropdowns.js?v=top-nav-1" defer></script>
     <script src="/js/site-menu.js?v=2" defer></script>
@@ -22,6 +32,7 @@
 <body class="<%= pageClass %><%= staffLayout ? ' staff-layout' : '' %>">
   <a class="skip-link" href="#main">Skip to main content</a>
   <%- include('../partials/header', { staffLayout }) %>
+  <%# Choose the page shell (see header comment). -%>
   <% if (staffLayout) { %>
     <div class="staff-shell">
       <%- include('../partials/staff-nav') %>
