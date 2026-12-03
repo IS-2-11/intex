@@ -150,6 +150,8 @@ node scripts/crm-sample.js load     # add them; refuses if they are already ther
 node scripts/crm-sample.js remove   # delete every sample record again
 ```
 
+`scripts/field-sample.js` (same `load` / `remove` / `status` commands) adds 6 invented programs and 22 field entries (19 approved) so the public home numbers are not 0. Everything is marked "(sample)", "[Sample]" or a fixed `5a5a5a5a-0000-4000-8000-` entry id, and `remove` deletes only those rows. Needs Charlie's OK before running against production.
+
 The production database is only reachable from inside AWS, so run it on the Beanstalk instance through
 Session Manager, from `/var/app/current`, with the running app's own settings (nothing is printed):
 
@@ -242,7 +244,7 @@ src/services          database work, email (email.js, emailTemplates.js, mailer.
 src/validation        form rules
 src/views, public     pages, styles, small script, fonts and images
 db/                   schema.sql, seed.sql, demo-seed.sql, RDS certificate bundle
-scripts/              dev-local.js, dev-code.js, create-admin.js, create-grader-accounts.js, crm-sample.js
+scripts/              dev-local.js, dev-code.js, create-admin.js, create-grader-accounts.js, crm-sample.js, field-sample.js
 tests/                automated tests
 infra/                AWS templates and the old hosting test page
 .platform/nginx/      Beanstalk nginx settings added to the server (upload size limit)
