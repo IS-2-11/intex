@@ -1,201 +1,276 @@
 <%#
-  One inquiry in the CRM (GET /admin/inquiries/:id). Sections: contact details, the message,
-  status & owner (assigning an owner emails them), additional contacts, internal notes, email
-  history and "Send a reply" (sent through Amazon SES by src/services/mailer.js). Every change is a
-  POST with a CSRF token and is written to the audit log.
+  One inquiry in the CRM (GET /admin/inquiries/:id).
+  Layout decision (12-03 UX cleanup):
+    - Calm 2-column workspace: Visitor message, 1-line AI triage bar, and "Send a reply" sit
+      first in the main column so staff can read and reply without scrolling past long forms.
+    - Status, Owner, and Contact metadata sit in a compact right rail.
+    - Secondary history (Contact notes, Email history, Additional contacts) sits below inside
+      collapsed <details> drawers with live item counts.
+    - Forms tagged with data-crm-ajax are progressively enhanced by /js/crm-inquiry.js to update
+      in place via fetch + JSON, while keeping full CSRF protection and plain HTML POST fallback.
 -%>
-<%# Inquiry detail. The triage card and "Generate draft reply" only suggest; staff decide and send. %>
 <section class="wrap">
-  <%- include('../partials/back-link', { href: '/admin/inquiries', label: 'Inquiries' }) %>
-  <h1>
-    <%= inquiry.type_name %> inquiry <span class="record-id">#<%= inquiry.inquiry_id %></span>
-    <% if (inquiry.isOverdue) { %><span class="status-label status-label--warn">Overdue (5+ business days)</span><% } %>
-  </h1>
-  <% if (error) { %><div class="alert" role="alert"><p><%= error %></p></div><% } %>
-  <% if (notice) { %><div class="notice" role="status"><p><%= notice %></p></div><% } %>
-  <% if (inquiry.is_spam) { %><div class="alert"><p>This inquiry was marked as spam automatically. No email was sent for it.</p></div><% } %>
+  <p><a class="back-link" href="/admin/inquiries">← Back to inquiries</a></p>
 
-  <div class="inquiry-details">
-    <section class="card">
-      <h2>Contact</h2>
-      <dl>
-        <dt>Name</dt><dd><%= inquiry.first_name %> <%= inquiry.last_name %></dd>
-        <dt>Email</dt><dd><%= inquiry.email %></dd>
-        <% if (inquiry.phone) { %><dt>Phone</dt><dd><%= inquiry.phone %></dd><% } %>
-        <dt>Organization</dt><dd><%= inquiry.org_name || '(individual)' %><%= inquiry.job_title ? ', ' + inquiry.job_title : '' %></dd>
-        <dt>Location</dt><dd><%= [inquiry.state_region, inquiry.country_name].filter(Boolean).join(', ') || '(not given)' %></dd>
-        <dt>Newsletter</dt><dd><%= inquiry.newsletter_opt_in ? 'Yes' : 'No' %></dd>
-        <dt>Assigned owner</dt><dd><%= inquiry.owner_first_name ? `${inquiry.owner_first_name} ${inquiry.owner_last_name}` : 'Unassigned' %></dd>
-        <dt>Received (UTC)</dt><dd><%= new Date(inquiry.submitted_at).toISOString().slice(0, 16).replace('T', ' ') %> from <%= inquiry.source_page %></dd>
-      </dl>
-    </section>
-    <section class="card">
-      <h2>Inquiry details</h2>
-      <dl>
-        <dt>Pillars</dt><dd><%= inquiry.pillars.join(', ') || '(none chosen)' %></dd>
-        <dt>Support</dt><dd><%= inquiry.supportTypes.join(', ') || '(none chosen)' %></dd>
-        <% if (inquiry.range_label) { %><dt>Giving range</dt><dd><%= inquiry.range_label %></dd><% } %>
-        <% if (inquiry.university_program) { %><dt>University program</dt><dd><%= inquiry.university_program %></dd><% } %>
-      </dl>
-      <h3>Message</h3>
-      <blockquote class="inquiry-message"><%= inquiry.message %></blockquote>
-    </section>
-  </div>
-
-  <%# AI triage card: a SUGGESTION only. Nothing changes until staff press Accept or Change. %>
-  <% if (aiMode !== 'off' || suggestion) { %>
-  <section class="card" aria-labelledby="triage-h">
-    <h2 id="triage-h">Triage suggestion</h2>
-    <% if (suggestion) { %>
-      <p><strong><%= suggestion.sourceLabel %></strong></p>
-      <dl>
-        <dt>Type</dt><dd><%= suggestion.type_name %></dd>
-        <dt>Pillar</dt><dd><%= suggestion.pillar_name || '(none)' %></dd>
-        <dt>Likely value</dt><dd><%= suggestion.likely_value || '(unknown)' %></dd>
-        <dt>Spam</dt><dd><%= suggestion.spam_flag ? 'Looks like spam (nothing is deleted)' : 'Not spam' %></dd>
-        <dt>Suggested owner</dt><dd><%= suggestion.owner_first ? `${suggestion.owner_first} ${suggestion.owner_last}` : '(none available)' %></dd>
-      </dl>
-      <% if (canWrite) { %>
-        <form class="inline-form" method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/triage/accept">
-          <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
-          <button class="btn btn--small" type="submit">Accept</button>
-        </form>
-        <details>
-          <summary>Change</summary>
-          <form class="form" method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/triage/change">
-            <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
-            <div class="field"><label for="tc-type">Type</label>
-              <select id="tc-type" name="type_id"><% types.forEach((t) => { %><option value="<%= t.inquiry_type_id %>"<%- t.inquiry_type_id === suggestion.suggested_type_id ? ' selected' : '' %>><%= t.type_name %></option><% }) %></select></div>
-            <div class="field"><label for="tc-pillar">Pillar</label>
-              <select id="tc-pillar" name="pillar_id"><option value="">(none)</option><% pillars.forEach((p) => { %><option value="<%= p.pillar_id %>"<%- p.pillar_id === suggestion.suggested_pillar_id ? ' selected' : '' %>><%= p.pillar_name %></option><% }) %></select></div>
-            <div class="field"><label for="tc-owner">Owner</label>
-              <select id="tc-owner" name="owner_user_id"><option value="">Unassigned</option><% staff.forEach((u) => { %><option value="<%= u.user_id %>"<%- u.user_id === suggestion.suggested_owner_user_id ? ' selected' : '' %>><%= u.first_name %> <%= u.last_name %></option><% }) %></select></div>
-            <div class="field"><label><input type="checkbox" name="spam"<%- suggestion.spam_flag ? ' checked' : '' %>> This is spam</label></div>
-            <button class="btn btn--small" type="submit">Apply my changes</button>
-          </form>
-        </details>
-      <% } %>
-    <% } else { %>
-      <p>No suggestion yet.</p>
-    <% } %>
-    <% if (canWrite && aiMode !== 'off') { %>
-      <form class="inline-form" method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/triage/run">
-        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
-        <button class="btn btn--small" type="submit">Re-run triage</button>
-      </form>
-    <% } %>
-  </section>
-  <% } %>
-
-  <h2>Status &amp; owner</h2>
-  <% if (canWrite) { %>
-    <div class="crm-controls">
-      <form class="inline-form" method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/status">
-        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
-        <label for="st">CRM status</label>
-        <select id="st" name="status_id">
-          <% statuses.forEach((s) => { %><option value="<%= s.status_id %>"<%- s.status_id === inquiry.status_id ? ' selected' : '' %>><%= s.status_name %></option><% }) %>
-        </select>
-        <button class="btn btn--small" type="submit">Save status</button>
-      </form>
-
-      <form class="inline-form" method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/owner">
-        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
-        <label for="ow">Owner</label>
-        <select id="ow" name="owner_user_id">
-          <option value="">Unassigned</option>
-          <% staff.forEach((u) => { %><option value="<%= u.user_id %>"<%- u.user_id === inquiry.owner_user_id ? ' selected' : '' %>><%= u.first_name %> <%= u.last_name %></option><% }) %>
-        </select>
-        <button class="btn btn--small" type="submit">Assign owner</button>
-      </form>
+  <div class="crm-header">
+    <div class="crm-header__meta">
+      <h1>
+        <span id="crm-inquiry-type"><%= inquiry.type_name %></span> inquiry <span class="record-id">#<%= inquiry.inquiry_id %></span>
+      </h1>
+      <% if (inquiry.isOverdue) { %><span class="status-label status-label--warn">Overdue (5+ business days)</span><% } %>
+      <span id="crm-spam-pill" class="status-label status-label--warn"<%- inquiry.is_spam ? '' : ' hidden' %>>Marked as spam</span>
     </div>
+  </div>
+
+  <% if (error) { %>
+    <div id="crm-live-status" class="crm-toast crm-toast--error" role="alert"><p><%= error %></p></div>
+  <% } else if (notice) { %>
+    <div id="crm-live-status" class="crm-toast" role="status"><p><%= notice %></p></div>
   <% } else { %>
-    <p>Status: <%= inquiry.status_name %> · Owner: <%= inquiry.owner_first_name ? `${inquiry.owner_first_name} ${inquiry.owner_last_name}` : 'Unassigned' %></p>
+    <div id="crm-live-status" class="crm-toast" role="status" hidden><p></p></div>
   <% } %>
 
-  <h2>Additional contacts</h2>
-  <div class="table-wrap" role="region" aria-label="Additional contacts" tabindex="0">
-    <table class="table">
-      <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Email</th><th scope="col">Phone</th></tr></thead>
-      <tbody>
-        <% inquiry.additionalContacts.forEach((ac) => { %>
-          <tr>
-            <td><%= ac.first_name %> <%= ac.last_name %></td>
-            <td><%= ac.role_title || '' %></td>
-            <td><%= ac.email || '' %></td>
-            <td><%= ac.phone || '' %></td>
-          </tr>
-        <% }) %>
-        <% if (!inquiry.additionalContacts.length) { %><tr><td colspan="4">No additional contacts yet.</td></tr><% } %>
-      </tbody>
-    </table>
+  <div id="crm-spam-banner" class="alert"<%- inquiry.is_spam ? '' : ' hidden' %>>
+    <p>This inquiry was marked as spam automatically. No email was sent for it.</p>
   </div>
-  <% if (canWrite) { %>
-    <form class="card form crm-subform" method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/contacts">
-      <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
-      <h3>Add additional contact</h3>
-      <div class="field-row">
-        <div class="field"><label for="ac-first">First name</label><input id="ac-first" name="first_name" type="text" maxlength="80" required></div>
-        <div class="field"><label for="ac-last">Last name</label><input id="ac-last" name="last_name" type="text" maxlength="80" required></div>
-      </div>
-      <div class="field-row">
-        <div class="field"><label for="ac-email">Email</label><input id="ac-email" name="email" type="email" maxlength="254"></div>
-        <div class="field"><label for="ac-phone">Phone</label><input id="ac-phone" name="phone" type="text" maxlength="30"></div>
-      </div>
-      <div class="field"><label for="ac-role">Role / title</label><input id="ac-role" name="role_title" type="text" maxlength="100"></div>
-      <button class="btn btn--small" type="submit">Add contact</button>
-    </form>
-  <% } %>
 
-  <h2>Contact notes</h2>
-  <% if (canWrite) { %>
-    <form class="card form crm-subform" method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/notes">
-      <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
-      <div class="field"><label for="note-text">Add internal note</label><textarea id="note-text" name="note_text" rows="3" maxlength="4000" required></textarea></div>
-      <button class="btn btn--small" type="submit">Save note</button>
-    </form>
-  <% } %>
-  <ul class="card-list">
-    <% inquiry.notes.forEach((n) => { %>
-      <li class="card">
-        <p class="table-meta">#<%= n.note_num %> · <%= n.author_first_name %> <%= n.author_last_name %> · <%= new Date(n.created_at).toISOString().slice(0, 16).replace('T', ' ') %> UTC</p>
-        <p class="inquiry-message"><%= n.note_text %></p>
-      </li>
-    <% }) %>
-    <% if (!inquiry.notes.length) { %><li class="card">No notes yet.</li><% } %>
-  </ul>
+  <div class="crm-grid">
+    <div class="crm-main">
+      <%# 1. Visitor message + inquiry choices at the top of the main column -%>
+      <section class="crm-panel crm-message-card" aria-labelledby="msg-heading">
+        <div class="crm-panel__head">
+          <h2 id="msg-heading">Message from <%= inquiry.first_name %> <%= inquiry.last_name %></h2>
+          <span class="table-meta"><%= new Date(inquiry.submitted_at).toISOString().slice(0, 16).replace('T', ' ') %> UTC · <%= inquiry.source_page %></span>
+        </div>
+        <div class="crm-tags">
+          <span class="crm-tag">Pillars: <span id="crm-pillars-display"><%= inquiry.pillars.join(', ') || 'None chosen' %></span></span>
+          <span class="crm-tag">Support: <%= inquiry.supportTypes.join(', ') || 'None chosen' %></span>
+          <% if (inquiry.range_label) { %><span class="crm-tag">Range: <%= inquiry.range_label %></span><% } %>
+          <% if (inquiry.university_program) { %><span class="crm-tag">Program: <%= inquiry.university_program %></span><% } %>
+        </div>
+        <blockquote class="inquiry-message"><%= inquiry.message %></blockquote>
+      </section>
 
-  <h2>Email history</h2>
-  <div class="table-wrap" role="region" aria-label="Inquiry email history" tabindex="0">
-  <table class="table">
-    <thead><tr><th scope="col">Type</th><th scope="col">To</th><th scope="col">Status</th><th scope="col">Sent (UTC)</th></tr></thead>
-    <tbody>
-    <% inquiry.emails.forEach((e) => { %>
-      <tr><td><%= e.type_name %></td><td><%= e.to_address %></td><td><%= e.delivery_status %></td><td><%= e.sent_at ? new Date(e.sent_at).toISOString().slice(0, 16).replace('T', ' ') : '' %></td></tr>
-    <% }) %>
-    <% if (!inquiry.emails.length) { %><tr><td colspan="4">No email yet.</td></tr><% } %>
-    </tbody>
-  </table>
+      <%# 2. Compact 1-line AI triage suggestion bar (suggestion only; staff decide) -%>
+      <% if (aiMode !== 'off' || suggestion) { %>
+      <section id="crm-triage-bar" class="crm-triage-bar<%= suggestion && suggestion.spam_flag ? ' crm-triage-bar--spam' : '' %>" aria-labelledby="triage-h">
+        <div class="crm-triage-bar__row">
+          <div class="crm-triage-bar__summary">
+            <h2 id="triage-h" class="sr-only">Triage suggestion</h2>
+            <span class="crm-triage-bar__source" data-triage-source><%= suggestion ? suggestion.sourceLabel : 'No triage suggestion yet.' %></span>
+            <span data-triage-values<%- suggestion ? '' : ' hidden' %>>
+              · <strong data-triage-type><%= suggestion ? suggestion.type_name : '' %></strong>
+              · Pillar: <span data-triage-pillar><%= suggestion && suggestion.pillar_name ? suggestion.pillar_name : 'none' %></span>
+              · Value: <span data-triage-value><%= suggestion && suggestion.likely_value ? suggestion.likely_value : 'unknown' %></span>
+              · Owner: <span data-triage-owner><%= suggestion && suggestion.owner_first ? `${suggestion.owner_first} ${suggestion.owner_last}` : 'none' %></span>
+              · <span data-triage-spam><%= suggestion && suggestion.spam_flag ? 'Looks like spam (nothing is deleted)' : 'Not spam' %></span>
+            </span>
+          </div>
+
+          <% if (canWrite) { %>
+            <div class="crm-triage-bar__actions">
+              <form class="inline-form" data-crm-ajax="triage-accept" data-triage-has-suggestion method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/triage/accept"<%- suggestion ? '' : ' hidden' %>>
+                <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+                <button class="btn btn--small" type="submit">Accept</button>
+              </form>
+              <details class="crm-triage-change" data-triage-has-suggestion<%- suggestion ? '' : ' hidden' %>>
+                <summary>Change</summary>
+                <form class="crm-triage-change__form" data-crm-ajax="triage-change" method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/triage/change">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+                  <div class="field"><label for="tc-type">Type</label>
+                    <select id="tc-type" name="type_id"><% types.forEach((t) => { %><option value="<%= t.inquiry_type_id %>"<%- suggestion && t.inquiry_type_id === suggestion.suggested_type_id ? ' selected' : '' %>><%= t.type_name %></option><% }) %></select></div>
+                  <div class="field"><label for="tc-pillar">Pillar</label>
+                    <select id="tc-pillar" name="pillar_id"><option value="">(none)</option><% pillars.forEach((p) => { %><option value="<%= p.pillar_id %>"<%- suggestion && p.pillar_id === suggestion.suggested_pillar_id ? ' selected' : '' %>><%= p.pillar_name %></option><% }) %></select></div>
+                  <div class="field"><label for="tc-owner">Owner</label>
+                    <select id="tc-owner" name="owner_user_id"><option value="">Unassigned</option><% staff.forEach((u) => { %><option value="<%= u.user_id %>"<%- suggestion && u.user_id === suggestion.suggested_owner_user_id ? ' selected' : '' %>><%= u.first_name %> <%= u.last_name %></option><% }) %></select></div>
+                  <div class="field"><label class="check-inline"><input id="tc-spam" type="checkbox" name="spam"<%- suggestion && suggestion.spam_flag ? ' checked' : '' %>> This is spam</label></div>
+                  <button class="btn btn--small" type="submit">Apply my changes</button>
+                </form>
+              </details>
+              <% if (aiMode !== 'off') { %>
+                <form class="inline-form" data-crm-ajax="triage-run" method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/triage/run">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+                  <button class="btn btn--small btn--outline" type="submit">Re-run triage</button>
+                </form>
+              <% } %>
+            </div>
+          <% } %>
+        </div>
+      </section>
+      <% } %>
+
+      <%# 3. Reply composer right below the message and triage bar -%>
+      <% if (canWrite) { %>
+        <section class="crm-panel" aria-labelledby="reply-heading">
+          <div class="crm-panel__head">
+            <h2 id="reply-heading">Send a reply</h2>
+            <span class="table-meta">To: <%= inquiry.email %></span>
+          </div>
+          <%# Reply form: the email goes out through Amazon SES and is saved to email history. -%>
+          <%# The draft button only fills the box below. Nothing is emailed until a person presses "Send reply". -%>
+          <div class="crm-draft-row">
+            <form class="inline-form" data-crm-ajax="draft" method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/draft">
+              <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+              <button class="btn btn--small btn--outline" type="submit">Generate draft reply</button>
+            </form>
+            <span id="crm-draft-hint" class="form__hint">
+              <% if (draft) { %>
+                <%= draft.source === 'ai' ? 'This text is an AI draft (GLM 5). Edit it before sending.' : 'This text is a template reply, not AI. Edit it before sending.' %>
+              <% } else { %>
+                <%= aiMode === 'bedrock' ? 'Uses AI (GLM 5); you review it first.' : 'AI is off, so this gives a simple template reply.' %>
+              <% } %>
+            </span>
+          </div>
+          <form class="form" method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/reply">
+            <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+            <input id="r-draft-id" type="hidden" name="draft_id" value="<%= form.draftId %>">
+            <div class="field"><label for="r-subject">Subject</label><input id="r-subject" name="subject" type="text" maxlength="<%= limits.SUBJECT_MAX %>" value="<%= form.subject %>" required></div>
+            <div class="field"><label for="r-body">Message</label><textarea id="r-body" name="body" rows="8" maxlength="<%= limits.BODY_MAX %>" required><%= form.body %></textarea></div>
+            <p class="form__hint">Replies to this message come back to the team's shared address.</p>
+            <button class="btn" type="submit">Send reply</button>
+          </form>
+        </section>
+      <% } %>
+    </div>
+
+    <aside class="crm-rail" aria-label="Inquiry management and contact details">
+      <section class="crm-panel">
+        <div class="crm-panel__head">
+          <h2>Status &amp; owner</h2>
+        </div>
+        <% if (canWrite) { %>
+          <form class="crm-rail-form" data-crm-ajax="status" method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/status">
+            <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+            <label for="st">CRM status</label>
+            <div class="crm-rail-form__row">
+              <select id="st" name="status_id">
+                <% statuses.forEach((s) => { %><option value="<%= s.status_id %>"<%- s.status_id === inquiry.status_id ? ' selected' : '' %>><%= s.status_name %></option><% }) %>
+              </select>
+              <button class="btn btn--small" type="submit">Save status</button>
+            </div>
+          </form>
+
+          <form class="crm-rail-form" data-crm-ajax="owner" method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/owner">
+            <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+            <label for="ow">Owner</label>
+            <div class="crm-rail-form__row">
+              <select id="ow" name="owner_user_id">
+                <option value="">Unassigned</option>
+                <% staff.forEach((u) => { %><option value="<%= u.user_id %>"<%- u.user_id === inquiry.owner_user_id ? ' selected' : '' %>><%= u.first_name %> <%= u.last_name %></option><% }) %>
+              </select>
+              <button class="btn btn--small" type="submit">Assign owner</button>
+            </div>
+          </form>
+        <% } else { %>
+          <p>Status: <strong id="crm-status-display"><%= inquiry.status_name %></strong> · Owner: <strong id="crm-owner-readonly"><%= inquiry.owner_first_name ? `${inquiry.owner_first_name} ${inquiry.owner_last_name}` : 'Unassigned' %></strong></p>
+        <% } %>
+      </section>
+
+      <section class="crm-panel">
+        <div class="crm-panel__head">
+          <h2>Contact</h2>
+        </div>
+        <dl class="crm-dl">
+          <dt>Name</dt><dd><%= inquiry.first_name %> <%= inquiry.last_name %></dd>
+          <dt>Email</dt><dd><%= inquiry.email %></dd>
+          <% if (inquiry.phone) { %><dt>Phone</dt><dd><%= inquiry.phone %></dd><% } %>
+          <dt>Organization</dt><dd><%= inquiry.org_name || '(individual)' %><%= inquiry.job_title ? ', ' + inquiry.job_title : '' %></dd>
+          <dt>Location</dt><dd><%= [inquiry.state_region, inquiry.country_name].filter(Boolean).join(', ') || '(not given)' %></dd>
+          <dt>Newsletter</dt><dd><%= inquiry.newsletter_opt_in ? 'Yes' : 'No' %></dd>
+          <dt>Assigned owner</dt><dd id="crm-owner-display"><%= inquiry.owner_first_name ? `${inquiry.owner_first_name} ${inquiry.owner_last_name}` : 'Unassigned' %></dd>
+        </dl>
+      </section>
+    </aside>
   </div>
-  <p class="form__hint">"skipped" means email is switched off, or the test mail service refused an address that is not yet verified.</p>
 
-  <% if (canWrite) { %>
-    <h2>Send a reply</h2>
-    <%# Reply form: the email goes out through Amazon SES and is saved to email history. -%>
-    <%# The draft button only fills the box below. Nothing is emailed until a person presses "Send reply". %>
-    <form class="inline-form" method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/draft">
-      <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
-      <button class="btn btn--small" type="submit">Generate draft reply</button>
-      <span class="form__hint"><%= aiMode === 'bedrock' ? 'Uses AI (GLM 5); you review it first.' : 'AI is off, so this gives a simple template reply.' %></span>
-    </form>
-    <% if (draft) { %><p class="form__hint"><%= draft.source === 'ai' ? 'This text is an AI draft (GLM 5).' : 'This text is a template, not AI.' %> Edit it before sending.</p><% } %>
-    <form class="card form" method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/reply">
-      <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
-      <input type="hidden" name="draft_id" value="<%= form.draftId %>">
-      <div class="field"><label for="r-subject">Subject</label><input id="r-subject" name="subject" type="text" maxlength="<%= limits.SUBJECT_MAX %>" value="<%= form.subject %>" required></div>
-      <div class="field"><label for="r-body">Message</label><textarea id="r-body" name="body" rows="10" maxlength="<%= limits.BODY_MAX %>" required><%= form.body %></textarea></div>
-      <p class="form__hint">Goes to <%= inquiry.email %>. Replies to it come back to the team's shared address.</p>
-      <button class="btn" type="submit">Send reply</button>
-    </form>
-  <% } %>
+  <%# Secondary history sits collapsed below so the main screen stays calm and scannable -%>
+  <div class="crm-drawers">
+    <details class="crm-drawer">
+      <summary class="crm-drawer__summary">
+        <span>Contact notes</span>
+        <span class="crm-drawer__count"><%= inquiry.notes.length %></span>
+      </summary>
+      <div class="crm-drawer__body">
+        <% if (canWrite) { %>
+          <form class="form crm-subform" method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/notes">
+            <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+            <div class="field"><label for="note-text">Add internal note</label><textarea id="note-text" name="note_text" rows="3" maxlength="4000" required></textarea></div>
+            <button class="btn btn--small" type="submit">Save note</button>
+          </form>
+        <% } %>
+        <ul class="crm-note-list">
+          <% inquiry.notes.forEach((n) => { %>
+            <li class="crm-note-item">
+              <p class="table-meta">#<%= n.note_num %> · <%= n.author_first_name %> <%= n.author_last_name %> · <%= new Date(n.created_at).toISOString().slice(0, 16).replace('T', ' ') %> UTC</p>
+              <p class="inquiry-message"><%= n.note_text %></p>
+            </li>
+          <% }) %>
+          <% if (!inquiry.notes.length) { %><li class="crm-note-item">No notes yet.</li><% } %>
+        </ul>
+      </div>
+    </details>
+
+    <details class="crm-drawer">
+      <summary class="crm-drawer__summary">
+        <span>Email history</span>
+        <span class="crm-drawer__count"><%= inquiry.emails.length %></span>
+      </summary>
+      <div class="crm-drawer__body">
+        <div class="table-wrap" role="region" aria-label="Inquiry email history" tabindex="0">
+          <table class="table">
+            <thead><tr><th scope="col">Type</th><th scope="col">To</th><th scope="col">Status</th><th scope="col">Sent (UTC)</th></tr></thead>
+            <tbody>
+            <% inquiry.emails.forEach((e) => { %>
+              <tr><td><%= e.type_name %></td><td><%= e.to_address %></td><td><%= e.delivery_status %></td><td><%= e.sent_at ? new Date(e.sent_at).toISOString().slice(0, 16).replace('T', ' ') : '' %></td></tr>
+            <% }) %>
+            <% if (!inquiry.emails.length) { %><tr><td colspan="4">No email yet.</td></tr><% } %>
+            </tbody>
+          </table>
+        </div>
+        <p class="form__hint">"skipped" means email is switched off, or the test mail service refused an address that is not yet verified.</p>
+      </div>
+    </details>
+
+    <details class="crm-drawer">
+      <summary class="crm-drawer__summary">
+        <span>Additional contacts</span>
+        <span class="crm-drawer__count"><%= inquiry.additionalContacts.length %></span>
+      </summary>
+      <div class="crm-drawer__body">
+        <div class="table-wrap" role="region" aria-label="Additional contacts" tabindex="0">
+          <table class="table">
+            <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Email</th><th scope="col">Phone</th></tr></thead>
+            <tbody>
+              <% inquiry.additionalContacts.forEach((ac) => { %>
+                <tr>
+                  <td><%= ac.first_name %> <%= ac.last_name %></td>
+                  <td><%= ac.role_title || '' %></td>
+                  <td><%= ac.email || '' %></td>
+                  <td><%= ac.phone || '' %></td>
+                </tr>
+              <% }) %>
+              <% if (!inquiry.additionalContacts.length) { %><tr><td colspan="4">No additional contacts yet.</td></tr><% } %>
+            </tbody>
+          </table>
+        </div>
+        <% if (canWrite) { %>
+          <form class="form crm-subform" method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/contacts">
+            <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+            <h3>Add additional contact</h3>
+            <div class="field-row">
+              <div class="field"><label for="ac-first">First name</label><input id="ac-first" name="first_name" type="text" maxlength="80" required></div>
+              <div class="field"><label for="ac-last">Last name</label><input id="ac-last" name="last_name" type="text" maxlength="80" required></div>
+            </div>
+            <div class="field-row">
+              <div class="field"><label for="ac-email">Email</label><input id="ac-email" name="email" type="email" maxlength="254"></div>
+              <div class="field"><label for="ac-phone">Phone</label><input id="ac-phone" name="phone" type="text" maxlength="30"></div>
+            </div>
+            <div class="field"><label for="ac-role">Role / title</label><input id="ac-role" name="role_title" type="text" maxlength="100"></div>
+            <button class="btn btn--small" type="submit">Add contact</button>
+          </form>
+        <% } %>
+      </div>
+    </details>
+  </div>
 </section>
+<script src="/js/crm-inquiry.js?v=crm-inquiry-1" defer></script>
