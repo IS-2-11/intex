@@ -3,6 +3,7 @@
 
 const express = require("express");
 const { getPublicMetrics } = require("../services/metrics");
+const { getFinancialReport } = require("../services/financialReports");
 
 const PATHS = [
   {
@@ -119,6 +120,17 @@ function createPublicRouter({ db }) {
       description: "Named Solomon Rise & Care Association contacts and our online inquiry form.",
       pageClass: "page-contact",
       contacts,
+    });
+  });
+
+  router.get(["/financial-reports", "/accountability"], async (req, res) => {
+    const report = await getFinancialReport(db, req.query.year);
+    res.set("Cache-Control", "no-store");
+    res.render("public/financial-reports", {
+      title: "Yearly financial reports",
+      description: "Browse year-by-year spending, annual reports, and governance documents from Solomon Rise & Care Association.",
+      pageClass: "page-financial-reports",
+      report,
     });
   });
 

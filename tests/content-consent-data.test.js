@@ -244,3 +244,61 @@ test("program auto-fills province coordinates, explains rule errors clearly, and
   assert.equal(Number(created.latitude), -8.77);
   assert.equal(Number(created.longitude), 160.7);
 });
+
+test("public financial reports reflect staff records by year and only link published documents", async () => {
+  const visitor = request(ctx.app);
+  const empty = await visitor.get("/financial-reports").expect(200);
+  assert.match(empty.text, /Financial figures and documents will appear here/);
+  assert.match(empty.text, /<a href="\/financial-reports" aria-current="page">/);
+
+  const staff = await signIn(editorCreds);
+  const csrf = extractToken((await staff.get("/admin/data/spending").expect(200)).text);
+  const save = (path, data, status) => staff.post(path).type("form").send({ _csrf: csrf, ...data }).expect(status);
+  const spendingPath = "/admin/data/spending";
+  const docPath = "/admin/data/document";
+  const education = await ctx.db("pillar").where({ slug: "education" }).first("pillar_id");
+  const annual = await ctx.db("doc_type").where({ type_name: "Annual report" }).first("doc_type_id");
+  const governance = await ctx.db("doc_type").where({ type_name: "Governance" }).first("doc_type_id");
+
+  const expense = { fiscal_year: "2025", category: "School fees", pillar_id: education.pillar_id, amount_usd: "1234.56" };
+  await save(spendingPath, expense, 201);
+  await save(spendingPath, { fiscal_year: "2025", category: "Office operations", amount_usd: "0.44" }, 201);
+  await save(spendingPath, { ...expense, fiscal_year: "2024", category: "Prior-year supplies", amount_usd: "25" }, 201);
+
+  const draft = { title: "2025 Annual Report", doc_type_id: annual.doc_type_id, period_year: "2025", file_path: "docs/annual-2025.pdf" };
+  await save(docPath, draft, 201);
+  await save(docPath, { ...draft, file_path: "javascript:alert(1)", is_published: "1" }, 422);
+  await save(docPath, {
+    title: "Constitution and bylaws", doc_type_id: governance.doc_type_id, period_year: "2026",
+    file_path: "https://example.test/bylaws.pdf", is_published: "1",
+  }, 201);
+
+  const latest = await visitor.get("/financial-reports").expect(200);
+  assert.equal(latest.headers["cache-control"], "no-store");
+  assert.match(latest.text, /value="2026" selected/);
+  assert.match(latest.text, /No annual spending figures are available for 2026/);
+  assert.match(latest.text, /href="https:\/\/example\.test\/bylaws\.pdf">Constitution and bylaws/);
+  assert.doesNotMatch(latest.text, /School fees/);
+
+  const beforePublish = await visitor.get("/financial-reports?year=2025").expect(200);
+  assert.match(beforePublish.text, /\$1,235\.00/);
+  assert.match(beforePublish.text, /School fees<small>Education/);
+  assert.match(beforePublish.text, /Office operations<small>Administration/);
+  assert.doesNotMatch(beforePublish.text, /2025 Annual Report|Prior-year supplies|Constitution and bylaws/);
+
+  const doc = await ctx.db("document").where({ title: draft.title }).first("document_id");
+  const row = await ctx.db("spending").where({ fiscal_year: 2025, category: expense.category }).first("spending_id");
+  await save(`${docPath}/${doc.document_id}`, { ...draft, is_published: "1" }, 200);
+  await save(`${spendingPath}/${row.spending_id}`, { ...expense, amount_usd: "2000.06" }, 200);
+
+  const updated = await visitor.get("/accountability?year=2025").expect(200);
+  assert.match(updated.text, /href="\/docs\/annual-2025\.pdf">2025 Annual Report/);
+  assert.match(updated.text, /\$2,000\.50/);
+  const prior = await visitor.get("/financial-reports?year=2024").expect(200);
+  assert.match(prior.text, /Prior-year supplies/);
+  assert.match(prior.text, /No documents are published for 2024/);
+
+  await save(`${docPath}/${doc.document_id}`, draft, 200);
+  const unpublished = await visitor.get("/financial-reports?year=2025").expect(200);
+  assert.doesNotMatch(unpublished.text, /2025 Annual Report|annual-2025\.pdf/);
+});

@@ -3,6 +3,7 @@
 "use strict";
 
 const { audit } = require("./audit");
+const { publicDocumentUrl } = require("./financialReports");
 
 class ValidationError extends Error {}
 
@@ -86,21 +87,21 @@ const TABLES = {
   document: {
     label: "Accountability Documents",
     group: "common",
-    description: "Annual reports, budgets, and governance documents.",
+    description: "Published records appear by year on the public financial reports page.",
     pk: "document_id",
     publishField: { name: "is_published", value: true },
     fields: [
       { name: "title", label: "Title", type: "text", required: true, max: 150 },
       { name: "doc_type_id", label: "Document type", type: "fk", required: true, table: "doc_type", valueCol: "doc_type_id", labelCol: "type_name" },
       { name: "period_year", label: "Year", type: "number", required: true, step: "1" },
-      { name: "file_path", label: "File path", type: "text", required: true, max: 255 },
+      { name: "file_path", label: "Public HTTPS URL or site PDF path (for example, /docs/annual-report.pdf)", type: "text", required: true, max: 255 },
       { name: "is_published", label: "Published", type: "boolean", required: false },
     ],
   },
   spending: {
     label: "Annual Spending",
     group: "common",
-    description: "Financial breakdown figures shown on transparency and impact pages.",
+    description: "Saved spending figures appear immediately on the public financial reports page.",
     pk: "spending_id",
     fields: [
       { name: "fiscal_year", label: "Fiscal year", type: "number", required: true, step: "1" },
@@ -328,6 +329,8 @@ function validateTableRules(tableName, data) {
     if (data.max_usd !== null && data.max_usd < data.min_usd) throw new ValidationError("Max USD must be greater than or equal to Min USD.");
   } else if (tableName === "spending") {
     if (data.amount_usd < 0) throw new ValidationError("Amount (USD) must be 0 or more.");
+  } else if (tableName === "document" && data.is_published && !publicDocumentUrl(data.file_path)) {
+    throw new ValidationError("Use a public HTTPS URL or a PDF path in /docs/ or /assets/ to publish this document.");
   }
 }
 
