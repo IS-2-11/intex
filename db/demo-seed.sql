@@ -37,6 +37,25 @@ JOIN role r ON r.role_name = v.role_name
 WHERE NOT EXISTS (SELECT 1 FROM staff_user u WHERE lower(u.email) = v.email);
 
 -- ---------------------------------------------------------------------------------------------
+-- Sample listings for the local university project board.
+-- ---------------------------------------------------------------------------------------------
+INSERT INTO open_problem (title, pillar_id, description, apply_by, funding_amount)
+SELECT v.title, p.pillar_id, v.description, CURRENT_DATE + v.days_open, v.funding_amount
+FROM (VALUES
+  ('Design a reading activity kit (demo)', 'education',
+   'Help local education volunteers put together printable reading games for after-school groups. A student team could prototype the activities and write a short guide for facilitators.',
+   45, NULL),
+  ('Track community water tank maintenance (demo)', 'basic-needs',
+   'Work with the local team to design a simple maintenance checklist and record sheet that can be printed or used offline.',
+   60, 750),
+  ('Build a simple bookkeeping toolkit (demo)', 'jobs',
+   'Help small-business mentors prepare plain-language worksheets for tracking sales, costs, and stock. The team could test a paper version and a spreadsheet.',
+   NULL, NULL)
+) AS v(title, slug, description, days_open, funding_amount)
+JOIN pillar p ON p.slug = v.slug
+WHERE NOT EXISTS (SELECT 1 FROM open_problem o WHERE o.title = v.title);
+
+-- ---------------------------------------------------------------------------------------------
 -- Programs: 3 projects and 3 small businesses across the three pillars
 -- ---------------------------------------------------------------------------------------------
 INSERT INTO program (program_name, program_type, pillar_id, description, province_id, location_name,

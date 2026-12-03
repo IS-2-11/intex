@@ -617,3 +617,12 @@ textarea { resize: vertical; min-height: 9rem; }
 .staff-nav__menu[open] > .staff-nav__toggle::after { transform: rotate(-135deg); }
 .staff-nav__here { font-weight: 400; color: #a9d3dc; }
 @media (min-width: 860px) { .staff-nav__toggle { display: none; } }
+
+.project-board { overflow-wrap: anywhere; }
+.project-list { display: grid; gap: 1rem; max-width: 55rem; padding: 0; margin: 1.35rem 0 0; list-style: none; }
+.project-list h3 { color: var(--navy); }
+.project-list__description { max-width: 70ch; white-space: pre-line; }
+.project-list__details { display: flex; flex-wrap: wrap; gap: .75rem 2.5rem; margin: 1rem 0; }
+.project-list__details dt { color: var(--muted); font-weight: 700; font-size: .9rem; }
+.project-list__details dd { margin: 0; }
+.project-board__empty { max-width: 64ch; }

@@ -3,6 +3,7 @@
 
 const express = require("express");
 const { getPublicMetrics } = require("../services/metrics");
+const { openProjects } = require("../services/projectBoard");
 const { getFinancialReport } = require("../services/financialReports");
 
 const PATHS = [
@@ -131,6 +132,23 @@ function createPublicRouter({ db }) {
       description: "Browse year-by-year spending, annual reports, and governance documents from Solomon Rise & Care Association.",
       pageClass: "page-financial-reports",
       report,
+    });
+  });
+
+  router.get("/project-board", async (req, res) => {
+    const projects = await openProjects(db)
+      .leftJoin("pillar as p", "p.pillar_id", "o.pillar_id")
+      .select("o.problem_id", "o.title", "o.description", "o.funding_amount", "p.pillar_name")
+      .select(db.raw("to_char(o.apply_by, 'YYYY-MM-DD') as deadline"))
+      .orderByRaw("o.apply_by asc nulls last")
+      .orderBy("o.posted_at", "desc")
+      .orderBy("o.problem_id");
+
+    res.render("public/project-board", {
+      title: "University Project Board",
+      description: "Browse open Solomon Rise projects and express interest as a university student or team.",
+      pageClass: "page-project-board",
+      projects,
     });
   });
 

@@ -508,7 +508,7 @@ CREATE TABLE IF NOT EXISTS spending (                    -- by fiscal year, not 
 CREATE INDEX IF NOT EXISTS spending_pillar_idx ON spending (pillar_id);
 
 -- ---------------------------------------------------------------------------------------------
--- UNIVERSITY PROJECT BOARD (Later scope: kept so the ERD is complete)
+-- UNIVERSITY PROJECT BOARD (public listings; tables also support a formal application workflow)
 -- ---------------------------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS open_problem (
   problem_id     integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

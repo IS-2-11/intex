@@ -9,6 +9,7 @@
 
 const express = require("express");
 const { getFormLookups, saveInquiry } = require("../services/inquiries");
+const { findOpenProject } = require("../services/projectBoard");
 const { validateInquiry, cleanSourcePage, looksLikeSpam, findTypeBySlug, typeSlug } = require("../validation/inquiry");
 
 function createInquiryRouter({ db, config, csrf, limiter, now = () => Date.now(), mailer = null }) {
@@ -38,10 +39,15 @@ function createInquiryRouter({ db, config, csrf, limiter, now = () => Date.now()
     const lookups = await getFormLookups(db);
     const type = findTypeBySlug(lookups.inquiryTypes.map((t) => ({ ...t })), req.query.type);
     // Source page: ?from= first, else the Referer header, else "direct". Only a plain path is kept.
-    const from = cleanSourcePage(req.query.from, req.get("host")) || cleanSourcePage(req.get("referer"), req.get("host")) || "";
+    const project = type && typeSlug(type.name) === "university"
+      ? await findOpenProject(db, req.query.project)
+      : null;
+    const from = project ? "/project-board" :
+      cleanSourcePage(req.query.from, req.get("host")) || cleanSourcePage(req.get("referer"), req.get("host")) || "";
+    const message = project ? `I'm interested in "${project.title}".\n\n` : "";
     // A fresh token (and so a fresh "form opened at" time) on every visit.
     const csrfToken = csrf.issue(res);
-    await renderForm(res, { values: emptyValues({ inquiryTypeId: type ? type.id : null, from }), csrfToken });
+    await renderForm(res, { values: emptyValues({ inquiryTypeId: type ? type.id : null, from, message }), csrfToken });
   });
 
   router.post("/", async (req, res) => {

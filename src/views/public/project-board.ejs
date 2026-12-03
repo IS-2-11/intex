@@ -1,0 +1,55 @@
+<%
+  const deadlineFormat = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' });
+  const fundingFormat = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
+%>
+<section class="page-hero page-hero--shore page-hero--compact">
+  <%- include('../partials/involved-background') %>
+  <div class="page-hero__inner">
+    <h1>University Project Board</h1>
+    <p class="page-hero__lead">Explore ways your class or student team can contribute to community-led work in the Solomon Islands.</p>
+  </div>
+  <%- include('../partials/hero-edge') %>
+</section>
+
+<section class="wrap involvement-content project-board" aria-labelledby="open-projects">
+  <div class="section-intro">
+    <h2 id="open-projects">Open projects</h2>
+    <% if (projects.length) { %>
+      <p>Choose a project and tell us about your university program, your team, and what you could contribute. The Solomon Rise team will follow up about next steps.</p>
+    <% } %>
+  </div>
+
+  <% if (projects.length) { %>
+    <ul class="project-list">
+      <% projects.forEach((project) => { %>
+        <li class="card">
+          <article>
+            <% if (project.pillar_name) { %><p class="eyebrow eyebrow--dark"><%= project.pillar_name %></p><% } %>
+            <h3 id="project-<%= project.problem_id %>"><%= project.title %></h3>
+            <p class="project-list__description"><%= project.description %></p>
+            <% if (project.deadline || project.funding_amount !== null) { %>
+              <dl class="project-list__details">
+                <% if (project.deadline) { %>
+                  <div>
+                    <dt>Deadline</dt>
+                    <dd><time datetime="<%= project.deadline %>"><%= deadlineFormat.format(new Date(project.deadline)) %></time></dd>
+                  </div>
+                <% } %>
+                <% if (project.funding_amount !== null) { %>
+                  <div>
+                    <dt>Funding (USD)</dt>
+                    <dd><%= fundingFormat.format(project.funding_amount) %></dd>
+                  </div>
+                <% } %>
+              </dl>
+            <% } %>
+            <a class="btn btn--outline" href="/inquire?type=university&amp;project=<%= project.problem_id %>&amp;from=/project-board" id="interest-<%= project.problem_id %>" aria-labelledby="interest-<%= project.problem_id %> project-<%= project.problem_id %>">Express interest</a>
+          </article>
+        </li>
+      <% }) %>
+    </ul>
+  <% } else { %>
+    <p class="project-board__empty">There are no open projects right now. Check back for new listings, or contact us to discuss ways your team could get involved.</p>
+  <% } %>
+  <p class="involvement-contact"><a href="/inquire?type=university&amp;from=/project-board"><%= projects.length ? 'Ask about another university project' : 'Send a university inquiry' %></a></p>
+</section>

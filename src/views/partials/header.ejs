@@ -82,6 +82,7 @@
               </details>
             </li>
             <%# Add new top-level menu links here so Home and Get Involved stay first and About and Contact stay last. %>
+            <li><a href="/project-board"<%- isCurrent('/project-board') ? ' aria-current="page"' : '' %>>Project Board</a></li>
             <li><a href="/financial-reports"<%- isCurrent('/financial-reports') || isCurrent('/accountability') ? ' aria-current="page"' : '' %>>Yearly financial reports</a></li>
             <li><a href="/about"<%- isCurrent('/about') ? ' aria-current="page"' : '' %>>About</a></li>
             <li><a href="/contact"<%- isCurrent('/contact') ? ' aria-current="page"' : '' %>>Contact</a></li>
