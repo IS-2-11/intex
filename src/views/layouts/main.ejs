@@ -2,7 +2,7 @@
   Master layout for every page except the offline field app (which sets layout: false).
   express-ejs-layouts (configured in app.js) renders a view first, then injects its HTML here as
   `body`. This file picks one of three page shells:
-    - staffLayout: signed-in staff pages get the side navigation (partials/staff-nav)
+    - staffLayout: signed-in staff pages get the Staff Portal shell (admin.css + partials/staff-nav)
     - authLayout:  sign-in / MFA pages get the photo background with a centered panel
     - otherwise:   the normal public site
   title, description, pageClass and currentPath come from res.locals defaults set in app.js.
@@ -22,6 +22,8 @@
   <meta name="theme-color" content="#082E47">
   <link rel="icon" href="/assets/brand-icon-color.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/site.css?v=shared-image-heroes-10">
+  <%# Staff pages load admin.css on top of site.css so the SaaS workspace stays visually separate from the public site. -%>
+  <% if (staffLayout) { %><link rel="stylesheet" href="/css/admin.css?v=staff-portal-1"><% } %>
   <script src="/js/nav-dropdowns.js?v=top-nav-2" defer></script>
   <% if (pageClass === 'page-home' || pageClass === 'page-about' || pageClass === 'page-involved' || pageClass === 'page-stories') { %><script src="/js/home-effects.js?v=home-effects-3" defer></script><% } %>
 </head>
