@@ -73,7 +73,7 @@ async function signIn(creds) {
 }
 
 test("publishing a story needs an active consent; linked consents are saved and the story goes public", async () => {
-  // Stories are saved as drafts first (D-063): consent is checked at "Publish live", and the links are
+  // Stories are saved as drafts first (D-065): consent is checked at "Publish live", and the links are
   // written to the live story at that moment.
   const editor = await signIn(editorCreds);
   const page = await editor.get("/admin/data/story");

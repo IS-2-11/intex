@@ -1,6 +1,6 @@
 // A-04 routes: /admin/data (allow-listed CRUD across reference & content tables).
 //
-// Stories and programs (business profiles) are different from the other tables (decision D-063):
+// Stories and programs (business profiles) are different from the other tables (decision D-065):
 // they use drafts + "Publish live" + version history (services/recordVersions.js) so that a save
 // can never change the public site by itself. Their POSTs answer 303 and redirect back to the edit
 // page (post/redirect/get), so refreshing never re-submits. Validation errors re-render with

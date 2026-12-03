@@ -1,6 +1,6 @@
 "use strict";
 
-// Site editing: drafts never change the public site (D-063). Pages, stories and programs are saved
+// Site editing: drafts never change the public site (D-065). Pages, stories and programs are saved
 // as content_version drafts; only "Publish live" changes what visitors see; history + restore;
 // unpublish; role checks; every successful POST is a 303 redirect.
 

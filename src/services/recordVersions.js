@@ -1,5 +1,5 @@
 // Drafts, "Publish live", version history and "Unpublish" for stories and programs (business
-// profiles are programs). Same idea as pages in content.js (decision D-063):
+// profiles are programs). Same idea as pages in content.js (decision D-065):
 //   - the live record (story / program row) is what the public site reads, and only
 //     "Publish live" ever changes it;
 //   - every save is a content_version row (status 'draft') whose body_snapshot holds ALL the

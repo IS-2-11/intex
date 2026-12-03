@@ -1,6 +1,6 @@
 // A-02: website page editing with drafts, publishing, and version history (page + content_version).
 //
-// HOW IT WORKS (decision D-063, fixes BUG 1 in the Site Editing Review):
+// HOW IT WORKS (decision D-065, fixes BUG 1 in the Site Editing Review):
 //   - `page` always holds the LIVE text. The public site only reads `page` rows with status
 //     'published', so nothing that happens to a draft can change what visitors see.
 //   - "Save draft" and "Restore to draft" only add a `content_version` row (status 'draft').
