@@ -6,9 +6,24 @@ const { audit } = require("./audit");
 
 class ValidationError extends Error {}
 
+const PROVINCE_COORDS = {
+  Central: { lat: -9.05, lon: 160.2 },
+  Choiseul: { lat: -6.99, lon: 156.92 },
+  Guadalcanal: { lat: -9.62, lon: 160.15 },
+  Honiara: { lat: -9.4333, lon: 159.95 },
+  Isabel: { lat: -8.06, lon: 159.13 },
+  "Makira-Ulawa": { lat: -10.58, lon: 161.95 },
+  Malaita: { lat: -8.77, lon: 160.7 },
+  "Rennell and Bellona": { lat: -11.67, lon: 160.3 },
+  Temotu: { lat: -10.72, lon: 165.82 },
+  Western: { lat: -8.1, lon: 156.84 },
+};
+
 const TABLES = {
   program: {
     label: "Programs & Businesses",
+    group: "common",
+    description: "Projects and social businesses shown on the public site and in the field app.",
     pk: "program_id",
     publishField: { name: "is_published", value: true },
     fields: [
@@ -18,8 +33,8 @@ const TABLES = {
       { name: "description", label: "Description", type: "textarea", required: true, max: 5000 },
       { name: "province_id", label: "Province", type: "fk", required: true, table: "province", valueCol: "province_id", labelCol: "province_name" },
       { name: "location_name", label: "Location name", type: "text", required: true, max: 100 },
-      { name: "latitude", label: "Latitude (-13 to -5)", type: "number", required: true, step: "any" },
-      { name: "longitude", label: "Longitude (155 to 171)", type: "number", required: true, step: "any" },
+      { name: "latitude", label: "Latitude (optional — auto-filled from province)", type: "number", required: false, step: "any" },
+      { name: "longitude", label: "Longitude (optional — auto-filled from province)", type: "number", required: false, step: "any" },
       { name: "start_date", label: "Start date", type: "date", required: false },
       { name: "program_status", label: "Status", type: "select", required: false, options: ["planned", "active", "completed"] },
       { name: "monthly_cost_target", label: "Monthly cost target (SBD, business only)", type: "number", required: false, step: "0.01" },
@@ -28,6 +43,8 @@ const TABLES = {
   },
   team_member: {
     label: "Team & Named Contacts",
+    group: "common",
+    description: "Staff, leadership, and board bios, plus who appears on the Contact page.",
     pk: "member_id",
     fields: [
       { name: "first_name", label: "First name", type: "text", required: true, max: 80 },
@@ -35,6 +52,7 @@ const TABLES = {
       { name: "role_title", label: "Role title", type: "text", required: true, max: 100 },
       { name: "member_group", label: "Group", type: "select", required: true, options: ["board", "leadership", "staff"] },
       { name: "bio", label: "Bio", type: "textarea", required: false, max: 3000 },
+      { name: "photo_path", label: "Approved portrait path (for example, /assets/portrait.webp)", type: "text", required: false, max: 255 },
       { name: "is_public_contact", label: "Show on /contact", type: "boolean", required: false },
       { name: "contact_topics", label: "Contact topics", type: "text", required: false, max: 300 },
       { name: "public_email", label: "Public email (required if public contact)", type: "text", required: false, max: 254 },
@@ -43,6 +61,8 @@ const TABLES = {
   },
   organization: {
     label: "Organizations",
+    group: "common",
+    description: "Partner organizations and donor groups linked to SRCA.",
     pk: "organization_id",
     fields: [
       { name: "org_name", label: "Organization name", type: "text", required: true, max: 150 },
@@ -52,6 +72,8 @@ const TABLES = {
   },
   story: {
     label: "Stories",
+    group: "common",
+    description: "Community stories tied to programs (requires publish permission to make live).",
     pk: "story_id",
     publishField: { name: "status", value: "published" },
     fields: [
@@ -63,6 +85,8 @@ const TABLES = {
   },
   document: {
     label: "Accountability Documents",
+    group: "common",
+    description: "Annual reports, budgets, and governance documents.",
     pk: "document_id",
     publishField: { name: "is_published", value: true },
     fields: [
@@ -75,6 +99,8 @@ const TABLES = {
   },
   spending: {
     label: "Annual Spending",
+    group: "common",
+    description: "Financial breakdown figures shown on transparency and impact pages.",
     pk: "spending_id",
     fields: [
       { name: "fiscal_year", label: "Fiscal year", type: "number", required: true, step: "1" },
@@ -85,6 +111,8 @@ const TABLES = {
   },
   pillar: {
     label: "Pillars",
+    group: "lookup",
+    description: "Core mission pillars and their public summaries and goals.",
     pk: "pillar_id",
     fields: [
       { name: "pillar_name", label: "Name", type: "text", required: true, max: 60 },
@@ -93,20 +121,48 @@ const TABLES = {
       { name: "goals", label: "Goals", type: "textarea", required: true, max: 1000 },
     ],
   },
-  province: { label: "Provinces", pk: "province_id", fields: [{ name: "province_name", label: "Province name", type: "text", required: true, max: 60 }] },
+  province: {
+    label: "Provinces",
+    group: "lookup",
+    description: "Solomon Islands provinces listed in program forms.",
+    pk: "province_id",
+    fields: [{ name: "province_name", label: "Province name", type: "text", required: true, max: 60 }],
+  },
   country: {
     label: "Countries",
+    group: "lookup",
+    description: "Countries available on inquiry and donor forms.",
     pk: "country_id",
     fields: [
       { name: "country_name", label: "Country name", type: "text", required: true, max: 80 },
       { name: "iso_code", label: "ISO-2 code", type: "text", required: true, max: 2 },
     ],
   },
-  org_type: { label: "Organization Types", pk: "org_type_id", fields: [{ name: "type_name", label: "Type name", type: "text", required: true, max: 40 }] },
-  inquiry_type: { label: "Inquiry Types", pk: "inquiry_type_id", fields: [{ name: "type_name", label: "Type name", type: "text", required: true, max: 40 }] },
-  support_type: { label: "Support Types", pk: "support_type_id", fields: [{ name: "support_name", label: "Support name", type: "text", required: true, max: 40 }] },
+  org_type: {
+    label: "Organization Types",
+    group: "lookup",
+    description: "Categories for partner and donor organizations.",
+    pk: "org_type_id",
+    fields: [{ name: "type_name", label: "Type name", type: "text", required: true, max: 40 }],
+  },
+  inquiry_type: {
+    label: "Inquiry Types",
+    group: "lookup",
+    description: "Categories on the public inquiry form.",
+    pk: "inquiry_type_id",
+    fields: [{ name: "type_name", label: "Type name", type: "text", required: true, max: 40 }],
+  },
+  support_type: {
+    label: "Support Types",
+    group: "lookup",
+    description: "Ways visitors can choose to support SRCA.",
+    pk: "support_type_id",
+    fields: [{ name: "support_name", label: "Support name", type: "text", required: true, max: 40 }],
+  },
   giving_range: {
     label: "Giving Ranges",
+    group: "lookup",
+    description: "Donation amount brackets on the inquiry form.",
     pk: "giving_range_id",
     fields: [
       { name: "range_label", label: "Label", type: "text", required: true, max: 40 },
@@ -116,29 +172,69 @@ const TABLES = {
   },
   crm_status: {
     label: "CRM Statuses",
+    group: "lookup",
+    description: "Status steps used when tracking inquiries.",
     pk: "status_id",
     fields: [
       { name: "status_name", label: "Status name", type: "text", required: true, max: 40 },
       { name: "sort_order", label: "Sort order", type: "number", required: true, step: "1" },
     ],
   },
-  contact_type: { label: "Contact Types", pk: "contact_type_id", fields: [{ name: "type_name", label: "Type name", type: "text", required: true, max: 40 }] },
-  entry_type: { label: "Field Entry Types", pk: "entry_type_id", fields: [{ name: "type_name", label: "Type name", type: "text", required: true, max: 40 }] },
-  review_status: { label: "Review Statuses", pk: "review_status_id", fields: [{ name: "status_name", label: "Status name", type: "text", required: true, max: 40 }] },
+  contact_type: {
+    label: "Contact Types",
+    group: "lookup",
+    description: "Labels for how staff follow up on an inquiry.",
+    pk: "contact_type_id",
+    fields: [{ name: "type_name", label: "Type name", type: "text", required: true, max: 40 }],
+  },
+  entry_type: {
+    label: "Field Entry Types",
+    group: "lookup",
+    description: "Types of reports staff can submit in the field app.",
+    pk: "entry_type_id",
+    fields: [{ name: "type_name", label: "Type name", type: "text", required: true, max: 40 }],
+  },
+  review_status: {
+    label: "Review Statuses",
+    group: "lookup",
+    description: "Approval statuses used in the report review queue.",
+    pk: "review_status_id",
+    fields: [{ name: "status_name", label: "Status name", type: "text", required: true, max: 40 }],
+  },
   metric_type: {
     label: "Metric Types",
+    group: "lookup",
+    description: "Measurements tracked in field reports and impact summaries.",
     pk: "metric_type_id",
     fields: [
       { name: "metric_name", label: "Metric name", type: "text", required: true, max: 40 },
       { name: "unit", label: "Unit", type: "text", required: true, max: 30 },
     ],
   },
-  doc_type: { label: "Document Types", pk: "doc_type_id", fields: [{ name: "type_name", label: "Type name", type: "text", required: true, max: 40 }] },
-  email_type: { label: "Email Types", pk: "email_type_id", fields: [{ name: "type_name", label: "Type name", type: "text", required: true, max: 40 }] },
+  doc_type: {
+    label: "Document Types",
+    group: "lookup",
+    description: "Categories for accountability documents.",
+    pk: "doc_type_id",
+    fields: [{ name: "type_name", label: "Type name", type: "text", required: true, max: 40 }],
+  },
+  email_type: {
+    label: "Email Types",
+    group: "lookup",
+    description: "Email categories recorded in notification logs.",
+    pk: "email_type_id",
+    fields: [{ name: "type_name", label: "Type name", type: "text", required: true, max: 40 }],
+  },
 };
 
 function listTables() {
-  return Object.entries(TABLES).map(([name, def]) => ({ name, label: def.label, fieldCount: def.fields.length }));
+  return Object.entries(TABLES).map(([name, def]) => ({
+    name,
+    label: def.label,
+    group: def.group,
+    description: def.description,
+    fieldCount: def.fields.length,
+  }));
 }
 
 function getTableDef(tableName) {
@@ -201,10 +297,44 @@ function applyLifecycleColumns(tableName, data, actorId) {
   }
 }
 
+async function fillProgramCoords(db, data) {
+  if (data.latitude !== null && data.longitude !== null) return;
+  const prov = await db("province").where({ province_id: data.province_id }).first("province_name");
+  const fallback = PROVINCE_COORDS[prov?.province_name] || PROVINCE_COORDS.Honiara;
+  if (data.latitude === null) data.latitude = fallback.lat;
+  if (data.longitude === null) data.longitude = fallback.lon;
+}
+
+function validateTableRules(tableName, data) {
+  if (tableName === "program") {
+    if (data.latitude < -13 || data.latitude > -5) {
+      throw new ValidationError("Latitude must be between -13 and -5 (Solomon Islands is south of the equator, e.g. -9.43), or leave it blank to auto-fill from the province.");
+    }
+    if (data.longitude < 155 || data.longitude > 171) {
+      throw new ValidationError("Longitude must be between 155 and 171 (Solomon Islands), or leave it blank to auto-fill from the province.");
+    }
+    if (data.program_type !== "business" && data.monthly_cost_target !== null) {
+      throw new ValidationError("Monthly cost target is only allowed for businesses — leave it blank when Type is 'project'.");
+    }
+    if (data.monthly_cost_target !== null && data.monthly_cost_target < 0) {
+      throw new ValidationError("Monthly cost target must be 0 or more.");
+    }
+  } else if (tableName === "team_member") {
+    if (data.is_public_contact && !data.public_email) {
+      throw new ValidationError("Public email is required when 'Show on /contact' is checked.");
+    }
+  } else if (tableName === "giving_range") {
+    if (data.min_usd < 0) throw new ValidationError("Min USD must be 0 or more.");
+    if (data.max_usd !== null && data.max_usd < data.min_usd) throw new ValidationError("Max USD must be greater than or equal to Min USD.");
+  } else if (tableName === "spending") {
+    if (data.amount_usd < 0) throw new ValidationError("Amount (USD) must be 0 or more.");
+  }
+}
+
 function friendlyPgError(err) {
   if (err?.code === "23505") return "A record with that unique value already exists.";
-  if (err?.code === "23503") return "Cannot save or delete because another record depends on this value.";
-  if (err?.code === "23514") return "Values violate a database validation rule (for example: coordinates, cost target, or required email).";
+  if (err?.code === "23503") return "Cannot save or delete because another record depends on this value (or a selected reference was not found).";
+  if (err?.code === "23514") return `One of the fields failed a database check (${err.constraint || "check constraint"}). Please double-check your numbers and required fields.`;
   return null;
 }
 
@@ -228,6 +358,8 @@ function createDataEditor({ db }) {
     const def = getTableDef(tableName);
     if (!def) return { ok: false, notFound: true };
     const data = coerceBody(def, body);
+    if (tableName === "program") await fillProgramCoords(db, data);
+    validateTableRules(tableName, data);
     if (requiresPublishPermission(def, data) && !canPublish) {
       return { ok: false, forbidden: true, error: "Only roles with publish permission can publish records." };
     }
@@ -256,6 +388,8 @@ function createDataEditor({ db }) {
     const def = getTableDef(tableName);
     if (!def) return { ok: false, notFound: true };
     const data = coerceBody(def, body);
+    if (tableName === "program") await fillProgramCoords(db, data);
+    validateTableRules(tableName, data);
     if (requiresPublishPermission(def, data) && !canPublish) {
       return { ok: false, forbidden: true, error: "Only roles with publish permission can publish records." };
     }

@@ -213,6 +213,15 @@ ul { padding-left: 1.2rem; }
 .team-row:last-child { border-bottom: 1px solid var(--line); }
 .team-row .table-meta { margin: .25rem 0 0; }
 .team-row > p { max-width: 60ch; margin: 0; color: var(--muted); }
+.about-history > p { max-width: 72ch; margin: 1rem 0 1.6rem; color: var(--muted); font-size: 1.05rem; }
+.history-legal { display: grid; grid-template-columns: minmax(9rem, .7fr) minmax(0, 1.3fr); gap: .7rem 2rem; padding-block: 1.25rem; border-block: 1px solid var(--line); }
+.history-legal h3 { margin: 0; color: var(--teal); font: 700 1.1rem/1.2 var(--sans); }
+.history-legal p { max-width: 60ch; margin: 0; color: var(--muted); }
+.founder-row { align-items: start; }
+.founder-row__body p { max-width: 60ch; margin: 0 0 1rem; color: var(--muted); }
+.founder-row__image { max-width: 42rem; margin: 1.4rem 0 0; overflow: hidden; }
+.founder-row__image img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; }
+.partner-list { display: flex; flex-wrap: wrap; gap: .65rem 1.4rem; margin: 1rem 0 0; padding: 1rem 0; border-block: 1px solid var(--line); list-style: none; color: var(--navy); }
 .about-approach > .btn { margin-top: 1.3rem; }
 .about-editorial-note { margin-top: 2rem; padding-top: .8rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .9rem; }
 
@@ -387,6 +396,7 @@ textarea { resize: vertical; min-height: 9rem; }
   .home-sunrise img { object-position: 62% 50%; }
   .about-hero__actions .btn { flex: 1 1 auto; }
   .mission { grid-template-columns: minmax(0, 1fr); gap: .55rem; }
+  .history-legal { grid-template-columns: minmax(0, 1fr); gap: .4rem; }
   .approach-row { grid-template-columns: 3rem minmax(0, 1fr); gap: .7rem; }
   .team-row { grid-template-columns: minmax(0, 1fr); gap: .35rem; }
   .option-row, .option-list--detail .option-row { grid-template-columns: 3rem minmax(0, 1fr); align-items: start; gap: .7rem 1rem; }
@@ -460,8 +470,26 @@ textarea { resize: vertical; min-height: 9rem; }
 .cookie-banner p { margin: 0; }
 .shore-photo--saved { background: linear-gradient(135deg, #082E47, #0c445c); }
 .contact-cta, .team-section, .help-card { margin-top: 1.4rem; }
+.contact-portrait { display: block; width: 6rem; height: 6rem; object-fit: cover; border-radius: var(--radius); margin-bottom: .75rem; }
 .crm-controls { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin-bottom: 1rem; }
 .crm-subform { margin: 1rem 0 1.4rem; }
 .check-inline { display: inline-flex; align-items: center; gap: .4rem; font-weight: 600; }
 .status-label--warn { background: #fbe4e1; color: #8c2318; }
+.staff-nav__group + .staff-nav__group { margin-top: .85rem; padding-top: .75rem; border-top: 1px solid #ffffff1c; }
+.staff-nav__heading { margin: 0 0 .3rem .62rem; color: #a9d3dc; font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.more-tools { margin-top: 1.25rem; }
+.more-tools > summary { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; padding: .5rem .9rem; border: 1px solid var(--line); border-radius: .6rem; background: #fff; color: var(--teal-dark); font-weight: 700; cursor: pointer; }
+.more-tools > summary:hover { border-color: var(--teal); }
+.more-tools[open] > summary { margin-bottom: .9rem; }
 
+.more-tools > summary { list-style: none; }
+.more-tools > summary::-webkit-details-marker { display: none; }
+.more-tools > summary::after { content: ""; width: .5rem; height: .5rem; margin-left: .2rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-.15rem) rotate(45deg); }
+.more-tools[open] > summary::after { transform: translateY(.1rem) rotate(-135deg); }
+.staff-nav__toggle { display: flex; align-items: center; gap: .4rem; min-height: 2.75rem; padding: .3rem .62rem; border: 1px solid #ffffff33; border-radius: .5rem; font-weight: 700; cursor: pointer; list-style: none; }
+.staff-nav__toggle::-webkit-details-marker { display: none; }
+.staff-nav__toggle::after { content: ""; width: .5rem; height: .5rem; margin-left: auto; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); }
+.staff-nav__menu[open] > .staff-nav__toggle { margin-bottom: .6rem; }
+.staff-nav__menu[open] > .staff-nav__toggle::after { transform: rotate(-135deg); }
+.staff-nav__here { font-weight: 400; color: #a9d3dc; }
+@media (min-width: 860px) { .staff-nav__toggle { display: none; } }

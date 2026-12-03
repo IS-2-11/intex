@@ -88,13 +88,15 @@ function createPublicRouter({ db }) {
   });
 
   router.get("/about", async (req, res) => {
-    const [publishedAbout, teamMembers] = await Promise.all([
+    const [publishedAbout, teamMembers, partners] = await Promise.all([
       publishedPage("about"),
       db("team_member")
+        .whereIn("member_group", ["board", "leadership"])
         .orderByRaw("CASE member_group WHEN 'leadership' THEN 1 WHEN 'board' THEN 2 ELSE 3 END")
         .orderBy("sort_order")
         .orderBy("member_id")
         .select("first_name", "last_name", "role_title", "member_group", "bio"),
+      db("organization").where({ is_public_partner: true }).orderBy("org_name").pluck("org_name"),
     ]);
     res.render("public/about", {
       title: "About us",
@@ -102,6 +104,7 @@ function createPublicRouter({ db }) {
       pageClass: "page-about",
       publishedAbout,
       teamMembers,
+      partners,
     });
   });
 
@@ -110,7 +113,7 @@ function createPublicRouter({ db }) {
       .where({ is_public_contact: true })
       .orderBy("sort_order")
       .orderBy("member_id")
-      .select("first_name", "last_name", "role_title", "contact_topics", "public_email");
+      .select("first_name", "last_name", "role_title", "contact_topics", "public_email", "photo_path");
     res.render("public/contact", {
       title: "Contact us",
       description: "Named Solomon Rise & Care Association contacts and our online inquiry form.",
