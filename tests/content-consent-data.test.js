@@ -123,21 +123,22 @@ test("A-02 / A-06: site content drafts, publish (requirePublish), version restor
   const vPage = await viewer.get("/admin/content/about");
   assert.equal((await viewer.post("/admin/content/about/publish").type("form").send({ _csrf: extractToken(vPage.text), title: "Hack", body: "Hack" })).status, 403);
 
-  // Draft is NOT shown on public /about yet.
+  // Saving a draft redirects (303) and is NOT shown on public /about.
   const draft = await editor.post("/admin/content/about/draft").type("form").send({ _csrf: csrf, title: "Draft Headline", body: "Draft body text" });
-  assert.equal(draft.status, 200);
+  assert.equal(draft.status, 303);
   assert.doesNotMatch((await request(ctx.app).get("/about")).text, /Draft Headline/);
 
   // Publish IS shown on /about.
   const pub = await editor.post("/admin/content/about/publish").type("form").send({ _csrf: csrf, title: "Published Headline", body: "Published body text" });
-  assert.equal(pub.status, 200);
+  assert.equal(pub.status, 303);
   assert.match((await request(ctx.app).get("/about")).text, /Published Headline/);
 
-  // Restore v1 into draft v3.
+  // Restore v1 into a new draft: redirect, with the message on the page it lands on.
   const ver1 = await ctx.db("content_version").where({ version_num: 1 }).first("version_id");
   const restored = await editor.post(`/admin/content/about/restore/${ver1.version_id}`).type("form").send({ _csrf: csrf });
-  assert.equal(restored.status, 200);
-  assert.match(restored.text, /Restored version v1/);
+  assert.equal(restored.status, 303);
+  const landed = await editor.get(restored.headers.location);
+  assert.match(landed.text, /Version 1 was copied into a new draft/);
 });
 
 test("A-03: consent withdrawal immediately hides /photos/:id publicly and withdraws linked story", async () => {
@@ -238,9 +239,10 @@ test("program auto-fills province coordinates, explains rule errors clearly, and
     program_status: "active",
     monthly_cost_target: "",
   });
-  assert.equal(ok.status, 201);
+  assert.equal(ok.status, 303); // saved as a hidden draft, redirected back to the edit page
   const created = await ctx.db("program").where({ program_name: "Auki Clinic Build" }).first();
   assert.ok(created);
   assert.equal(Number(created.latitude), -8.77);
   assert.equal(Number(created.longitude), 160.7);
+  assert.equal(created.is_published, false);
 });
