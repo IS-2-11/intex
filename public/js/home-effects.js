@@ -1,7 +1,7 @@
 (() => {
   const root = document.documentElement;
   const header = document.querySelector(".site-header");
-  const rows = Array.from(document.querySelectorAll(".pillar-row, .option-row, .approach-row, .mission"));
+  const rows = Array.from(document.querySelectorAll(".pillar-row, .stories-hero, .option-row, .approach-row, .mission"));
   const revealItems = Array.from(document.querySelectorAll("[data-reveal]"));
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let frame = 0;

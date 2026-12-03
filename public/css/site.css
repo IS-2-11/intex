@@ -100,7 +100,8 @@ ul { padding-left: 1.2rem; }
 .shore-photo::after { content: ""; background: linear-gradient(92deg, #082e47fa 0%, #082e47e3 27%, #082e478c 61%, #082e4725 100%); }
 .hero__inner, .page-hero__inner { max-width: var(--measure); margin-inline: auto; padding-inline: var(--gutter); }
 .hero--shore .hero__inner { position: relative; z-index: 2; width: 100%; padding-block: clamp(2rem, 5vh, 4rem) clamp(3rem, 6vh, 4.75rem); }
-.stories-hero { --hero-edge-height: clamp(3.25rem, 6vw, 4.75rem); display: flex; align-items: center; min-height: clamp(20rem, 38svh, 29rem); }
+.stories-hero { position: relative; isolation: isolate; --hero-edge-height: clamp(3.25rem, 6vw, 4.75rem); display: flex; align-items: center; min-height: clamp(20rem, 38svh, 29rem); background-color: var(--navy); color: #fff; overflow: hidden; }
+.stories-hero::before { position: absolute; inset: -8% 0; z-index: 0; content: ""; background-image: var(--story-background-image); background-position: center 42%; background-size: cover; transform: translate3d(0, var(--parallax-offset, 0px), 0) scale(1.08); will-change: transform; pointer-events: none; }
 .page-hero--shore .page-hero__inner, .stories-hero .page-hero__inner { position: relative; z-index: 2; width: 100%; padding-block: clamp(3.2rem, 7vw, 5rem) calc(clamp(3.2rem, 7vw, 5rem) + 1.5rem); }
 .hero-edge { position: absolute; z-index: 1; inset: auto 0 -1px; display: block; width: 100%; height: var(--hero-edge-height, clamp(3.25rem, 6vw, 4.75rem)); overflow: visible; pointer-events: none; }
 .hero-edge__fill { fill: var(--background); }
@@ -121,11 +122,10 @@ ul { padding-left: 1.2rem; }
 .page-hero--short h1 { color: var(--navy); font-size: clamp(2rem, 6vw, 3.15rem); }
 .page-hero--short .page-hero__lead { color: var(--muted); }
 .page-hero--short .page-hero__inner { max-width: 47rem; padding-block: clamp(1.8rem, 6vw, 3.2rem); }
-.stories-hero { background-color: var(--navy); background-size: cover; background-position: center 42%; color: #fff; overflow: hidden; }
-.stories-hero--education { background-image: linear-gradient(92deg, #082e47fa 0%, #082e47e3 27%, #082e478c 61%, #082e4725 100%), url('/assets/education.webp'); }
-.stories-hero--basic-needs { background-image: linear-gradient(92deg, #082e47fa 0%, #082e47e3 27%, #082e478c 61%, #082e4725 100%), url('/assets/water.webp'); }
-.stories-hero--jobs { background-image: linear-gradient(92deg, #082e47fa 0%, #082e47e3 27%, #082e478c 61%, #082e4725 100%), url('/assets/jobs.webp'); }
-.data-saver .stories-hero { background-image: linear-gradient(92deg, #082e47fa 0%, #082e47e3 27%, #082e478c 61%, #082e4725 100%); }
+.stories-hero--education { --story-background-image: linear-gradient(92deg, #082e47fa 0%, #082e47e3 27%, #082e478c 61%, #082e4725 100%), url('/assets/education.webp'); }
+.stories-hero--basic-needs { --story-background-image: linear-gradient(92deg, #082e47fa 0%, #082e47e3 27%, #082e478c 61%, #082e4725 100%), url('/assets/water.webp'); }
+.stories-hero--jobs { --story-background-image: linear-gradient(92deg, #082e47fa 0%, #082e47e3 27%, #082e478c 61%, #082e4725 100%), url('/assets/jobs.webp'); }
+.data-saver .stories-hero::before { background-image: linear-gradient(92deg, #082e47fa 0%, #082e47e3 27%, #082e478c 61%, #082e4725 100%); transform: none; }
 .page-hero--shore h1, .stories-hero h1 { max-width: 15ch; margin-bottom: .32em; color: #fff; font-size: clamp(2.65rem, 7.4vw, 5.4rem); letter-spacing: -.027em; line-height: 1.03; }
 .stories-hero .page-hero__lead { max-width: 37ch; margin: 0; color: #e7f6fa; }
 .story-archive .section-intro { margin-bottom: clamp(1.4rem, 3vw, 2.3rem); }
@@ -425,7 +425,7 @@ textarea { resize: vertical; min-height: 9rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pillar-row__background { transform: scale(1.08); will-change: auto; }
+  .pillar-row__background, .stories-hero::before { transform: scale(1.08); will-change: auto; }
   html.has-scroll-reveal [data-reveal] { opacity: 1; transform: none; transition: none; }
   .mission::before, .approach-row::before, .option-row::before { transform: none; will-change: auto; }
 }
