@@ -119,6 +119,23 @@ const TABLES = {
       { name: "amount_usd", label: "Amount (USD)", type: "number", required: true, step: "0.01" },
     ],
   },
+  // Listings for the public University Project Board (/project-board, src/services/projectBoard.js).
+  // An open listing shows until its apply-by date passes (Solomon Islands time); set Status to
+  // "closed" to take it down early. posted_at is filled in by the database when the row is created.
+  open_problem: {
+    label: "University Project Board",
+    group: "common",
+    description: "Open problems that university students and teams can apply to work on. Open listings appear on the public project board until their apply-by date passes.",
+    pk: "problem_id",
+    fields: [
+      { name: "title", label: "Title", type: "text", required: true, max: 150 },
+      { name: "pillar_id", label: "Pillar (optional)", type: "fk", required: false, table: "pillar", valueCol: "pillar_id", labelCol: "pillar_name" },
+      { name: "description", label: "Description", type: "textarea", required: true, max: 5000 },
+      { name: "status", label: "Status", type: "select", required: true, options: ["open", "closed"] },
+      { name: "apply_by", label: "Apply by (optional)", type: "date", required: false },
+      { name: "funding_amount", label: "Funding (USD, optional)", type: "number", required: false, step: "0.01" },
+    ],
+  },
   pillar: {
     label: "Pillars",
     group: "lookup",
@@ -344,6 +361,8 @@ function validateTableRules(tableName, data) {
     if (data.max_usd !== null && data.max_usd < data.min_usd) throw new ValidationError("Max USD must be greater than or equal to Min USD.");
   } else if (tableName === "spending") {
     if (data.amount_usd < 0) throw new ValidationError("Amount (USD) must be 0 or more.");
+  } else if (tableName === "open_problem") {
+    if (data.funding_amount !== null && data.funding_amount < 0) throw new ValidationError("Funding (USD) must be 0 or more, or leave it blank.");
   } else if (tableName === "document" && data.is_published && !publicDocumentUrl(data.file_path)) {
     throw new ValidationError("Use a public HTTPS URL or a PDF path in /docs/ or /assets/ to publish this document.");
   }

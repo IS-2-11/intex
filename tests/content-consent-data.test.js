@@ -368,3 +368,38 @@ test("standing disclosures appear year-round and annual filings stay in the corr
   assert.match(older.text, /Reviewed financials for 2023/);
   assert.match(older.text, /Determination letter and correspondence/);
 });
+
+test("staff add, close and validate University Project Board listings in Records & lists", async () => {
+  const boardPath = "/admin/data/open_problem";
+  const staff = await signIn(editorCreds);
+  const csrf = extractToken((await staff.get(boardPath).expect(200)).text);
+  const save = (url, data, status) => staff.post(url).type("form").send({ _csrf: csrf, ...data }).expect(status);
+  const jobs = await ctx.db("pillar").where({ slug: "jobs" }).first("pillar_id");
+  const listing = {
+    title: "Market stall bookkeeping study", pillar_id: jobs.pillar_id,
+    description: "Help vendors compare simple ways to track sales.", status: "open",
+    apply_by: "2099-06-30", funding_amount: "500",
+  };
+
+  await save(boardPath, { ...listing, funding_amount: "-1" }, 422);
+  await save(boardPath, { ...listing, status: "maybe" }, 422);
+  await save(boardPath, listing, 201);
+  const row = await ctx.db("open_problem").where({ title: listing.title }).first();
+  assert.ok(row.posted_at, "the database fills in posted_at");
+  const audited = await ctx.db("audit_log").where({ table_name: "open_problem", record_id: row.problem_id }).first();
+  assert.ok(audited, "creating a listing is audited");
+
+  const visitor = request(ctx.app);
+  const board = await visitor.get("/project-board").expect(200);
+  assert.match(board.text, /Market stall bookkeeping study/);
+  assert.match(board.text, /June 30, 2099/);
+  assert.match(board.text, /\$500\.00/);
+  assert.match(board.text, new RegExp(`/inquire\\?type=university&amp;project=${row.problem_id}&amp;`));
+
+  await save(`${boardPath}/${row.problem_id}`, { ...listing, status: "closed" }, 200);
+  assert.doesNotMatch((await visitor.get("/project-board").expect(200)).text, /Market stall bookkeeping study/);
+
+  const viewer = await signIn(viewerCreds);
+  const vCsrf = extractToken((await viewer.get(boardPath).expect(200)).text);
+  await viewer.post(boardPath).type("form").send({ _csrf: vCsrf, ...listing }).expect(403);
+});
