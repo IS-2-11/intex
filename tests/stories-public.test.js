@@ -91,6 +91,7 @@ test("other pillars do not show education stories, and an unknown pillar is 404"
   assert.equal(jobs.status, 200);
   assert.doesNotMatch(jobs.text, /Visible Story/);
   assert.match(jobs.text, /no public stories in this focus area yet/);
+  assert.match(jobs.text, /Program photos courtesy of Solomon Rise &amp; Care Association/);
 
   const missing = await request(ctx.app).get("/stories/not-a-pillar");
   assert.equal(missing.status, 404);

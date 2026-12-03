@@ -54,6 +54,7 @@
     <div class="site-footer__bottom">
       <p>© <%= new Date().getFullYear() %> Solomon Rise &amp; Care Association</p>
       <% if (pageClass === 'page-home') { %><p class="site-footer__photo-credit">Hero photo: <a href="https://flic.kr/p/dWNaH4">Sunrise at Nusa Tupe, by Kirsten Abernethy</a> · <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/">CC BY-NC-ND 4.0</a></p><% } %>
+      <% if (['page-home', 'page-involved', 'page-stories'].includes(pageClass)) { %><p class="site-footer__photo-credit">Program photos courtesy of Solomon Rise &amp; Care Association.</p><% } %>
     </div>
   <% } %>
 
