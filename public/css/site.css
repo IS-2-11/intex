@@ -126,7 +126,6 @@ ul { padding-left: 1.2rem; }
 .stories-hero--education { --story-background-image: linear-gradient(92deg, #082e47fa 0%, #082e47e3 27%, #082e478c 61%, #082e4725 100%), url('/assets/education.webp'); }
 .stories-hero--basic-needs { --story-background-image: linear-gradient(92deg, #082e47fa 0%, #082e47e3 27%, #082e478c 61%, #082e4725 100%), url('/assets/water.webp'); }
 .stories-hero--jobs { --story-background-image: linear-gradient(92deg, #082e47fa 0%, #082e47e3 27%, #082e478c 61%, #082e4725 100%), url('/assets/jobs.webp'); }
-.data-saver .stories-hero::before { background-image: linear-gradient(92deg, #082e47fa 0%, #082e47e3 27%, #082e478c 61%, #082e4725 100%); transform: none; }
 .page-hero--shore h1, .stories-hero h1 { max-width: 15ch; margin-bottom: .32em; color: #fff; font-size: clamp(2.65rem, 7.4vw, 5.4rem); letter-spacing: -.027em; line-height: 1.03; }
 .stories-hero .page-hero__lead { max-width: 37ch; margin: 0; color: #e7f6fa; }
 .story-archive .section-intro { margin-bottom: clamp(1.4rem, 3vw, 2.3rem); }
@@ -181,7 +180,6 @@ ul { padding-left: 1.2rem; }
 .pillar-row--education .pillar-row__background { background-image: url('/assets/education.webp'); }
 .pillar-row--basic .pillar-row__background { background-image: url('/assets/water.webp'); }
 .pillar-row--jobs .pillar-row__background { background-image: url('/assets/jobs.webp'); }
-.data-saver .pillar-row__background { display: none; }
 .pillar-row__inner { width: min(100%, var(--measure)); margin-inline: auto; padding: clamp(3.2rem, 8vw, 5.5rem) var(--gutter); position: relative; }
 .pillar-row__content { max-width: 46rem; }
 .pillar-row__title { display: flex; align-items: baseline; gap: .75rem; margin-bottom: .42rem; }
@@ -469,7 +467,9 @@ textarea { resize: vertical; min-height: 9rem; }
 
 .cookie-banner { max-width: 72rem; margin: 1rem auto 0; padding: .85rem 1rem; border-top: 1px solid #2b5469; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; font-size: .92rem; }
 .cookie-banner p { margin: 0; }
-.shore-photo--saved { background: linear-gradient(135deg, #082E47, #0c445c); }
+.wrap--impact { padding-bottom: 0; }
+.published-note { margin-top: 1rem; }
+.published-note__body { white-space: pre-wrap; margin: 0; }
 .contact-cta, .team-section, .help-card { margin-top: 1.4rem; }
 .contact-portrait { display: block; width: 6rem; height: 6rem; object-fit: cover; border-radius: var(--radius); margin-bottom: .75rem; }
 .crm-controls { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin-bottom: 1rem; }

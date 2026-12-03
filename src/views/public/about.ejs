@@ -1,4 +1,3 @@
-<% const showPhotos = !(typeof dataSaver !== "undefined" && dataSaver); %>
 <section class="hero hero--shore about-hero" aria-labelledby="about-heading">
   <div class="hero__inner">
     <h1 id="about-heading">About us</h1>
@@ -57,11 +56,9 @@
     <div class="founder-row__body">
       <p>During an 18-month mission for The Church of Jesus Christ of Latter-day Saints in the Solomon Islands, Corey and Janis Lindley saw firsthand the challenges families faced. In 2025, they worked with Solomon Islanders to establish Solomon Rise &amp; Care Association. Their faith and commitment to helping families build self-reliance continue to guide their support for the association.</p>
       <p>Corey brings experience in financial and organizational leadership. He served as chief financial officer at Nu Skin Enterprises and as chief financial officer and chief executive officer at doTERRA International. Janis has founded and supported charities, including Bridle Up Hope Mapleton, whose equine therapy program helps girls and women build confidence and practical life skills.</p>
-      <% if (showPhotos) { %>
-        <figure class="founder-row__image">
-          <img src="/assets/about-founders.webp" alt="Corey and Janis Lindley with community members on a Solomon Islands beach" width="1120" height="840" loading="lazy" decoding="async">
-        </figure>
-      <% } %>
+      <figure class="founder-row__image">
+        <img src="/assets/about-founders.webp" alt="Corey and Janis Lindley with community members on a Solomon Islands beach" width="1120" height="840" loading="lazy" decoding="async">
+      </figure>
     </div>
   </article>
 </section>

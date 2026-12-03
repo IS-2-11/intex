@@ -1,5 +1,4 @@
 <%
-  const ds = typeof dataSaver !== 'undefined' && dataSaver;
   const ca = typeof cookieAck !== 'undefined' && cookieAck;
 %>
 <footer class="site-footer<%= staffLayout ? ' site-footer--compact' : '' %>">
@@ -55,16 +54,12 @@
     <div class="site-footer__bottom">
       <p>© <%= new Date().getFullYear() %> Solomon Rise &amp; Care Association</p>
       <% if (pageClass === 'page-home') { %><p class="site-footer__photo-credit">Hero photo: <a href="https://flic.kr/p/dWNaH4">Sunrise at Nusa Tupe, by Kirsten Abernethy</a> · <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/">CC BY-NC-ND 4.0</a></p><% } %>
-      <form class="inline-form" method="post" action="/preferences/data-saver">
-        <input type="hidden" name="next" value="<%= currentPath %>">
-        <button class="btn btn--small btn--ghost" type="submit">Data saver: <%= ds ? 'On' : 'Off' %></button>
-      </form>
     </div>
   <% } %>
 
   <% if (!staffLayout && !ca) { %>
     <div class="cookie-banner" role="region" aria-label="Cookie notice">
-      <p>This site uses only essential cookies for security, sign-in, and your data-saver choice. No advertising or tracking cookies are used. <a href="/privacy">Privacy policy</a>.</p>
+      <p>This site uses only essential cookies for security and sign-in. No advertising or tracking cookies are used. <a href="/privacy">Privacy policy</a>.</p>
       <form class="inline-form" method="post" action="/preferences/cookie-notice">
         <input type="hidden" name="next" value="<%= currentPath %>">
         <button class="btn btn--small" type="submit">Got it</button>

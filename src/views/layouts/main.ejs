@@ -1,7 +1,6 @@
 <%
   const staffLayout = Boolean(user && (pageClass === 'page-admin' || currentPath === '/account/password'));
   const authLayout = pageClass === 'page-auth' && !staffLayout;
-  const dsClass = (typeof dataSaver !== 'undefined' && dataSaver) ? ' data-saver' : '';
 %>
 <!doctype html>
 <html lang="en">
@@ -15,7 +14,7 @@
   <link rel="stylesheet" href="/css/site.css?v=shared-image-heroes-7">
   <% if (pageClass === 'page-home' || pageClass === 'page-about' || pageClass === 'page-involved' || pageClass === 'page-stories') { %><script src="/js/home-effects.js?v=home-effects-3" defer></script><% } %>
 </head>
-<body class="<%= pageClass %><%= staffLayout ? ' staff-layout' : '' %><%= dsClass %>">
+<body class="<%= pageClass %><%= staffLayout ? ' staff-layout' : '' %>">
   <a class="skip-link" href="#main">Skip to main content</a>
   <%- include('../partials/header', { staffLayout }) %>
   <% if (staffLayout) { %>
