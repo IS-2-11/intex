@@ -1,7 +1,4 @@
-<%
-  const navItems = [['/', 'Home'], ['/about', 'About'], ['/get-involved', 'Get involved']];
-  const isCurrent = (href) => currentPath === href || (href !== '/' && currentPath.startsWith(href + '/'));
-%>
+<% const isCurrent = (href) => currentPath === href || (href !== '/' && currentPath.startsWith(href + '/')); %>
 <header class="site-header">
   <div class="site-header__inner">
     <a class="brand" href="/" aria-label="Solomon Rise home">
@@ -23,9 +20,29 @@
     <% } else { %>
       <nav aria-label="Main navigation">
         <ul class="nav-list">
-          <% navItems.forEach(([href, label]) => { %>
-            <li><a href="<%= href %>"<%- isCurrent(href) ? ' aria-current="page"' : '' %>><%= label %></a></li>
-          <% }) %>
+          <li class="nav-dropdown" data-nav-dropdown="home">
+            <a href="/"<%- isCurrent('/') ? ' aria-current="page"' : '' %>>Home</a>
+            <button class="nav-dropdown__toggle" type="button" aria-label="Toggle Home submenu" aria-expanded="false" aria-controls="nav-home-menu">
+              <span class="nav-dropdown__chevron" aria-hidden="true"></span>
+            </button>
+            <ul class="nav-dropdown__menu" id="nav-home-menu" hidden>
+              <li><a href="/stories/education"<%- isCurrent('/stories/education') ? ' aria-current="page"' : '' %>>Education stories</a></li>
+              <li><a href="/stories/basic-needs"<%- isCurrent('/stories/basic-needs') ? ' aria-current="page"' : '' %>>Basic needs stories</a></li>
+              <li><a href="/stories/jobs"<%- isCurrent('/stories/jobs') ? ' aria-current="page"' : '' %>>Jobs stories</a></li>
+            </ul>
+          </li>
+          <li><a href="/about"<%- isCurrent('/about') ? ' aria-current="page"' : '' %>>About</a></li>
+          <li class="nav-dropdown" data-nav-dropdown="involved">
+            <a href="/get-involved"<%- isCurrent('/get-involved') ? ' aria-current="page"' : '' %>>Get involved</a>
+            <button class="nav-dropdown__toggle" type="button" aria-label="Toggle Get involved submenu" aria-expanded="false" aria-controls="nav-involved-menu">
+              <span class="nav-dropdown__chevron" aria-hidden="true"></span>
+            </button>
+            <ul class="nav-dropdown__menu" id="nav-involved-menu" hidden>
+              <li><a href="/get-involved/donors"<%- isCurrent('/get-involved/donors') ? ' aria-current="page"' : '' %>>Donors</a></li>
+              <li><a href="/get-involved/universities"<%- isCurrent('/get-involved/universities') ? ' aria-current="page"' : '' %>>Universities</a></li>
+              <li><a href="/get-involved/businesses"<%- isCurrent('/get-involved/businesses') ? ' aria-current="page"' : '' %>>Businesses</a></li>
+            </ul>
+          </li>
           <li><a href="/inquire"<%- isCurrent('/inquire') ? ' aria-current="page"' : '' %>>Contact</a></li>
           <% if (user) { %>
             <li><a class="nav-staff" href="<%= user.role_name === 'field' ? '/field' : '/admin' %>">Staff workspace</a></li>
