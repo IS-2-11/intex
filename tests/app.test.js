@@ -121,8 +121,27 @@ test("the public project board shows current listings and sends project interest
     { title: "Future project listing", description: "Scheduled", posted_at: "2100-01-01T00:00:00Z" },
   ]).returning("problem_id");
 
+  const { province_id } = await ctx.db("province").first("province_id");
+  const baseProgram = {
+    program_type: "project", pillar_id: ids.education, province_id,
+    description: "Student project example.", location_name: "Example village",
+    latitude: -8.7676, longitude: 160.7034, is_published: true,
+  };
+  const [ongoing, , , completed, unpublished] = await ctx.db("program").insert([
+    { ...baseProgram, program_name: "Ongoing field project", program_status: "active" },
+    { ...baseProgram, program_name: "Planned field project", program_status: "planned" },
+    { ...baseProgram, program_name: "Early field project", program_status: null },
+    { ...baseProgram, program_name: "Completed field project", program_status: "completed" },
+    { ...baseProgram, program_name: "Unpublished field project", program_status: "active", is_published: false },
+    { ...baseProgram, program_name: "Business field record", program_status: "active", program_type: "business" },
+  ]).returning("program_id");
+
   const board = await request(ctx.app).get("/project-board");
   assert.equal(board.status, 200);
+  assert.match(board.text, /Education · Ongoing<\/p>\s*<h3[^>]*>Ongoing field project/);
+  assert.match(board.text, /Education · Planned<\/p>\s*<h3[^>]*>Planned field project/);
+  assert.match(board.text, /Education · Status pending<\/p>\s*<h3[^>]*>Early field project/);
+  assert.doesNotMatch(board.text, /Completed field project|Unpublished field project|Business field record/);
   assert.match(board.text, /Reading &amp; learning activities/);
   assert.match(board.text, /Funding \(USD\)[\s\S]*?\$750\.00/);
   assert.match(board.text, /<time datetime="\d{4}-\d{2}-\d{2}">/);
@@ -139,6 +158,17 @@ test("the public project board shows current listings and sends project interest
   const closed = await agent.get(`/inquire?type=university&project=${closedProject.problem_id}`);
   assert.doesNotMatch(closed.text, /Closed project listing/);
   assert.equal((await agent.get("/inquire?type=university&project=999999999999999")).status, 200);
+
+  const programLink = `/inquire?type=university&project=program-${ongoing.program_id}&from=/project-board`;
+  assert.ok(board.text.includes(programLink.replaceAll("&", "&amp;")));
+  const ongoingForm = await agent.get(programLink);
+  assert.equal(ongoingForm.status, 200);
+  assert.match(ongoingForm.text, /Ongoing field project/);
+  for (const { program_id } of [completed, unpublished]) {
+    const hiddenForm = await agent.get(`/inquire?type=university&project=program-${program_id}`);
+    assert.equal(hiddenForm.status, 200);
+    assert.doesNotMatch(hiddenForm.text, /Completed field project|Unpublished field project/);
+  }
 
   const refreshedForm = await agent.get(link);
   const token = extractToken(refreshedForm.text);

@@ -9,7 +9,7 @@
 
 const express = require("express");
 const { getFormLookups, saveInquiry } = require("../services/inquiries");
-const { findOpenProject } = require("../services/projectBoard");
+const { findBoardProject } = require("../services/projectBoard");
 const { validateInquiry, cleanSourcePage, looksLikeSpam, findTypeBySlug, typeSlug } = require("../validation/inquiry");
 
 function createInquiryRouter({ db, config, csrf, limiter, now = () => Date.now(), mailer = null }) {
@@ -40,7 +40,7 @@ function createInquiryRouter({ db, config, csrf, limiter, now = () => Date.now()
     const type = findTypeBySlug(lookups.inquiryTypes.map((t) => ({ ...t })), req.query.type);
     // Source page: ?from= first, else the Referer header, else "direct". Only a plain path is kept.
     const project = type && typeSlug(type.name) === "university"
-      ? await findOpenProject(db, req.query.project)
+      ? await findBoardProject(db, req.query.project)
       : null;
     const from = project ? "/project-board" :
       cleanSourcePage(req.query.from, req.get("host")) || cleanSourcePage(req.get("referer"), req.get("host")) || "";

@@ -56,7 +56,7 @@ JOIN pillar p ON p.slug = v.slug
 WHERE NOT EXISTS (SELECT 1 FROM open_problem o WHERE o.title = v.title);
 
 -- ---------------------------------------------------------------------------------------------
--- Programs: 3 projects and 3 small businesses across the three pillars
+-- Programs: Projects and small businesses across the three pillars
 -- ---------------------------------------------------------------------------------------------
 INSERT INTO program (program_name, program_type, pillar_id, description, province_id, location_name,
                      latitude, longitude, start_date, program_status, monthly_cost_target, is_published)
@@ -72,6 +72,12 @@ FROM (VALUES
   ('Safe Shelter Rebuild (demo)', 'project', 'Basic human needs',
    '[Demo] Rebuilding cyclone-damaged family shelters on Lata. Planned, not started. Invented example content.',
    'Temotu', 'Demo settlement, Lata', -10.717000, 165.796000, '2027-01-11', 'planned', NULL, false),
+  ('School Garden Pilot (demo)', 'project', 'Education',
+   '[Demo] Plan a school garden with teachers and draft simple activities for students to learn about local food crops.',
+   'Malaita', 'Demo school near Auki', -8.767600, 160.703400, NULL, 'planned', NULL, true),
+  ('Community Tool Library Idea (demo)', 'project', 'Job creation',
+   '[Demo] Explore whether a shared tool library would help local tradespeople and what it would take to organize one.',
+   'Isabel', 'Demo community near Buala', -8.145000, 159.591000, NULL, NULL, NULL, true),
   ('Coconut Oil Co-op (demo)', 'business', 'Job creation',
    '[Demo] A small group pressing and selling virgin coconut oil from Buala. Invented example business.',
    'Isabel', 'Demo workshop, Buala', -8.145000, 159.591000, '2026-01-12', 'active', 12000.00, true),

@@ -1,4 +1,5 @@
 <%
+  const statusLabels = { open: 'Open opportunity', active: 'Ongoing', planned: 'Planned' };
   const deadlineFormat = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' });
   const fundingFormat = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
 %>
@@ -15,7 +16,7 @@
   <div class="section-intro">
     <h2 id="open-projects">Open projects</h2>
     <% if (projects.length) { %>
-      <p>Choose a project and tell us about your university program, your team, and what you could contribute. The Solomon Rise team will follow up about next steps.</p>
+      <p>Browse ongoing projects, projects in planning, and ideas open to student teams. Tell us about your university program, your team, and what you could contribute. The Solomon Rise team will follow up about next steps.</p>
     <% } %>
   </div>
 
@@ -24,8 +25,8 @@
       <% projects.forEach((project) => { %>
         <li class="card">
           <article>
-            <% if (project.pillar_name) { %><p class="eyebrow eyebrow--dark"><%= project.pillar_name %></p><% } %>
-            <h3 id="project-<%= project.problem_id %>"><%= project.title %></h3>
+            <p class="eyebrow eyebrow--dark"><%= [project.pillar_name, statusLabels[project.status] || 'Status pending'].filter(Boolean).join(' · ') %></p>
+            <h3 id="project-<%= project.key %>"><%= project.title %></h3>
             <p class="project-list__description"><%= project.description %></p>
             <% if (project.deadline || project.funding_amount !== null) { %>
               <dl class="project-list__details">
@@ -43,7 +44,7 @@
                 <% } %>
               </dl>
             <% } %>
-            <a class="btn btn--outline" href="/inquire?type=university&amp;project=<%= project.problem_id %>&amp;from=/project-board" id="interest-<%= project.problem_id %>" aria-labelledby="interest-<%= project.problem_id %> project-<%= project.problem_id %>">Express interest</a>
+            <a class="btn btn--outline" href="/inquire?type=university&amp;project=<%= project.key %>&amp;from=/project-board" id="interest-<%= project.key %>" aria-labelledby="interest-<%= project.key %> project-<%= project.key %>">Express interest</a>
           </article>
         </li>
       <% }) %>
