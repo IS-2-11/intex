@@ -1,3 +1,4 @@
+<%# Inquiry detail. The triage card and "Generate draft reply" only suggest; staff decide and send. %>
 <section class="wrap">
   <p><a href="/admin/inquiries">Back to inquiries</a></p>
   <h1>
@@ -34,6 +35,51 @@
       <blockquote class="inquiry-message"><%= inquiry.message %></blockquote>
     </section>
   </div>
+
+  <%# AI triage card: a SUGGESTION only. Nothing changes until staff press Accept or Change. %>
+  <% if (aiMode !== 'off' || suggestion) { %>
+  <section class="card" aria-labelledby="triage-h">
+    <h2 id="triage-h">Triage suggestion</h2>
+    <% if (suggestion) { %>
+      <p><strong><%= suggestion.sourceLabel %></strong></p>
+      <dl>
+        <dt>Type</dt><dd><%= suggestion.type_name %></dd>
+        <dt>Pillar</dt><dd><%= suggestion.pillar_name || '(none)' %></dd>
+        <dt>Likely value</dt><dd><%= suggestion.likely_value || '(unknown)' %></dd>
+        <dt>Spam</dt><dd><%= suggestion.spam_flag ? 'Looks like spam (nothing is deleted)' : 'Not spam' %></dd>
+        <dt>Suggested owner</dt><dd><%= suggestion.owner_first ? `${suggestion.owner_first} ${suggestion.owner_last}` : '(none available)' %></dd>
+      </dl>
+      <% if (canWrite) { %>
+        <form class="inline-form" method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/triage/accept">
+          <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+          <button class="btn btn--small" type="submit">Accept</button>
+        </form>
+        <details>
+          <summary>Change</summary>
+          <form class="form" method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/triage/change">
+            <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+            <div class="field"><label for="tc-type">Type</label>
+              <select id="tc-type" name="type_id"><% types.forEach((t) => { %><option value="<%= t.inquiry_type_id %>"<%- t.inquiry_type_id === suggestion.suggested_type_id ? ' selected' : '' %>><%= t.type_name %></option><% }) %></select></div>
+            <div class="field"><label for="tc-pillar">Pillar</label>
+              <select id="tc-pillar" name="pillar_id"><option value="">(none)</option><% pillars.forEach((p) => { %><option value="<%= p.pillar_id %>"<%- p.pillar_id === suggestion.suggested_pillar_id ? ' selected' : '' %>><%= p.pillar_name %></option><% }) %></select></div>
+            <div class="field"><label for="tc-owner">Owner</label>
+              <select id="tc-owner" name="owner_user_id"><option value="">Unassigned</option><% staff.forEach((u) => { %><option value="<%= u.user_id %>"<%- u.user_id === suggestion.suggested_owner_user_id ? ' selected' : '' %>><%= u.first_name %> <%= u.last_name %></option><% }) %></select></div>
+            <div class="field"><label><input type="checkbox" name="spam"<%- suggestion.spam_flag ? ' checked' : '' %>> This is spam</label></div>
+            <button class="btn btn--small" type="submit">Apply my changes</button>
+          </form>
+        </details>
+      <% } %>
+    <% } else { %>
+      <p>No suggestion yet.</p>
+    <% } %>
+    <% if (canWrite && aiMode !== 'off') { %>
+      <form class="inline-form" method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/triage/run">
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+        <button class="btn btn--small" type="submit">Re-run triage</button>
+      </form>
+    <% } %>
+  </section>
+  <% } %>
 
   <h2>Status &amp; owner</h2>
   <% if (canWrite) { %>
@@ -129,8 +175,16 @@
 
   <% if (canWrite) { %>
     <h2>Send a reply</h2>
+    <%# The draft button only fills the box below. Nothing is emailed until a person presses "Send reply". %>
+    <form class="inline-form" method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/draft">
+      <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+      <button class="btn btn--small" type="submit">Generate draft reply</button>
+      <span class="form__hint"><%= aiMode === 'bedrock' ? 'Uses AI (GLM 5); you review it first.' : 'AI is off, so this gives a simple template reply.' %></span>
+    </form>
+    <% if (draft) { %><p class="form__hint"><%= draft.source === 'ai' ? 'This text is an AI draft (GLM 5).' : 'This text is a template, not AI.' %> Edit it before sending.</p><% } %>
     <form class="card form" method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/reply">
       <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+      <input type="hidden" name="draft_id" value="<%= form.draftId %>">
       <div class="field"><label for="r-subject">Subject</label><input id="r-subject" name="subject" type="text" maxlength="<%= limits.SUBJECT_MAX %>" value="<%= form.subject %>" required></div>
       <div class="field"><label for="r-body">Message</label><textarea id="r-body" name="body" rows="10" maxlength="<%= limits.BODY_MAX %>" required><%= form.body %></textarea></div>
       <p class="form__hint">Goes to <%= inquiry.email %>. Replies to it come back to the team's shared address.</p>

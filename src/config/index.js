@@ -78,6 +78,18 @@ function loadConfig(env = process.env) {
   const publicBaseUrl = (env.PUBLIC_BASE_URL || (isProduction ? "https://solomonrise.2-11.is404.net" : `http://localhost:${port}`)).replace(/\/+$/, "");
   if (!/^https?:\/\/[^\s]+$/.test(publicBaseUrl)) problems.push("PUBLIC_BASE_URL must be an http(s) URL");
 
+  // ---- AI triage and draft replies (Amazon Bedrock) ----
+  // WHY default "off": local runs and tests must never reach AWS by accident; production opts in by
+  // setting AI_PROVIDER=bedrock. "rules" = keyword rules only (no AWS). Credentials are never settings:
+  // the SDK uses the instance role. WHY no "us."/"global." model ids: those are cross-Region profiles,
+  // and this project may only use resources in its own Region.
+  const aiProvider = (env.AI_PROVIDER || "off").trim().toLowerCase();
+  if (!["bedrock", "rules", "off"].includes(aiProvider)) problems.push('AI_PROVIDER must be "bedrock", "rules" or "off"');
+  const aiModelId = (env.AI_MODEL_ID || "zai.glm-5").trim();
+  if (/^(us|eu|apac|global)\./i.test(aiModelId)) problems.push("AI_MODEL_ID must be an in-Region model id (no cross-Region us./global. profiles)");
+  const aiDailyCap = Number(env.AI_DAILY_CAP ?? 200);
+  if (!Number.isInteger(aiDailyCap) || aiDailyCap < 0) problems.push("AI_DAILY_CAP must be a whole number, 0 or more");
+
   if (problems.length) {
     // Only setting NAMES and rules are printed, never values.
     throw new Error(`Configuration problem:\n - ${problems.join("\n - ")}`);
@@ -105,6 +117,13 @@ function loadConfig(env = process.env) {
       staffAlertEmail,
       region: env.AWS_REGION || env.AWS_DEFAULT_REGION || "us-east-2",
       baseUrl: publicBaseUrl,
+    },
+    ai: {
+      provider: aiProvider,
+      modelId: aiModelId,
+      dailyCap: aiDailyCap,
+      region: env.AWS_REGION || env.AWS_DEFAULT_REGION || "us-east-2",
+      timeoutMs: 10000, // a slow model must not hold anything up; after this we use keyword rules
     },
     trustProxyHops,
     db: {
