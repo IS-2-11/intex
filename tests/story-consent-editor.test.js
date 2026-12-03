@@ -73,52 +73,50 @@ async function signIn(creds) {
 }
 
 test("publishing a story needs an active consent; linked consents are saved and the story goes public", async () => {
+  // Stories are saved as drafts first (D-063): consent is checked at "Publish live", and the links are
+  // written to the live story at that moment.
   const editor = await signIn(editorCreds);
   const page = await editor.get("/admin/data/story");
   assert.equal(page.status, 200);
-  assert.match(page.text, /Test Active \(verbal/);
-  assert.match(page.text, /Test Withdrawn \(verbal, [0-9-]+\) \(withdrawn\)/);
+  assert.match(page.text, /Test Active (verbal/);
+  assert.match(page.text, /Test Withdrawn (verbal, [0-9-]+) (withdrawn)/);
   const csrf = extractToken(page.text);
-  const base = { _csrf: csrf, story_title: "Consent Linked Story", body: "A reading story.", program_id: programId, status: "published" };
+  const base = { _csrf: csrf, story_title: "Consent Linked Story", body: "A reading story.", program_id: programId };
 
-  // No consent, or only a withdrawn one: refused, nothing saved.
-  const none = await editor.post("/admin/data/story").type("form").send(base);
+  // A draft may be saved without consent (it is hidden), but it cannot be published without one.
+  const draft = await editor.post("/admin/data/story").type("form").send(base);
+  assert.equal(draft.status, 303);
+  const story = await ctx.db("story").where({ story_title: "Consent Linked Story" }).first("story_id", "status");
+  assert.equal(story.status, "draft");
+  const none = await editor.post(`/admin/data/story/${story.story_id}/publish`).type("form").send(base);
   assert.equal(none.status, 422);
   assert.match(none.text, /needs at least one consent record that has not been withdrawn/);
-  const onlyWithdrawn = await editor.post("/admin/data/story").type("form").send({ ...base, consent_ids: String(withdrawnConsent) });
+  // Only a withdrawn consent: refused. Active + withdrawn is refused too: the public page would hide it anyway.
+  const onlyWithdrawn = await editor.post(`/admin/data/story/${story.story_id}/publish`).type("form").send({ ...base, consent_ids: String(withdrawnConsent) });
   assert.equal(onlyWithdrawn.status, 422);
-  // Active + withdrawn is refused too: the public page would hide it anyway.
-  const mixed = await editor.post("/admin/data/story").send(`${new URLSearchParams({ ...base, program_id: String(programId) })}&consent_ids=${activeConsent}&consent_ids=${withdrawnConsent}`)
+  const mixed = await editor.post(`/admin/data/story/${story.story_id}/publish`).send(`${new URLSearchParams(base)}&consent_ids=${activeConsent}&consent_ids=${withdrawnConsent}`)
     .set("Content-Type", "application/x-www-form-urlencoded");
   assert.equal(mixed.status, 422);
   assert.match(mixed.text, /can(&#39;|')t be linked to a withdrawn consent/);
-  assert.equal(await ctx.db("story").where({ story_title: "Consent Linked Story" }).first(), undefined);
-
-  // A draft may be saved without consent.
-  const draft = await editor.post("/admin/data/story").type("form").send({ ...base, story_title: "Draft Without Consent", status: "draft" });
-  assert.equal(draft.status, 201);
+  assert.equal((await ctx.db("story").where({ story_id: story.story_id }).first("status")).status, "draft");
 
   // Active consent only: published, link saved, shown publicly.
-  const ok = await editor.post("/admin/data/story").type("form").send({ ...base, consent_ids: String(activeConsent) });
-  assert.equal(ok.status, 201);
-  const story = await ctx.db("story").where({ story_title: "Consent Linked Story" }).first("story_id", "status");
-  assert.equal(story.status, "published");
+  const ok = await editor.post(`/admin/data/story/${story.story_id}/publish`).type("form").send({ ...base, consent_ids: String(activeConsent) });
+  assert.equal(ok.status, 303);
+  assert.equal((await ctx.db("story").where({ story_id: story.story_id }).first("status")).status, "published");
   const links = await ctx.db("story_consent").where({ story_id: story.story_id }).orderBy("consent_id").pluck("consent_id");
   assert.deepEqual(links, [activeConsent]);
-  const pub = await request(ctx.app).get("/stories/education");
-  assert.match(pub.text, /Consent Linked Story/);
+  assert.match((await request(ctx.app).get("/stories/education")).text, /Consent Linked Story/);
 
-  // Editing with no consents ticked while staying published is refused and keeps the links.
-  const unlink = await editor.post(`/admin/data/story/${story.story_id}`).type("form").send({ ...base });
+  // Publishing again with no consents ticked is refused and keeps the links.
+  const unlink = await editor.post(`/admin/data/story/${story.story_id}/publish`).type("form").send({ ...base });
   assert.equal(unlink.status, 422);
   assert.deepEqual(await ctx.db("story_consent").where({ story_id: story.story_id }).pluck("consent_id"), [activeConsent]);
 
-  // Moving it back to draft with no consents clears the links, and the public page hides it.
-  const back = await editor.post(`/admin/data/story/${story.story_id}`).type("form").send({ ...base, status: "draft" });
-  assert.equal(back.status, 200);
-  assert.equal(await ctx.db("story_consent").where({ story_id: story.story_id }).first(), undefined);
-  const after = await request(ctx.app).get("/stories/education");
-  assert.doesNotMatch(after.text, /Consent Linked Story/);
+  // Unpublish hides it from the public page.
+  const down = await editor.post(`/admin/data/story/${story.story_id}/unpublish`).type("form").send({ _csrf: csrf });
+  assert.equal(down.status, 303);
+  assert.doesNotMatch((await request(ctx.app).get("/stories/education")).text, /Consent Linked Story/);
 });
 
 test("a consent id that does not exist is refused", async () => {
