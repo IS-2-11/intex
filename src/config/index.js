@@ -83,7 +83,10 @@ function loadConfig(env = process.env) {
   // setting AI_PROVIDER=bedrock. "rules" = keyword rules only (no AWS). Credentials are never settings:
   // the SDK uses the instance role. WHY no "us."/"global." model ids: those are cross-Region profiles,
   // and this project may only use resources in its own Region.
-  const aiProvider = (env.AI_PROVIDER || "off").trim().toLowerCase();
+  // Production defaults to "bedrock" so turning AI on needs no Elastic Beanstalk setting change (a
+  // setting changed outside CloudFormation can be undone by the next stack update, D-053). If the
+  // Bedrock permission (infra/07-ai.yaml) is missing, calls fail and triage falls back to keyword rules.
+  const aiProvider = (env.AI_PROVIDER || (isProduction ? "bedrock" : "off")).trim().toLowerCase();
   if (!["bedrock", "rules", "off"].includes(aiProvider)) problems.push('AI_PROVIDER must be "bedrock", "rules" or "off"');
   const aiModelId = (env.AI_MODEL_ID || "zai.glm-5").trim();
   if (/^(us|eu|apac|global)\./i.test(aiModelId)) problems.push("AI_MODEL_ID must be an in-Region model id (no cross-Region us./global. profiles)");
@@ -123,7 +126,7 @@ function loadConfig(env = process.env) {
       modelId: aiModelId,
       dailyCap: aiDailyCap,
       region: env.AWS_REGION || env.AWS_DEFAULT_REGION || "us-east-2",
-      timeoutMs: 10000, // a slow model must not hold anything up; after this we use keyword rules
+      timeoutMs: 30000, // GLM 5 reasons before answering; after 30 s we use keyword rules / a template
     },
     trustProxyHops,
     db: {

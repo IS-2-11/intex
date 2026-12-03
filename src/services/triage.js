@@ -164,7 +164,7 @@ function createTriage({ db, config, provider = null, now = () => Date.now() }) {
     let suggestion = null;
     let source = RULES_SOURCE;
     if (ai.provider === "bedrock") {
-      const out = await callModel({ purpose: "triage", system: TRIAGE_SYSTEM, prompt: buildTriagePrompt(inq, typeNames, pillarNames), maxTokens: 400 });
+      const out = await callModel({ purpose: "triage", system: TRIAGE_SYSTEM, prompt: buildTriagePrompt(inq, typeNames, pillarNames), maxTokens: 1500 }); // GLM 5 reasons first and that counts toward the limit
       if (out.text !== undefined) {
         suggestion = parseModelJson(out.text, typeNames, pillarNames);
         if (suggestion) source = ai.modelId;
@@ -287,7 +287,7 @@ function createTriage({ db, config, provider = null, now = () => Date.now() }) {
     if (!inq) return null;
     const safe = String(inq.message).replace(/<\/?inquiry_text>/gi, "").slice(0, MESSAGE_LIMIT);
     const prompt = `Inquiry type: ${inq.type_name}\nVisitor first name: ${cleanName(inq.first_name) || "(unknown)"}\n<inquiry_text>\n${safe}\n</inquiry_text>`;
-    const out = await callModel({ purpose: "draft_reply", system: DRAFT_SYSTEM, prompt, maxTokens: 500 });
+    const out = await callModel({ purpose: "draft_reply", system: DRAFT_SYSTEM, prompt, maxTokens: 2000 }); // room for reasoning plus a short reply
     if (!out.text || !out.text.trim()) return { text: templateDraft(inq), source: "template", draftId: null };
     let text = out.text.replace(/\r\n?/g, "\n").trim().slice(0, 4000);
     if (!text.includes(SIGNOFF)) text += `\n\nWarm regards,\n${SIGNOFF}`; // never leave a draft unsigned
