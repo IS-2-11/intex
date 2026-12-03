@@ -175,7 +175,11 @@ GPS, photo resizing, sync), `src/field/sw.js` (service worker), `src/routes/fiel
   server confirms it, and keeps a ~10 KB thumbnail. It sends on app open, when the connection returns,
   on the "Send now" button and on a timer (2 s, 4 s ... 5 min while failing, every 30 s otherwise).
 - **Conflicts (F-06, server half):** an entry sent with a `base_version` older than the server's `version_no` is kept as an `entry_version` row with `is_conflict = true` (once, never overwriting). The phone does not edit sent entries yet, so nothing sends `base_version` today.
-- **Photos:** resized on the phone to at most 2560 px WebP (JPEG if the browser cannot make WebP).
+- **Photos:** resized on the phone to at most 2560 px WebP (JPEG if the browser cannot make WebP),
+  and squeezed to at most 900 KB so an upload finishes on slow 3G (`MAX_BYTES` in `photo.js`).
+  Size limits: phone 900 KB < app 3 MB (`MAX_PHOTO_BYTES`) <= nginx 4 MB
+  (`.platform/nginx/conf.d/upload-size.conf`; Beanstalk's nginx refuses anything over 1 MB without it).
+  `tests/field-upload-limits.test.js` keeps the three in that order.
   A photo with people needs a consent record per person (guardian name and relationship for under 18).
   Photos are stored in S3 (`PHOTOS_BUCKET`, AES-256, key `field/<yyyy>/<mm>/<photo_uuid>.webp`).
 - **Who:** `recorded_by_user_id` always comes from the signed-in user, never from the phone.
@@ -241,4 +245,5 @@ db/                   schema.sql, seed.sql, demo-seed.sql, RDS certificate bundl
 scripts/              dev-local.js, dev-code.js, create-admin.js, create-grader-accounts.js, crm-sample.js
 tests/                automated tests
 infra/                AWS templates and the old hosting test page
+.platform/nginx/      Beanstalk nginx settings added to the server (upload size limit)
 ```
