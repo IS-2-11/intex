@@ -1,0 +1,60 @@
+<%#
+  Compare versions of one field entry (GET /admin/entries/:id/conflicts, src/routes/reviews.js).
+  Left column: the office's current entry. Right column: a copy the phone sent based on an older
+  version (F-06). Rows that differ are marked in text, not only by colour. Admins choose per copy:
+  keep the office's version, or use the phone's (the entry then goes back to Pending). Every choice
+  is written to audit_log by src/services/conflicts.js.
+-%>
+<section class="wrap">
+  <%- include('../partials/back-link', { href: '/admin/conflicts', label: 'Sync conflicts' }) %>
+  <div class="title-row">
+    <h1>Compare versions <span class="record-id">#<%= entry.entry_id %></span></h1>
+    <a class="action-link" href="/admin/entries/<%= entry.entry_id %>">Open the entry</a>
+  </div>
+  <% if (error) { %><div class="alert" role="alert"><p><%= error %></p></div><% } %>
+  <% if (notice) { %><div class="notice" role="status"><p><%= notice %></p></div><% } %>
+  <p><%= entry.type_name %> at <%= entry.program_name %>, recorded by <%= entry.first_name %> <%= entry.last_name %>.
+    <span class="status-label"><%= entry.status_name %></span>
+    <span class="table-meta">Office version <%= entry.version_no %><% if (lastEdit) { %>, last changed by <%= lastEdit.first_name ? lastEdit.first_name + ' ' + lastEdit.last_name : 'the system' %> on <%= new Date(lastEdit.occurred_at).toISOString().slice(0, 16).replace('T', ' ') %> UTC<% } %></span></p>
+
+  <% if (!versions.length) { %>
+    <div class="notice"><p>There is nothing to decide. Every copy the phone sent for this entry has been resolved.</p></div>
+  <% } %>
+
+  <% versions.forEach((v, i) => { %>
+    <section class="card conflict" aria-labelledby="conflict-<%= v.version_id %>">
+      <h2 id="conflict-<%= v.version_id %>">Phone copy <%= versions.length > 1 ? i + 1 : '' %> from <%= v.by %></h2>
+      <p class="table-meta">Received <%= new Date(v.edited_at).toISOString().slice(0, 16).replace('T', ' ') %> UTC<% if (v.base_version) { %>, edited from office version <%= v.base_version %><% } %>.
+        <strong><%= v.differences %> field<%= v.differences === 1 ? '' : 's' %> differ<%= v.differences === 1 ? 's' : '' %>.</strong></p>
+      <div class="table-wrap" role="region" aria-label="Office and phone versions compared" tabindex="0">
+        <table class="table conflict-table">
+          <thead><tr><th scope="col">Field</th><th scope="col">Office version (now)</th><th scope="col">Phone version</th></tr></thead>
+          <tbody>
+            <% v.rows.forEach((r) => { %>
+              <tr class="<%= r.differs ? 'conflict-row--differs' : '' %>">
+                <th scope="row"><%= r.field %><% if (r.differs) { %> <span class="status-label status-label--warn">Differs</span><% } %></th>
+                <td><% if (r.long) { %><% if (r.office) { %><blockquote class="inquiry-message"><%= r.office %></blockquote><% } else { %><span class="table-meta">No note</span><% } %><% } else { %><%= r.office %><% } %></td>
+                <td><% if (r.long) { %><% if (r.phone) { %><blockquote class="inquiry-message"><%= r.phone %></blockquote><% } else { %><span class="table-meta">No note</span><% } %><% } else { %><%= r.phone %><% } %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+      <% if (v.newPhotos) { %><p class="table-meta">The phone copy lists <%= v.newPhotos %> photo<%= v.newPhotos === 1 ? '' : 's' %> the office does not have. Photos are not copied over; ask the field worker to send them as a new entry.</p><% } %>
+      <% if (canResolve) { %>
+        <form class="form" method="post" action="/admin/entries/<%= entry.entry_id %>/conflicts/<%= v.version_id %>/resolve">
+          <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+          <input type="hidden" name="version" value="<%= entry.version_no %>">
+          <fieldset class="field">
+            <legend>Which version should the entry keep?</legend>
+            <label><input type="radio" name="choice" value="office" required> Keep the office version (the phone copy stays in the history)</label>
+            <label><input type="radio" name="choice" value="phone"> Use the phone version (the office version is saved in the history and the entry goes back to review)</label>
+          </fieldset>
+          <button class="btn" type="submit">Save choice</button>
+        </form>
+      <% } else { %>
+        <p class="table-meta">Only admins can choose a version.</p>
+      <% } %>
+    </section>
+  <% }) %>
+</section>
