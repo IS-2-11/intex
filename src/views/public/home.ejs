@@ -1,3 +1,11 @@
+<%#
+  Public home page (GET / in src/routes/public.js).
+  - The "Live community results" numbers come from getPublicMetrics() in src/services/metrics.js,
+    which ONLY counts field reports that staff have approved, with an "as of" date.
+  - publishedHome is the editable intro text from the CMS (page table, status = published).
+  - data-reveal elements fade in on scroll via public/js/home-effects.js (skipped for users who
+    prefer reduced motion).
+-%>
 <section class="hero hero--shore">
   <%- include('../partials/home-sunrise') %>
   <div class="hero__inner">

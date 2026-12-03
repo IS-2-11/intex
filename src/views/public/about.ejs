@@ -1,3 +1,9 @@
+<%#
+  Public About page (GET /about in src/routes/public.js). Shows the published "about" text
+  from the CMS (page table) when there is one, otherwise default copy, plus leadership and board
+  profiles from team_member and published partner organizations. Profiles are grouped by
+  member_group in the loop below.
+-%>
 <%
   // Fictional sample profiles are ordinary team_member rows (scripts/sample-profiles.js) whose portrait
   // is one of /assets/sample-portrait-N.webp; staff edit or delete them in Records & lists.

@@ -1,3 +1,9 @@
+<%#
+  Public Contact page (GET /contact). Lists team members flagged is_public_contact in the
+  team_member table, so staff can change who appears from Records & lists without a code change.
+  A photo is only shown if its path matches our own /assets folder (the regex check below), so a
+  bad database value can't load an outside image.
+-%>
 <section class="wrap wrap--narrow">
   <h1>Contact Solomon Rise</h1>
   <p class="lead">Get in touch with Solomon Rise &amp; Care Association in Honiara, Solomon Islands.</p>

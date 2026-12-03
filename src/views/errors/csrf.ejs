@@ -1,3 +1,8 @@
+<%#
+  Shown when a staff form's CSRF (cross-site request forgery) token is missing or wrong.
+  requireCsrf() in src/middleware/auth.js renders it. The token proves the form came from our own
+  site, so a malicious page can't make a signed-in staff member submit changes.
+-%>
 <section class="wrap wrap--narrow">
   <h1>We couldn't verify that form</h1>
   <p class="lead">The form's security check didn't match. This can happen if cookies are turned off or the page was open for a long time. Nothing was changed.</p>

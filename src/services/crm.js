@@ -8,6 +8,7 @@ const { isOverdueInquiry } = require("./businessDays");
 const PAGE_SIZE = 25;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// Factory that returns the CRM functions bound to one database connection. `now` can be faked in tests.
 function createCrm({ db, now = () => Date.now() }) {
   const listStatuses = () => db("crm_status").select("status_id", "status_name").orderBy("sort_order");
   const listTypes = () => db("inquiry_type").select("inquiry_type_id", "type_name").orderBy("inquiry_type_id");
@@ -25,6 +26,8 @@ function createCrm({ db, now = () => Date.now() }) {
     return { statuses, types, pillars, staff };
   }
 
+  // Builds the shared Knex query behind both the inquiry list and the CSV export, applying each filter
+  // only when it is a valid number (or a known keyword like "spam" / "unassigned").
   function buildInquiryQuery({ status = "", type = "", pillar = "", owner = "", overdue = false }) {
     const q = db("inquiry as i")
       .join("contact as c", "c.contact_id", "i.contact_id")
@@ -52,6 +55,7 @@ function createCrm({ db, now = () => Date.now() }) {
     return q;
   }
 
+  // One page (25 rows) of inquiries plus the total count for the pager.
   async function listInquiries({ status = "", type = "", pillar = "", owner = "", overdue = false, page = 1 } = {}) {
     const q = buildInquiryQuery({ status, type, pillar, owner, overdue });
     const cols = [
@@ -82,6 +86,7 @@ function createCrm({ db, now = () => Date.now() }) {
     return { rows, page: p, pages, total };
   }
 
+  // Every matching inquiry (no paging) for the admin CSV export.
   async function listExportRows({ status = "", type = "", pillar = "", owner = "", overdue = false } = {}) {
     const q = buildInquiryQuery({ status, type, pillar, owner, overdue });
     const rows = await q
@@ -99,6 +104,7 @@ function createCrm({ db, now = () => Date.now() }) {
     return overdue ? out.filter((r) => r.isOverdue) : out;
   }
 
+  // Everything the inquiry detail page needs: contact, message, pillars, notes, extra contacts, emails.
   async function getInquiry(id) {
     const inquiry = await db("inquiry as i")
       .join("contact as c", "c.contact_id", "i.contact_id")
@@ -141,6 +147,7 @@ function createCrm({ db, now = () => Date.now() }) {
     };
   }
 
+  // Each change below runs in a transaction and writes an audit_log row with who did it.
   async function setStatus(actorId, inquiryId, statusId) {
     return db.transaction(async (trx) => {
       const row = await trx("inquiry as i").join("contact as c", "c.contact_id", "i.contact_id").join("crm_status as s", "s.status_id", "c.status_id")
@@ -154,6 +161,7 @@ function createCrm({ db, now = () => Date.now() }) {
     });
   }
 
+  // Assigns a staff owner (or clears it). The route then emails the new owner.
   async function setOwner(actorId, inquiryId, ownerUserIdRaw) {
     const raw = String(ownerUserIdRaw || "").trim();
     const ownerId = raw === "" ? null : Number(raw);
@@ -185,6 +193,7 @@ function createCrm({ db, now = () => Date.now() }) {
     });
   }
 
+  // Internal staff note on the contact (never shown to the public).
   async function addNote(actorId, inquiryId, textRaw) {
     const noteText = String(textRaw || "").replace(/\r\n?/g, "\n").trim();
     if (!noteText || noteText.length > 4000) return { ok: false, error: "Enter a note (1 to 4,000 characters)." };
@@ -211,6 +220,7 @@ function createCrm({ db, now = () => Date.now() }) {
     });
   }
 
+  // Extra person at the same organization. Validated here, numbered per contact, then audited.
   async function addAdditionalContact(actorId, inquiryId, { firstName, lastName, email, phone, roleTitle }) {
     const first = String(firstName || "").trim();
     const last = String(lastName || "").trim();
