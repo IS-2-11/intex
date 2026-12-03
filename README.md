@@ -136,6 +136,27 @@ two-step sign in already on, and prints each account's MFA key once. Put the ema
 submission (never in the repo). Each TA adds the keys to their own authenticator app, so any number of TAs can
 sign in and nobody is locked out by whoever scanned first. Running it again replaces the password and keys.
 
+### Sample CRM data
+
+`scripts/crm-sample.js` adds an invented set of CRM records so the inquiry screens have something to show:
+15 fictional organizations, 30 contacts, 34 inquiries over the last ~90 days (7 still unanswered, 3 spam),
+36 staff notes and 6 additional contacts. Every sample email is `name+sample@example.com`, which is also how
+`remove` finds them; no organization is a public partner and no email is sent. Owners and note authors are
+the database's active admin/editor staff. Needs the team's OK before running against production.
+
+```bash
+node scripts/crm-sample.js status   # count the sample records (same DB_* settings as the app)
+node scripts/crm-sample.js load     # add them; refuses if they are already there
+node scripts/crm-sample.js remove   # delete every sample record again
+```
+
+The production database is only reachable from inside AWS, so run it on the Beanstalk instance through
+Session Manager, from `/var/app/current`, with the running app's own settings (nothing is printed):
+
+```bash
+PID=$(pgrep -f "node server.js" | head -1); NODE=$(command -v node); sudo xargs -0 -a /proc/$PID/environ sh -c 'exec env -i "$@" '"$NODE"' scripts/crm-sample.js status' _
+```
+
 ## Field app (offline-first PWA at /field)
 
 Field staff record visits, numbers, GPS and photos on a phone with poor internet. It is plain
@@ -217,7 +238,7 @@ src/services          database work, email (email.js, emailTemplates.js, mailer.
 src/validation        form rules
 src/views, public     pages, styles, small script, fonts and images
 db/                   schema.sql, seed.sql, demo-seed.sql, RDS certificate bundle
-scripts/              dev-local.js, dev-code.js, create-admin.js, create-grader-accounts.js
+scripts/              dev-local.js, dev-code.js, create-admin.js, create-grader-accounts.js, crm-sample.js
 tests/                automated tests
 infra/                AWS templates and the old hosting test page
 ```
