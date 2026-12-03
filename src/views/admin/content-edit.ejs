@@ -1,5 +1,5 @@
 <section class="wrap">
-  <p><a href="/admin/content">Back to site content</a></p>
+  <%- include('../partials/back-link', { href: '/admin/content', label: 'Site content' }) %>
   <h1>Edit page: <code><%= slug %></code></h1>
   <% if (error) { %><div class="alert" role="alert"><p><%= error %></p></div><% } %>
   <% if (notice) { %><div class="notice" role="status"><p><%= notice %></p></div><% } %>

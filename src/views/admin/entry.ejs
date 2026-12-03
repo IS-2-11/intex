@@ -1,6 +1,9 @@
 <section class="wrap">
-  <p><a href="/admin/review">Back to review queue</a></p>
-  <h1><%= entry.type_name %> <span class="record-id">#<%= entry.entry_id %></span></h1>
+  <%- include('../partials/back-link', { href: '/admin/review', label: 'Review queue' }) %>
+  <div class="title-row">
+    <h1><%= entry.type_name %> <span class="record-id">#<%= entry.entry_id %></span></h1>
+    <% if (canEdit) { %><a class="action-link" href="/admin/entries/<%= entry.entry_id %>/edit"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="20" height="20"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-4-4L4 16v4zM13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Edit<span class="sr-only"> this entry</span></a><% } %>
+  </div>
   <% if (error) { %><div class="alert" role="alert"><p><%= error %></p></div><% } %>
   <% if (notice) { %><div class="notice" role="status"><p><%= notice %></p></div><% } %>
   <p><span class="status-label"><%= entry.status_name %></span>
@@ -57,5 +60,4 @@
       </div>
     </form>
   <% } %>
-  <% if (canEdit) { %><p><a href="/admin/entries/<%= entry.entry_id %>/edit">Edit this entry</a></p><% } %>
 </section>

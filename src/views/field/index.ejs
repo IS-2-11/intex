@@ -57,9 +57,14 @@
       <button type="button" id="back" class="linkbtn">Back to my reports</button>
       <h2 id="form-h" tabindex="-1">New field report</h2>
       <div id="errors" class="errors" role="alert" tabindex="-1" hidden></div>
+      <div id="fix-note" class="fix-note" hidden>
+        <p class="fix-note__h">The office asked for changes</p>
+        <p id="fix-note-text" class="review-note"></p>
+        <p class="hint">Fix what they asked, then tap Resend to office. The kind of report and the place stay as they were. Photos you already sent stay with the report.</p>
+      </div>
 
       <form id="entry-form" novalidate autocomplete="off">
-        <fieldset class="step">
+        <fieldset class="step" id="step-type">
           <legend>Report type</legend>
           <div id="type-choices" class="choices"></div>
         </fieldset>
@@ -89,7 +94,7 @@
 
         <fieldset class="step">
           <legend>Photos</legend>
-          <p class="hint">Up to 5 photos. They are made smaller on your phone to save data.</p>
+          <p class="hint" id="photo-hint">Up to 5 photos. They are made smaller on your phone to save data.</p>
           <div class="row">
             <button type="button" id="photo-camera" class="btn btn--ghost">Take photo</button>
             <button type="button" id="photo-gallery" class="btn btn--ghost">Choose photo</button>
@@ -110,7 +115,7 @@
         <div class="actions">
           <div class="row">
             <button type="button" id="save-draft" class="btn btn--ghost">Save draft</button>
-            <button type="submit" class="btn btn--big">Submit report</button>
+            <button type="submit" id="submit-btn" class="btn btn--big">Submit report</button>
           </div>
           <p id="autosave" class="hint" role="status">Your draft saves as you type, or tap Save draft to keep an incomplete report for later.</p>
         </div>

@@ -4,8 +4,8 @@
     <p>Only approved entries count toward public results.</p>
   </div>
   <% if (saved) { %><div class="notice" role="status"><p>Saved as <%= saved.toLowerCase() %>.</p></div><% } %>
-  <nav class="review-tabs" aria-label="Review status">
-    <% Object.entries(tabs).forEach(([key, label]) => { %><a href="/admin/review?tab=<%= key %>"<%- key === tab ? ' aria-current="page"' : '' %>><%= label %> (<%= counts[key] %>)</a><% }) %>
+  <nav class="status-tabs" aria-label="Review status">
+    <% Object.entries(tabs).forEach(([key, label]) => { %><a class="status-tab status-tab--<%= key %>" href="/admin/review?tab=<%= key %>"<%- key === tab ? ' aria-current="page"' : '' %>><span class="status-dot" aria-hidden="true"></span><%= label %> <span class="status-tab__count"><span class="sr-only">(</span><%= counts[key] %><span class="sr-only">)</span></span></a><% }) %>
   </nav>
   <%- include('../partials/entry-table', { rows, empty: tab === 'pending' ? 'Nothing is waiting for review.' : 'Nothing to show.' }) %>
   <nav class="pager" aria-label="Pages">
