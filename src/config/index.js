@@ -61,9 +61,11 @@ function loadConfig(env = process.env) {
   }
 
   // ---- email (E-01) ----
-  // EMAIL_ENABLED=true sends through Amazon SES in production (instance role, no keys) and uses the
-  // log transport elsewhere. EMAIL_FROM must be the SES-verified address the IAM policy allows. The
-  // From domain has no mailbox, so replies go to EMAIL_REPLY_TO.
+  // EMAIL_ENABLED=true sends through SMTP when SMTP_USER + SMTP_PASS are both set (e.g., Gmail
+  // App Password for live demo delivery to arbitrary judges/visitors without waiting on an AWS SES
+  // Support case), or Amazon SES in production (instance role, no keys) otherwise. Development and
+  // tests use the log transport. EMAIL_FROM stays the SES address; SMTP_FROM defaults to the SMTP
+  // sender so Gmail SPF/DKIM/DMARC align cleanly.
   const emailEnabled = String(env.EMAIL_ENABLED || "false").toLowerCase() === "true";
   const emailAddr = (name) => {
     const v = (env[name] || "").trim();
@@ -73,8 +75,16 @@ function loadConfig(env = process.env) {
   const emailFrom = emailAddr("EMAIL_FROM");
   const emailReplyTo = emailAddr("EMAIL_REPLY_TO");
   const staffAlertEmail = emailAddr("STAFF_ALERT_EMAIL");
+  const smtpUser = emailAddr("SMTP_USER");
+  const smtpPass = String(env.SMTP_PASS || "").trim();
+  if (Boolean(smtpUser) !== Boolean(smtpPass)) problems.push("SMTP_USER and SMTP_PASS must both be set together");
+  const smtpHost = (env.SMTP_HOST || "smtp.gmail.com").trim();
+  const smtpPort = Number(env.SMTP_PORT || 465);
+  if (!Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65535) problems.push("SMTP_PORT must be a number from 1 to 65535");
+  const smtpFrom = String(env.SMTP_FROM || (smtpUser ? `Solomon Rise & Care Association <${smtpUser}>` : "")).replace(/[\r\n]+/g, " ").trim();
   if (emailEnabled && isProduction && !emailFrom) problems.push("EMAIL_FROM is required when EMAIL_ENABLED=true");
   if (emailEnabled && isProduction && !emailReplyTo) problems.push("EMAIL_REPLY_TO is required when EMAIL_ENABLED=true (the From domain has no mailbox)");
+  const hasSmtp = Boolean(smtpUser && smtpPass);
   const publicBaseUrl = (env.PUBLIC_BASE_URL || (isProduction ? "https://solomonrise.2-11.is404.net" : `http://localhost:${port}`)).replace(/\/+$/, "");
   if (!/^https?:\/\/[^\s]+$/.test(publicBaseUrl)) problems.push("PUBLIC_BASE_URL must be an http(s) URL");
 
@@ -114,12 +124,21 @@ function loadConfig(env = process.env) {
     bcryptCost: 12,
     email: {
       enabled: emailEnabled,
-      useSes: emailEnabled && isProduction, // everywhere else the log transport is used
+      useSmtp: emailEnabled && isProduction && hasSmtp,
+      useSes: emailEnabled && isProduction && !hasSmtp, // fallback when SMTP_USER/SMTP_PASS are not configured
       from: emailFrom || "no-reply@example.com",
       replyTo: emailReplyTo,
       staffAlertEmail,
       region: env.AWS_REGION || env.AWS_DEFAULT_REGION || "us-east-2",
       baseUrl: publicBaseUrl,
+      smtp: hasSmtp ? {
+        host: smtpHost,
+        port: smtpPort,
+        secure: smtpPort === 465,
+        user: smtpUser,
+        pass: smtpPass,
+        from: smtpFrom,
+      } : null,
     },
     ai: {
       provider: aiProvider,
