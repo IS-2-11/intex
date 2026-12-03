@@ -82,6 +82,12 @@ const TABLES = {
       { name: "program_id", label: "Program", type: "fk", required: true, table: "program", valueCol: "program_id", labelCol: "program_name" },
       { name: "status", label: "Status", type: "select", required: true, options: ["draft", "published", "withdrawn"] },
     ],
+    // Many-to-many link saved to story_consent. The public story pages only show a story with at
+    // least one linked consent that is not withdrawn, so publishing requires one.
+    consentLinks: {
+      name: "consent_ids",
+      label: "Consent records for people in this story (publishing needs at least one active consent)",
+    },
   },
   document: {
     label: "Accountability Documents",
@@ -331,6 +337,40 @@ function validateTableRules(tableName, data) {
   }
 }
 
+function parseConsentIds(body) {
+  const raw = body.consent_ids;
+  const list = raw === undefined || raw === null || raw === "" ? [] : Array.isArray(raw) ? raw : [raw];
+  const ids = [];
+  for (const v of list) {
+    if (!/^\d{1,9}$/.test(String(v))) throw new ValidationError("Choose consent records from the list.");
+    ids.push(Number(v));
+  }
+  return [...new Set(ids)];
+}
+
+// Checks the chosen consents exist, and that a published story has at least one that is active.
+async function validateConsentLinks(db, data, consentIds) {
+  const found = consentIds.length
+    ? await db("consent").whereIn("consent_id", consentIds).select("consent_id", "withdrawn_at")
+    : [];
+  if (found.length !== consentIds.length) throw new ValidationError("One of the chosen consent records was not found.");
+  if (data.status !== "published") return;
+  // Mirrors the public story pages: any withdrawn consent hides the story, so it can't be published.
+  if (found.some((c) => c.withdrawn_at)) {
+    throw new ValidationError("A published story can't be linked to a withdrawn consent. Untick it, or save the story as a draft.");
+  }
+  if (!found.length) {
+    throw new ValidationError("A published story needs at least one consent record that has not been withdrawn. Record consent under Consent first, then link it here.");
+  }
+}
+
+async function saveConsentLinks(trx, storyId, consentIds) {
+  await trx("story_consent").where({ story_id: storyId }).del();
+  if (consentIds.length) {
+    await trx("story_consent").insert(consentIds.map((consentId) => ({ story_id: storyId, consent_id: consentId })));
+  }
+}
+
 function friendlyPgError(err) {
   if (err?.code === "23505") return "A record with that unique value already exists.";
   if (err?.code === "23503") return "Cannot save or delete because another record depends on this value (or a selected reference was not found).";
@@ -351,23 +391,37 @@ function createDataEditor({ db }) {
         })
     );
     const rows = await db(tableName).orderBy(def.pk, "desc").limit(100);
-    return { tableName, def, fkLookups, rows };
+    let consentOptions = [];
+    const consentLinks = {};
+    if (def.consentLinks) {
+      consentOptions = await db("consent")
+        .orderBy("person_last").orderBy("person_first").orderBy("consent_id")
+        .select("consent_id", "person_first", "person_last", "consent_method", "consented_at", "withdrawn_at");
+      const links = rows.length
+        ? await db("story_consent").whereIn("story_id", rows.map((r) => r[def.pk])).select("story_id", "consent_id")
+        : [];
+      for (const l of links) (consentLinks[l.story_id] ||= []).push(l.consent_id);
+    }
+    return { tableName, def, fkLookups, rows, consentOptions, consentLinks };
   }
 
   async function createRow(actorId, tableName, body, { canPublish }) {
     const def = getTableDef(tableName);
     if (!def) return { ok: false, notFound: true };
     const data = coerceBody(def, body);
+    const consentIds = def.consentLinks ? parseConsentIds(body) : null;
     if (tableName === "program") await fillProgramCoords(db, data);
     validateTableRules(tableName, data);
     if (requiresPublishPermission(def, data) && !canPublish) {
       return { ok: false, forbidden: true, error: "Only roles with publish permission can publish records." };
     }
+    if (consentIds) await validateConsentLinks(db, data, consentIds);
     applyLifecycleColumns(tableName, data, actorId);
     try {
       return await db.transaction(async (trx) => {
         const [inserted] = await trx(tableName).insert(data).returning(def.pk);
         const id = inserted[def.pk];
+        if (consentIds) await saveConsentLinks(trx, id, consentIds);
         await audit(trx, {
           userId: actorId,
           action: requiresPublishPermission(def, data) ? "publish" : "create",
@@ -388,17 +442,20 @@ function createDataEditor({ db }) {
     const def = getTableDef(tableName);
     if (!def) return { ok: false, notFound: true };
     const data = coerceBody(def, body);
+    const consentIds = def.consentLinks ? parseConsentIds(body) : null;
     if (tableName === "program") await fillProgramCoords(db, data);
     validateTableRules(tableName, data);
     if (requiresPublishPermission(def, data) && !canPublish) {
       return { ok: false, forbidden: true, error: "Only roles with publish permission can publish records." };
     }
+    if (consentIds) await validateConsentLinks(db, data, consentIds);
     applyLifecycleColumns(tableName, data, actorId);
     try {
       return await db.transaction(async (trx) => {
         const existing = await trx(tableName).where({ [def.pk]: id }).first();
         if (!existing) return { ok: false, notFound: true };
         await trx(tableName).where({ [def.pk]: id }).update(data);
+        if (consentIds) await saveConsentLinks(trx, id, consentIds);
         await audit(trx, {
           userId: actorId,
           action: requiresPublishPermission(def, data) ? "publish" : "update",

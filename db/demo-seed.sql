@@ -166,6 +166,29 @@ JOIN staff_user u ON lower(u.email) = 'editor@example.com'
 WHERE NOT EXISTS (SELECT 1 FROM story s WHERE s.story_title = v.title);
 
 -- ---------------------------------------------------------------------------------------------
+-- Consent for the demo stories (fake people). The public story pages only show a story linked to
+-- at least one consent that has not been withdrawn, so the published demo story gets one.
+-- ---------------------------------------------------------------------------------------------
+INSERT INTO consent (person_first, person_last, consent_method, recorded_by_user_id, consented_at)
+SELECT v.first_name, v.last_name, v.method, u.user_id, now() - interval '12 days'
+FROM (VALUES
+  ('Demo', 'Parent',   'signed paper'),
+  ('Demo', 'Producer', 'verbal')
+) AS v(first_name, last_name, method)
+JOIN staff_user u ON lower(u.email) = 'field@example.com'
+WHERE NOT EXISTS (SELECT 1 FROM consent c WHERE c.person_first = v.first_name AND c.person_last = v.last_name);
+
+INSERT INTO story_consent (story_id, consent_id)
+SELECT s.story_id, c.consent_id
+FROM (VALUES
+  ('Bedtime stories, fake edition (demo)', 'Parent'),
+  ('The first press day (demo)',           'Producer')
+) AS v(title, person_last)
+JOIN story s ON s.story_title = v.title
+JOIN consent c ON c.person_first = 'Demo' AND c.person_last = v.person_last
+ON CONFLICT DO NOTHING;
+
+-- ---------------------------------------------------------------------------------------------
 -- Public team profiles (fake people; not linked to staff_user)
 -- ---------------------------------------------------------------------------------------------
 INSERT INTO team_member (first_name, last_name, role_title, member_group, bio, is_public_contact, contact_topics, public_email, sort_order)
