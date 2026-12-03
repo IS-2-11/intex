@@ -1,6 +1,8 @@
 // E-01: sending email. A "transport" is any object with  async send({ to, subject, text, html, replyTo })
-// that resolves to { messageId } or throws. Two are provided:
-//   - SES adapter (production, EMAIL_ENABLED=true): Amazon SES v2 over the instance role (no keys).
+// that resolves to { messageId } or throws. Three are provided:
+//   - SMTP adapter (production, EMAIL_ENABLED=true + SMTP_USER/SMTP_PASS): nodemailer over TLS (used
+//     with a dedicated Gmail App Password so any visitor/judge receives real email outside SES sandbox).
+//   - SES adapter (production, EMAIL_ENABLED=true without SMTP): Amazon SES v2 over the instance role.
 //   - log adapter (development, tests, or email disabled): keeps sends in memory and prints a ONE-LINE
 //     summary with a masked address. It never prints a subject, a body or a full address.
 // Nothing in this file ever logs message content or a full address.
@@ -70,6 +72,35 @@ function createSesTransport({ region, from, feedbackAddress, client }) {
   };
 }
 
+// Sends via SMTP (configured with a dedicated Gmail App Password in production when SES sandbox
+// would otherwise block unverified judges/visitors). Never logs credentials, bodies, or addresses.
+function createSmtpTransport({ host, port, secure, user, pass, from, transporter }) {
+  let smtp = transporter;
+  return {
+    name: "smtp",
+    async send({ to, subject, text, html, replyTo }) {
+      if (!smtp) {
+        const nodemailer = require("nodemailer"); // loaded only when SMTP sending is active
+        smtp = nodemailer.createTransport({
+          host,
+          port,
+          secure,
+          auth: { user, pass },
+        });
+      }
+      const out = await smtp.sendMail({
+        from,
+        to,
+        replyTo: replyTo || undefined,
+        subject: cleanHeader(subject),
+        text,
+        html,
+      });
+      return { messageId: out?.messageId };
+    },
+  };
+}
+
 function createLogTransport({ logger = console.log, keep = 200 } = {}) {
   const sent = []; // in memory only; tests and local development can inspect it
   return {
@@ -86,8 +117,9 @@ function createLogTransport({ logger = console.log, keep = 200 } = {}) {
 
 function createTransport(config, { logger } = {}) {
   const e = config.email;
+  if (e.useSmtp && e.smtp) return createSmtpTransport(e.smtp);
   if (e.useSes) return createSesTransport({ region: e.region, from: e.from, feedbackAddress: e.staffAlertEmail });
   return createLogTransport({ logger: logger || (config.isTest ? () => {} : console.log) });
 }
 
-module.exports = { maskAddress, cleanHeader, escapeHtml, safeFirstName, isSandboxRejection, isPermanentError, createSesTransport, createLogTransport, createTransport };
+module.exports = { maskAddress, cleanHeader, escapeHtml, safeFirstName, isSandboxRejection, isPermanentError, createSesTransport, createSmtpTransport, createLogTransport, createTransport };

@@ -11,7 +11,7 @@ const { makeTestApp, extractToken } = require("./helpers/app");
 const { createPasswords } = require("../src/services/passwords");
 const { createMailer } = require("../src/services/mailer");
 const { saveInquiry, getFormLookups } = require("../src/services/inquiries");
-const { maskAddress, cleanHeader, safeFirstName, createSesTransport, createLogTransport } = require("../src/services/email");
+const { maskAddress, cleanHeader, safeFirstName, createSesTransport, createSmtpTransport, createLogTransport, createTransport } = require("../src/services/email");
 const templates = require("../src/services/emailTemplates");
 const { loadConfig } = require("../src/config");
 
@@ -116,6 +116,17 @@ test("config: email settings are read, invalid addresses are rejected, productio
   assert.throws(() => loadConfig({ ...prod, EMAIL_ENABLED: "true" }), /EMAIL_FROM is required/);
   const ok = loadConfig({ ...prod, EMAIL_ENABLED: "true", EMAIL_FROM: "no-reply@example.com", EMAIL_REPLY_TO: "team@example.org" });
   assert.equal(ok.email.useSes, true);
+  assert.equal(ok.email.useSmtp, false);
+
+  const smtpOk = loadConfig({ ...prod, EMAIL_ENABLED: "true", EMAIL_FROM: "no-reply@example.com", EMAIL_REPLY_TO: "team@example.org", SMTP_USER: "solomonrisecare@gmail.com", SMTP_PASS: "abcd efgh ijkl mnop" });
+  assert.equal(smtpOk.email.useSmtp, true);
+  assert.equal(smtpOk.email.useSes, false);
+  assert.equal(smtpOk.email.smtp.host, "smtp.gmail.com");
+  assert.equal(smtpOk.email.smtp.port, 465);
+  assert.equal(smtpOk.email.smtp.secure, true);
+  assert.equal(smtpOk.email.smtp.from, "Solomon Rise & Care Association <solomonrisecare@gmail.com>");
+  assert.throws(() => loadConfig({ ...prod, SMTP_USER: "solomonrisecare@gmail.com" }), /SMTP_USER and SMTP_PASS/);
+  assert.throws(() => loadConfig({ ...prod, SMTP_PASS: "secret-app-pw" }), /SMTP_USER and SMTP_PASS/);
 });
 
 test("SES adapter sends Simple content with Reply-To, feedback address and a one-line subject", async () => {
@@ -131,6 +142,29 @@ test("SES adapter sends Simple content with Reply-To, feedback address and a one
   assert.ok(!/[\r\n]/.test(i.Content.Simple.Subject.Data));
   assert.equal(i.Content.Simple.Body.Text.Data, "t");
   assert.equal(i.Content.Simple.Body.Html.Data, "<p>h</p>");
+});
+
+test("SMTP adapter sends via injected transporter with cleaned headers; createTransport chooses smtp over ses", async () => {
+  const sent = [];
+  const smtp = createSmtpTransport({
+    host: "smtp.gmail.com",
+    port: 465,
+    secure: true,
+    user: "solomonrisecare@gmail.com",
+    pass: "app-pass",
+    from: "Solomon Rise & Care Association <solomonrisecare@gmail.com>",
+    transporter: { sendMail: async (msg) => (sent.push(msg), { messageId: "smtp-1" }) },
+  });
+  const res = await smtp.send({ to: "judge@example.org", subject: "Reply\r\nInject: bad", text: "hi", html: "<p>hi</p>", replyTo: "team@example.org" });
+  assert.equal(res.messageId, "smtp-1");
+  assert.equal(sent[0].from, "Solomon Rise & Care Association <solomonrisecare@gmail.com>");
+  assert.equal(sent[0].to, "judge@example.org");
+  assert.equal(sent[0].replyTo, "team@example.org");
+  assert.ok(!/[\r\n]/.test(sent[0].subject));
+
+  assert.equal(createTransport({ isTest: true, email: { useSmtp: true, useSes: false, smtp: { host: "h", port: 465, secure: true, user: "u", pass: "p", from: "f" } } }).name, "smtp");
+  assert.equal(createTransport({ isTest: true, email: { useSmtp: false, useSes: true, region: "us-east-2", from: "f", staffAlertEmail: "s" } }).name, "ses");
+  assert.equal(createTransport({ isTest: true, email: { useSmtp: false, useSes: false } }).name, "log");
 });
 
 // ---------- outbox ----------
