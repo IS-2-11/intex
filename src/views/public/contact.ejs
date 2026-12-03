@@ -7,7 +7,7 @@
     <ul class="grid grid--three card-list">
       <% contacts.forEach((c) => { %>
         <li class="card">
-          <% if (!(typeof dataSaver !== "undefined" && dataSaver) && /^\/assets\/[a-z0-9_-]+\.(webp|jpe?g|png)$/i.test(c.photo_path)) { %>
+          <% if (/^\/assets\/[a-z0-9_-]+\.(webp|jpe?g|png)$/i.test(c.photo_path)) { %>
             <img class="contact-portrait" src="<%= c.photo_path %>" alt="" width="96" height="96" loading="lazy">
           <% } %>
           <h3><%= c.first_name %> <%= c.last_name %></h3>
