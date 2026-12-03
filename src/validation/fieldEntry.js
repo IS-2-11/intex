@@ -67,33 +67,9 @@ function validateEntry(body, lookups, nowMs = Date.now()) {
     v.device_created_at = new Date(Math.min(Date.parse(body.device_created_at), nowMs));
   } else bad("device_created_at", "device_created_at must be a date and time.");
 
-  // ---- metrics ----
-  v.metrics = [];
-  if (body.metrics === undefined) body.metrics = [];
-  if (!Array.isArray(body.metrics) || body.metrics.length > 20) bad("metrics", "metrics must be a list.");
-  else {
-    const seen = new Set();
-    const allowedNames = entryType ? ENTRY_TYPE_METRICS[entryType.name] : undefined;
-    body.metrics.forEach((m, i) => {
-      const f = `metrics[${i}]`;
-      const type = isObj(m) && isInt(m.metric_type_id) ? lookups.metricTypes.get(m.metric_type_id) : null;
-      if (!type) return bad(f, "Unknown number type.");
-      if (seen.has(m.metric_type_id)) return bad(f, "The same number was sent twice.");
-      seen.add(m.metric_type_id);
-      if (allowedNames && !allowedNames.includes(type.name)) return bad(f, `${type.name} does not belong to this kind of entry.`);
-      if (typeof m.value !== "number" || !Number.isFinite(m.value) || m.value < 0) return bad(f, "Numbers must be 0 or more.");
-      if (m.value > MAX_METRIC) return bad(f, "That number is too big.");
-      v.metrics.push({ metric_type_id: m.metric_type_id, metric_value: Math.round(m.value * 100) / 100 });
-    });
-    if (allowedNames && allowedNames.length && !v.metrics.length && !errors.some((e) => e.field.startsWith("metrics"))) {
-      bad("metrics", "Add at least one number for this kind of entry.");
-    }
-  }
-
-  // ---- note ----
-  if (body.note === undefined || body.note === null || body.note === "") v.note = null;
-  else if (typeof body.note !== "string" || body.note.trim().length > 2000) bad("note", "The note is too long (2000 letters at most).");
-  else v.note = body.note.trim() || null;
+  // ---- metrics and note ----
+  v.metrics = checkMetrics(body.metrics, entryType ? entryType.name : null, lookups, bad);
+  v.note = checkNote(body.note, bad);
 
   // ---- location: GPS only if accurate enough, otherwise the program's place plus the reason ----
   const loc = body.location;
@@ -134,6 +110,76 @@ function validateEntry(body, lookups, nowMs = Date.now()) {
     else bad("base_version", "base_version must be a whole number.");
   }
 
+  return errors.length ? { valid: false, errors } : { valid: true, value: v };
+}
+
+// Numbers for an entry of type `typeName` (null = type unknown: no per-type rule). Shared by a new
+// entry and a resent one, so both follow exactly the same rules.
+function checkMetrics(list, typeName, lookups, bad) {
+  const out = [];
+  if (list === undefined) list = [];
+  if (!Array.isArray(list) || list.length > 20) { bad("metrics", "metrics must be a list."); return out; }
+  const seen = new Set();
+  const allowedNames = typeName ? ENTRY_TYPE_METRICS[typeName] : undefined;
+  let failed = false;
+  list.forEach((m, i) => {
+    const f = `metrics[${i}]`;
+    const fail = (msg) => { failed = true; bad(f, msg); };
+    const type = isObj(m) && isInt(m.metric_type_id) ? lookups.metricTypes.get(m.metric_type_id) : null;
+    if (!type) return fail("Unknown number type.");
+    if (seen.has(m.metric_type_id)) return fail("The same number was sent twice.");
+    seen.add(m.metric_type_id);
+    if (allowedNames && !allowedNames.includes(type.name)) return fail(`${type.name} does not belong to this kind of entry.`);
+    if (typeof m.value !== "number" || !Number.isFinite(m.value) || m.value < 0) return fail("Numbers must be 0 or more.");
+    if (m.value > MAX_METRIC) return fail("That number is too big.");
+    out.push({ metric_type_id: m.metric_type_id, metric_value: Math.round(m.value * 100) / 100 });
+  });
+  if (allowedNames && allowedNames.length && !out.length && !failed) bad("metrics", "Add at least one number for this kind of entry.");
+  return out;
+}
+
+function checkNote(note, bad) {
+  if (note === undefined || note === null || note === "") return null;
+  if (typeof note !== "string" || note.trim().length > 2000) { bad("note", "The note is too long (2000 letters at most)."); return null; }
+  return note.trim() || null;
+}
+
+// A field worker's fix for an entry the office marked "Needs update". The kind of entry and the
+// place stay as they were; the worker may change the project, date, numbers and note, and add
+// photos (up to MAX_PHOTOS in total). `entry` = { type_name, photo_count } from the database.
+function validateResubmit(body, lookups, entry, nowMs = Date.now()) {
+  const errors = [];
+  const bad = (field, message) => errors.push({ field, message });
+  if (!isObj(body)) return { valid: false, errors: [{ field: "body", message: "Send the fix as JSON." }] };
+  const v = {};
+
+  if (typeof body.resubmit_id === "string" && UUID_RE.test(body.resubmit_id)) v.resubmit_id = body.resubmit_id.toLowerCase();
+  else bad("resubmit_id", "resubmit_id must be a UUID.");
+  if (isInt(body.base_version) && body.base_version >= 1) v.base_version = body.base_version;
+  else bad("base_version", "base_version must be a whole number.");
+
+  if (isInt(body.program_id) && lookups.programIds.has(body.program_id)) v.program_id = body.program_id;
+  else bad("program_id", "Choose a project or business.");
+
+  if (!validDate(body.entry_date)) bad("entry_date", "Enter a real date.");
+  else if (body.entry_date < "2020-01-01") bad("entry_date", "That date is too long ago.");
+  else if (body.entry_date > latestAllowedDate(nowMs)) bad("entry_date", "The date cannot be in the future.");
+  else v.entry_date = body.entry_date;
+
+  v.metrics = checkMetrics(body.metrics, entry.type_name, lookups, bad);
+  v.note = checkNote(body.note, bad);
+
+  v.photos = [];
+  const room = Math.max(0, MAX_PHOTOS - (entry.photo_count || 0));
+  if (body.photos === undefined) body.photos = [];
+  if (!Array.isArray(body.photos) || body.photos.length > room) bad("photos", `An entry can have ${MAX_PHOTOS} photos at most (${room} more for this one).`);
+  else {
+    const seen = new Set();
+    body.photos.forEach((p, i) => {
+      const photo = validatePhoto(p, i, seen, bad, nowMs);
+      if (photo) v.photos.push(photo);
+    });
+  }
   return errors.length ? { valid: false, errors } : { valid: true, value: v };
 }
 
@@ -196,4 +242,4 @@ function validatePhoto(p, i, seen, bad, nowMs) {
   };
 }
 
-module.exports = { validateEntry, validDate, latestAllowedDate, MAX_METRIC, UUID_RE, ENTRY_TYPE_METRICS, MAX_PHOTO_BYTES, MAX_PHOTOS, PHOTO_MIMES };
+module.exports = { validateEntry, validateResubmit, validDate, latestAllowedDate, MAX_METRIC, UUID_RE, ENTRY_TYPE_METRICS, MAX_PHOTO_BYTES, MAX_PHOTOS, PHOTO_MIMES };

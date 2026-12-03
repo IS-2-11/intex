@@ -1,3 +1,10 @@
+<%#
+  Staff workspace home / dashboard (GET /admin in src/routes/admin.js).
+  Shows program impact and inquiry counts from getStaffDashboard() (src/services/metrics.js) and
+  a set of action cards. The card list is built from the user's role: admins/editors see actions,
+  viewers see read-only wording, and only admins see Staff & access and the Activity log.
+  It also warns when there is only one active admin, so nobody gets locked out of MFA resets.
+-%>
 <%
   // Viewers can only read, so their cards describe what they can see, not actions they can't take.
   const canWrite = user.role_name === 'admin' || user.role_name === 'editor';

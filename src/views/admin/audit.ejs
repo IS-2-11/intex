@@ -1,3 +1,8 @@
+<%#
+  Audit log viewer, admin only (GET /admin/audit). Reads the audit_log table written by
+  src/services/audit.js, newest first, 50 per page. `details` is JSON; we show the event name next
+  to the action and the remaining keys in the last column. Passwords and codes are never logged.
+-%>
 <section class="wrap">
   <h1>Audit log</h1>
   <p>Newest first. <%= total %> entries. Passwords and codes are never recorded.</p>

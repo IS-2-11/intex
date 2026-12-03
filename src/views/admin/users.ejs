@@ -1,8 +1,17 @@
+<%#
+  Staff user management, admin only (src/routes/admin.js -> src/services/users.js).
+  Admins can add users, change roles, deactivate/reactivate, reset two-step sign in and issue a
+  temporary password. A new temporary password is shown ONCE here and never stored in plain
+  text (only its bcrypt hash). Every action is a separate POST form with its own CSRF token and is
+  written to the audit log. The visually hidden (.hp) text gives screen readers the user's name
+  on each button.
+-%>
 <section class="wrap">
   <h1>Staff users</h1>
   <% if (adminStatus.warn) { %><div class="alert" role="alert"><p>Only <%= adminStatus.activeAdmins %> active admin. Keep at least 2 so one can reset the other's sign-in.</p></div><% } %>
   <% if (error) { %><div class="alert" role="alert"><p><%= error %></p></div><% } %>
   <% if (notice) { %><div class="notice" role="status"><p><%= notice %></p></div><% } %>
+  <%# One-time display of a new temporary password; it is not stored anywhere in plain text. -%>
   <% if (created) { %>
     <div class="notice" role="status">
       <h2><%= created.reset ? 'New temporary password' : 'User created' %></h2>

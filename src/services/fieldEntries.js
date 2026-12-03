@@ -8,6 +8,7 @@
 
 const { photoKey } = require("./photoStorage");
 const { ENTRY_TYPE_METRICS } = require("../validation/fieldEntry");
+const { audit } = require("./audit");
 
 class ApiError extends Error {
   constructor(status, code, message) {
@@ -111,26 +112,80 @@ async function saveFieldEntry(db, user, v, now = new Date()) {
     const entryId = inserted[0].entry_id;
     if (v.metrics.length) await trx("entry_metric").insert(v.metrics.map((m) => ({ entry_id: entryId, ...m })));
 
-    for (const p of v.photos) {
-      const rows = await trx("photo")
-        .insert({
-          file_path: photoKey(p.photo_uuid, p.mime, now), entry_id: entryId, photo_uuid: p.photo_uuid, bytes: p.bytes,
-          width_px: p.width_px, height_px: p.height_px, alt_text: p.alt_text, shows_people: p.shows_people,
-          shows_minor: p.shows_minor, upload_status: "queued", taken_at: p.taken_at,
-        })
-        .onConflict("photo_uuid").ignore().returning("photo_id");
-      // A photo id already used by another entry means a buggy or hostile client: refuse the lot.
-      if (!rows.length) throw new ApiError(409, "photo_uuid_in_use", "That photo id is already used.");
-      for (const person of p.people) {
-        const { consented_at: consentedAt, ...fields } = person;
-        const [c] = await trx("consent")
-          .insert({ ...fields, consent_method: p.consent_method, recorded_by_user_id: user.user_id, ...(consentedAt ? { consented_at: consentedAt } : {}) })
-          .returning("consent_id");
-        await trx("photo_consent").insert({ photo_id: rows[0].photo_id, consent_id: c.consent_id });
-      }
-    }
+    await insertPhotos(trx, entryId, v.photos, user, now);
 
     return { created: true, entry_id: entryId, review_status: pending.status_name, version_no: inserted[0].version_no, photos: await photosOfEntry(trx, entryId) };
+  });
+}
+
+// New photo records and their consents for an entry (inside the caller's transaction).
+async function insertPhotos(trx, entryId, photos, user, now) {
+  for (const p of photos) {
+    const rows = await trx("photo")
+      .insert({
+        file_path: photoKey(p.photo_uuid, p.mime, now), entry_id: entryId, photo_uuid: p.photo_uuid, bytes: p.bytes,
+        width_px: p.width_px, height_px: p.height_px, alt_text: p.alt_text, shows_people: p.shows_people,
+        shows_minor: p.shows_minor, upload_status: "queued", taken_at: p.taken_at,
+      })
+      .onConflict("photo_uuid").ignore().returning("photo_id");
+    // A photo id already used by another entry means a buggy or hostile client: refuse the lot.
+    if (!rows.length) throw new ApiError(409, "photo_uuid_in_use", "That photo id is already used.");
+    for (const person of p.people) {
+      const { consented_at: consentedAt, ...fields } = person;
+      const [c] = await trx("consent")
+        .insert({ ...fields, consent_method: p.consent_method, recorded_by_user_id: user.user_id, ...(consentedAt ? { consented_at: consentedAt } : {}) })
+        .returning("consent_id");
+      await trx("photo_consent").insert({ photo_id: rows[0].photo_id, consent_id: c.consent_id });
+    }
+  }
+}
+
+// What the phone needs to resend an entry the office marked "Needs update": the worker's own entry,
+// its kind, and how many photos it already has. null = not this worker's entry (or no such entry).
+function findOwnEntry(db, clientUuid, userId) {
+  return db("field_entry as e")
+    .join("entry_type as t", "t.entry_type_id", "e.entry_type_id")
+    .where({ "e.client_uuid": clientUuid, "e.recorded_by_user_id": userId })
+    .first("e.entry_id", "t.type_name", db.raw("(select count(*)::int from photo p where p.entry_id = e.entry_id) as photo_count"));
+}
+
+// The field worker's fix for a "Needs update" entry. Like the office's edit, the old values are kept
+// in entry_version and the entry goes back to "Pending" for review. Safe to repeat: the phone's
+// resubmit_id is stored in that version, so a retry after a lost answer changes nothing.
+// Returns { status: "resubmitted" | "already", entry_id, review_status, version_no, photos }.
+async function resubmitFieldEntry(db, user, entryId, v, now = new Date()) {
+  return db.transaction(async (trx) => {
+    const old = await trx("field_entry").where({ entry_id: entryId, recorded_by_user_id: user.user_id }).forUpdate()
+      .first("entry_id", "version_no", "program_id", "note", "review_status_id", "review_note", trx.raw("to_char(entry_date, 'YYYY-MM-DD') as entry_date"));
+    if (!old) throw new ApiError(404, "unknown_entry", "That report was not found.");
+    const status = (await trx("review_status").where({ review_status_id: old.review_status_id }).first("status_name")).status_name;
+
+    const repeat = await trx("entry_version").where({ entry_id: entryId, edited_by_user_id: user.user_id })
+      .whereRaw("data_snapshot->>'resubmit_id' = ?", [v.resubmit_id]).first("version_id");
+    if (repeat) return { status: "already", entry_id: entryId, review_status: status, version_no: old.version_no, photos: await photosOfEntry(trx, entryId) };
+
+    if (status !== "Needs update") throw new ApiError(409, "not_needs_update", `The office has not asked for changes to this report (it is ${status.toLowerCase()}).`);
+    if (old.version_no !== v.base_version) throw new ApiError(409, "entry_changed", "The office changed this report after you started your fix. Check the latest version, then try again.");
+
+    const oldMetrics = await trx("entry_metric").where({ entry_id: entryId }).orderBy("metric_type_id").select("metric_type_id", "metric_value");
+    const { max } = await trx("entry_version").where({ entry_id: entryId }).max({ max: "version_num" }).first();
+    await trx("entry_version").insert({
+      entry_id: entryId, version_num: Math.max((max || 0) + 1, old.version_no), edited_by_user_id: user.user_id,
+      data_snapshot: JSON.stringify({
+        program_id: old.program_id, entry_date: old.entry_date, note: old.note, review_status: status, review_note: old.review_note,
+        metrics: oldMetrics, resubmit_id: v.resubmit_id,
+      }),
+    });
+    const pending = await trx("review_status").where({ status_name: "Pending" }).first("review_status_id", "status_name");
+    await trx("field_entry").where({ entry_id: entryId }).update({
+      program_id: v.program_id, entry_date: v.entry_date, note: v.note, version_no: old.version_no + 1,
+      review_status_id: pending.review_status_id, reviewed_by_user_id: null, reviewed_at: null, review_note: null, synced_at: now,
+    });
+    await trx("entry_metric").where({ entry_id: entryId }).del();
+    if (v.metrics.length) await trx("entry_metric").insert(v.metrics.map((m) => ({ entry_id: entryId, ...m })));
+    await insertPhotos(trx, entryId, v.photos, user, now);
+    await audit(trx, { userId: user.user_id, action: "update", tableName: "field_entry", recordId: entryId, details: { event: "entry_resubmitted", from_version: old.version_no, from: status, to: "Pending", new_photos: v.photos.length } });
+    return { status: "resubmitted", entry_id: entryId, review_status: pending.status_name, version_no: old.version_no + 1, photos: await photosOfEntry(trx, entryId) };
   });
 }
 
@@ -153,17 +208,27 @@ async function listMyEntries(db, userId, limit = 100) {
     .where("e.recorded_by_user_id", userId)
     .orderBy("e.entry_id", "desc").limit(limit)
     .select("e.entry_id", "e.client_uuid", db.raw("to_char(e.entry_date, 'YYYY-MM-DD') as entry_date"), "e.synced_at", "e.version_no", "e.review_note", "e.reviewed_at",
-      "p.program_name", "t.type_name", "r.status_name as review_status");
+      "e.program_id", "e.entry_type_id", "e.note", "p.program_name", "t.type_name", "r.status_name as review_status");
   if (!rows.length) return [];
   const counts = await db("photo").whereIn("entry_id", rows.map((r) => r.entry_id)).groupBy("entry_id")
     .select("entry_id", db.raw("count(*)::int as photos"), db.raw("count(*) filter (where upload_status = 'uploaded')::int as photos_uploaded"));
   const byEntry = new Map(counts.map((c) => [c.entry_id, c]));
+  // Entries the office sent back also carry what the phone needs to open them for a fix, so the
+  // worker can do it offline later (the list is kept on the phone).
+  const fixIds = rows.filter((r) => r.review_status === "Needs update").map((r) => r.entry_id);
+  const fixMetrics = fixIds.length ? await db("entry_metric").whereIn("entry_id", fixIds).orderBy("metric_type_id").select("entry_id", "metric_type_id", "metric_value") : [];
   return rows.map((r) => ({
     client_uuid: r.client_uuid, entry_date: r.entry_date,
     program_name: r.program_name, entry_type: r.type_name, review_status: r.review_status,
-    review_note: r.review_note, synced_at: r.synced_at, reviewed_at: r.reviewed_at,
+    review_note: r.review_note, synced_at: r.synced_at, reviewed_at: r.reviewed_at, version_no: r.version_no,
     photos: byEntry.get(r.entry_id)?.photos || 0, photos_uploaded: byEntry.get(r.entry_id)?.photos_uploaded || 0,
+    ...(r.review_status === "Needs update" ? {
+      fix: {
+        program_id: r.program_id, entry_type_id: r.entry_type_id, note: r.note || "",
+        metrics: fixMetrics.filter((m) => m.entry_id === r.entry_id).map((m) => ({ metric_type_id: m.metric_type_id, value: Number(m.metric_value) })),
+      },
+    } : {}),
   }));
 }
 
-module.exports = { ApiError, getFieldLookups, getValidationLookups, lookupsForPhone, saveFieldEntry, findOwnPhoto, markPhotoUploaded, listMyEntries };
+module.exports = { ApiError, getFieldLookups, getValidationLookups, lookupsForPhone, saveFieldEntry, findOwnEntry, resubmitFieldEntry, findOwnPhoto, markPhotoUploaded, listMyEntries };

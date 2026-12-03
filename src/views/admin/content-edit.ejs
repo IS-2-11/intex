@@ -2,7 +2,7 @@
     see exactly what the public sees now versus what will go live (Site Editing Review, Issue 3).
     "Publish live" is the only button that changes the public site. %>
 <section class="wrap">
-  <p><a href="/admin/content">Back to site content</a></p>
+  <%- include('../partials/back-link', { href: '/admin/content', label: 'Site content' }) %>
   <h1>Edit: <%= label %></h1>
   <% if (error) { %><div class="alert" role="alert"><p><%= error %></p></div><% } %>
   <% if (notice) { %><div class="notice" role="status"><p><%= notice %></p></div><% } %>

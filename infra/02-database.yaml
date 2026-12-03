@@ -1,3 +1,7 @@
+# AWS CloudFormation template, stack 2: the PostgreSQL 18 database on Amazon RDS.
+# Private (not reachable from the internet), encrypted at rest, automated daily backups with
+# point-in-time recovery. The master password is generated and kept in AWS Secrets Manager.
+# The app connects as the limited srac_app role (infra/sql/01-roles.sql).
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
   SR&C database (stack 2 of 3) - private, encrypted RDS PostgreSQL with separate admin and app
