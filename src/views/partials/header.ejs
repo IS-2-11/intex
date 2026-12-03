@@ -1,22 +1,24 @@
 <%#
   Site header and top navigation, included by layouts/main.ejs.
-  - Staff pages (staffLayout) show only "Public website" and Sign out; the side menu does the rest.
+  - Staff pages (staffLayout) get a dedicated Staff Portal topbar (clicks stay in /admin, plus a
+    "Public website" link that opens in a new tab and Sign out); the side menu does the rest.
   - Public pages show the main menu with Home / Get involved dropdowns (opened by
     public/js/nav-dropdowns.js; without JavaScript the parent links still work).
   - isCurrent() marks the current page with aria-current="page" for screen readers and styling.
   - Sign out is a POST form with a CSRF token, not a link, so another site can't log staff out.
 -%>
 <% const isCurrent = (href) => currentPath === href || (href !== '/' && currentPath.startsWith(href + '/')); %>
-<header class="site-header">
+<header class="site-header<%= staffLayout ? ' site-header--staff' : '' %>">
   <div class="site-header__inner">
-    <a class="brand" href="/" aria-label="Solomon Rise home">
-      <img src="/assets/SRCA-icon-color-dark.svg" alt="" width="44" height="36">
-      <span>Solomon Rise</span>
-    </a>
     <% if (staffLayout) { %>
-      <nav aria-label="Main navigation">
+      <a class="brand" href="<%= user.role_name === 'field' ? '/field' : '/admin' %>" aria-label="Solomon Rise Staff Portal home">
+        <img src="/assets/SRCA-icon-color-dark.svg" alt="" width="36" height="30">
+        <span>Solomon Rise</span>
+        <span class="staff-badge">Staff Portal</span>
+      </a>
+      <nav aria-label="Staff top navigation">
         <ul class="nav-list">
-          <li><a href="/">Public website</a></li>
+          <li><a href="/" target="_blank" rel="noopener">Public website ↗</a></li>
           <li>
             <form class="inline-form" method="post" action="/logout">
               <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
@@ -28,6 +30,10 @@
     <% } else {
     const universityMenuOpen = isCurrent('/get-involved/universities') || isCurrent('/project-board');
   %>
+      <a class="brand" href="/" aria-label="Solomon Rise home">
+        <img src="/assets/SRCA-icon-color-dark.svg" alt="" width="44" height="36">
+        <span>Solomon Rise</span>
+      </a>
       <nav class="site-header__public-nav" aria-label="Main navigation">
         <ul class="nav-list">
           <li class="nav-dropdown" data-nav-dropdown="home">

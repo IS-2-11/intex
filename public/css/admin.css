@@ -1,0 +1,608 @@
+/*
+ * Staff Portal stylesheet (loaded after site.css only when staffLayout is true).
+ *
+ * Why a separate stylesheet?
+ *   The public website uses an editorial nonprofit rhythm (large serif headings, full-bleed
+ *   brand bands, generous vertical padding). Staff screens (CRM, review queue, content editor,
+ *   users, audit) work better as a calm, compact SaaS workspace modeled on Tabler's layout
+ *   grammar: light cool-slate canvas, crisp 1px borders, compact tables, clear hierarchy, and
+ *   no card-inside-card clutter. Keeping this file separate also leaves /field untouched (~28 KB).
+ */
+
+/* ---------- Workspace canvas & compact header ---------- */
+.staff-layout {
+  background: #f1f5f7;
+  color: var(--ink);
+  font-size: 0.96875rem;
+}
+
+.site-header--staff {
+  background: var(--navy);
+  border-bottom: 1px solid #134462;
+}
+
+.site-header--staff .site-header__inner {
+  max-width: none;
+  padding: 0.42rem clamp(1rem, 3vw, 1.75rem);
+  min-height: 3.35rem;
+}
+
+.site-header--staff .brand {
+  gap: 0.55rem;
+  min-height: 2.35rem;
+  font-size: 1.05rem;
+}
+
+.site-header--staff .brand img {
+  width: 2.1rem;
+  height: auto;
+}
+
+.staff-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.55rem;
+  border: 1px solid #41c9c155;
+  border-radius: 999px;
+  background: #04bdb41f;
+  color: #b7f5ef;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.site-header--staff .nav-list {
+  gap: 0.35rem 0.85rem;
+}
+
+.site-header--staff .nav-list a {
+  min-height: 2.35rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #d7ecf4;
+}
+
+.site-header--staff .nav-list a:hover {
+  color: #fff;
+}
+
+/* ---------- Left sidebar (Staff Portal navigation) ---------- */
+.staff-layout .staff-nav {
+  background: #fff;
+  color: var(--ink);
+  border-bottom: 1px solid #d7e3e9;
+  padding: 0.85rem var(--gutter);
+}
+
+.staff-layout .staff-profile {
+  margin: 0 0 0.85rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid #dfeaef;
+  border-radius: 0.6rem;
+  background: #f7fafb;
+}
+
+.staff-layout .staff-profile__avatar {
+  width: 2.15rem;
+  height: 2.15rem;
+  background: var(--navy);
+  color: #fff;
+  font-size: 0.85rem;
+}
+
+.staff-layout .staff-profile strong {
+  color: var(--navy);
+  font-size: 0.94rem;
+  line-height: 1.2;
+}
+
+.staff-layout .staff-profile strong + span {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.staff-nav__group + .staff-nav__group {
+  margin-top: 0.95rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #e6eff3;
+}
+
+.staff-nav__heading {
+  margin: 0 0 0.35rem 0.55rem;
+  color: #5c7382;
+  font-size: 0.71rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.staff-layout .staff-nav a {
+  min-height: 2.35rem;
+  padding: 0.35rem 0.65rem;
+  border-left: 3px solid transparent;
+  border-radius: 0.45rem;
+  color: #234054;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.staff-layout .staff-nav a:hover {
+  background: #eff6f8;
+  color: var(--navy);
+}
+
+.staff-layout .staff-nav a[aria-current="page"] {
+  border-left-color: var(--teal);
+  background: #e3f2f1;
+  color: var(--navy);
+  font-weight: 700;
+}
+
+.staff-nav__toggle {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.staff-nav__here {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+@media (min-width: 860px) {
+  .staff-layout .staff-shell {
+    grid-template-columns: 15.25rem minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .staff-layout .staff-nav {
+    position: sticky;
+    top: 0;
+    min-height: calc(100vh - 3.35rem);
+    border-bottom: 0;
+    border-right: 1px solid #d7e3e9;
+    padding: 1.15rem 0.85rem;
+  }
+
+  .staff-layout .staff-profile {
+    margin: 0 0 1rem;
+  }
+}
+
+/* ---------- Main canvas, SaaS typography & cards ---------- */
+.staff-layout .staff-main .wrap {
+  max-width: 78rem;
+  margin-inline: auto;
+  padding: clamp(1.15rem, 2.5vw, 1.85rem) clamp(1rem, 3vw, 2rem);
+}
+
+.staff-layout .staff-main h1 {
+  font-size: clamp(1.45rem, 2.3vw, 1.85rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin-bottom: 0.35rem;
+}
+
+.staff-layout .staff-main h2 {
+  font-size: 1.08rem;
+  font-weight: 700;
+  margin-bottom: 0.55rem;
+}
+
+.staff-layout .staff-main h3 {
+  font-size: 0.96rem;
+  font-weight: 700;
+}
+
+.staff-layout .card,
+.crm-panel {
+  border: 1px solid #d7e3e9;
+  border-radius: 0.65rem;
+  background: #fff;
+  box-shadow: 0 1px 2px #082e470a;
+  padding: 1rem 1.15rem;
+}
+
+.staff-layout .workspace-heading {
+  margin-bottom: 1.15rem;
+  padding: 1.1rem 1.25rem;
+  border: 1px solid #c9dfe3;
+  border-left: 4px solid var(--teal);
+  border-radius: 0.65rem;
+  background: #fff;
+}
+
+.staff-layout .metric dd {
+  font-size: clamp(1.6rem, 3vw, 2.15rem);
+}
+
+/* ---------- Tabler-style tables & status pills ---------- */
+.staff-layout .table-wrap {
+  border: 1px solid #d7e3e9;
+  border-radius: 0.65rem;
+  box-shadow: 0 1px 2px #082e470a;
+}
+
+.staff-layout .table {
+  font-size: 0.9rem;
+}
+
+.staff-layout .table th {
+  padding: 0.6rem 0.85rem;
+  background: #f5f9fb;
+  border-bottom: 1px solid #d7e3e9;
+  color: #486170;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.staff-layout .table td {
+  padding: 0.65rem 0.85rem;
+  border-bottom: 1px solid #e7eff3;
+}
+
+.staff-layout .table tbody tr:nth-child(even) {
+  background: #fcfdfe;
+}
+
+.staff-layout .table tbody tr:hover {
+  background: #f1f7f9;
+}
+
+.status-label--warn {
+  background: #fff1d6;
+  color: #7c4900;
+}
+
+.status-label--ok {
+  background: #dcf2ea;
+  color: #0b5d42;
+}
+
+.status-label--info {
+  background: #e1f1f8;
+  color: #0b4a69;
+}
+
+.staff-layout .btn--small {
+  min-height: 2.15rem;
+  padding: 0.3rem 0.72rem;
+  font-size: 0.86rem;
+  border-radius: 0.45rem;
+}
+
+.staff-layout .form input,
+.staff-layout .form select,
+.staff-layout .form textarea,
+.staff-layout .inline-form select {
+  font-size: 0.92rem;
+  border-radius: 0.45rem;
+}
+
+/* ---------- Compact footer inside Staff Portal ---------- */
+.site-footer--compact {
+  background: #fff;
+  color: var(--muted);
+  border-top: 1px solid #d7e3e9;
+  padding: 0.75rem clamp(1rem, 3vw, 2rem);
+}
+
+.site-footer--compact .site-footer__compact {
+  max-width: 78rem;
+  margin-inline: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  font-size: 0.85rem;
+}
+
+.site-footer--compact .site-footer__name {
+  margin: 0;
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.site-footer--compact .site-footer__legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.site-footer--compact a {
+  color: var(--muted);
+}
+
+/* ---------- CRM Inquiry Detail Workspace (/admin/inquiries/:id) ---------- */
+.crm-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.95rem;
+}
+
+.crm-header__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.75rem;
+}
+
+.crm-toast {
+  margin-bottom: 0.95rem;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid #9fd4cd;
+  border-left: 4px solid var(--teal);
+  border-radius: 0.5rem;
+  background: #edf7f6;
+  color: var(--navy);
+  font-size: 0.92rem;
+}
+
+.crm-toast[hidden] {
+  display: none;
+}
+
+.crm-toast--error {
+  border-color: #e4a39e;
+  border-left-color: var(--danger);
+  background: #fdf2f1;
+  color: #6f1914;
+}
+
+.crm-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+@media (min-width: 960px) {
+  .crm-grid {
+    grid-template-columns: minmax(0, 1.75fr) minmax(17.5rem, 1fr);
+  }
+}
+
+.crm-main,
+.crm-rail {
+  display: grid;
+  gap: 1rem;
+}
+
+.crm-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.75rem;
+  margin-bottom: 0.65rem;
+}
+
+.crm-panel__head h2 {
+  margin: 0;
+}
+
+.crm-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.38rem;
+  margin-bottom: 0.7rem;
+}
+
+.crm-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.52rem;
+  border: 1px solid #d4e3e8;
+  border-radius: 999px;
+  background: #f5f9fb;
+  color: #29485c;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.crm-message-card .inquiry-message {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border-left: 3px solid var(--lagoon);
+  border-radius: 0 0.45rem 0.45rem 0;
+  background: #f7fbfc;
+  font-size: 0.97rem;
+  line-height: 1.55;
+}
+
+/* Compact 1-line AI triage suggestion bar (keeps focus on message & reply) */
+.crm-triage-bar {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.72rem 0.95rem;
+  border: 1px solid #c9dfe3;
+  border-left: 4px solid var(--teal);
+  border-radius: 0.6rem;
+  background: #f5fbfb;
+}
+
+.crm-triage-bar--spam {
+  border-color: #e4c686;
+  border-left-color: #b5770f;
+  background: #fff9eb;
+}
+
+.crm-triage-bar__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.85rem;
+}
+
+.crm-triage-bar__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  font-size: 0.87rem;
+}
+
+.crm-triage-bar__source {
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.crm-triage-bar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.crm-triage-change summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.15rem;
+  padding: 0.3rem 0.68rem;
+  border: 1px solid var(--control-line);
+  border-radius: 0.45rem;
+  background: #fff;
+  color: var(--navy);
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.crm-triage-change__form {
+  margin-top: 0.65rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid #d7e3e9;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.6rem;
+  align-items: end;
+}
+
+/* Right-rail control stack & metadata list */
+.crm-rail-form {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.crm-rail-form + .crm-rail-form {
+  margin-top: 0.85rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid #e6eff3;
+}
+
+.crm-rail-form__row {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.crm-rail-form__row select {
+  flex: 1;
+  min-width: 0;
+}
+
+.crm-dl {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: 0.38rem 0.65rem;
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.crm-dl dt {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.crm-dl dd {
+  margin: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+/* Collapsible secondary drawers (notes, email history, extra contacts) */
+.crm-drawers {
+  display: grid;
+  gap: 0.65rem;
+  margin-top: 1rem;
+}
+
+.crm-drawer {
+  border: 1px solid #d7e3e9;
+  border-radius: 0.65rem;
+  background: #fff;
+  box-shadow: 0 1px 2px #082e470a;
+}
+
+.crm-drawer__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.78rem 1.05rem;
+  font-weight: 700;
+  color: var(--navy);
+  cursor: pointer;
+  list-style: none;
+}
+
+.crm-drawer__summary::-webkit-details-marker {
+  display: none;
+}
+
+.crm-drawer__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.55rem;
+  padding: 0.08rem 0.48rem;
+  border-radius: 999px;
+  background: #e7eff3;
+  color: var(--navy);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.crm-drawer__body {
+  padding: 0 1.05rem 1rem;
+  border-top: 1px solid #e7eff3;
+}
+
+.crm-drawer__body .crm-subform {
+  margin: 0.85rem 0 1rem;
+  box-shadow: none;
+}
+
+.crm-note-list {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.crm-note-item {
+  padding: 0.7rem 0.85rem;
+  border: 1px solid #e1ebf0;
+  border-radius: 0.5rem;
+  background: #fafcfd;
+}
+
+.crm-draft-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 0.75rem;
+}
