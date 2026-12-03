@@ -316,6 +316,7 @@ textarea { resize: vertical; min-height: 9rem; }
 
 .cookie-banner { max-width: 72rem; margin: 1rem auto 0; padding: .85rem 1rem; border-top: 1px solid #2b5469; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; font-size: .92rem; }
 .cookie-banner p { margin: 0; }
+.cookie-banner a { color: var(--sky); }
 .wrap--impact { padding-bottom: 0; }
 .published-note { margin-top: 1rem; }
 .published-note__body { white-space: pre-wrap; margin: 0; }

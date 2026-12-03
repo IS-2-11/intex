@@ -77,6 +77,7 @@ test("login page renders with labelled fields; footer links to it from public pa
   assert.equal(res.status, 200);
   assert.match(res.text, /<label for="f-email">/);
   assert.match(res.text, /autocomplete="username"/);
+  assert.match(res.text, /Lost access to your authenticator\? Contact your administrator for an MFA reset\./);
   assert.match(res.text, /autocomplete="current-password"/);
   assert.match(res.headers["cache-control"], /no-store/);
   const home = await request(ctx.app).get("/");

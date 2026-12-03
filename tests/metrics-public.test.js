@@ -78,6 +78,7 @@ test("W-08 / P-02: cookie notice and accessibility page", async () => {
   const home1 = await agent.get("/");
   assert.equal(home1.status, 200);
   assert.match(home1.text, /Cookie notice/);
+  assert.ok(home1.text.includes('<a href="/contact">Contact</a>'));
   assert.match(home1.text, /\/assets\/waterfront\.webp/);
 
   const ack = await agent.post("/preferences/cookie-notice").type("form").send({ next: "/about" });
@@ -139,6 +140,7 @@ test("W-02 / P-05: public home shows ONLY approved metrics with as-of date; staf
 test("W-03: public contacts, About details and published partners", async () => {
   const emptyContact = await request(ctx.app).get("/contact");
   assert.equal(emptyContact.status, 200);
+  assert.ok(emptyContact.text.includes('<a href="/contact" aria-current="page">Contact</a>'));
   assert.match(emptyContact.text, /Named contact details are pending confirmation/);
   assert.ok(emptyContact.text.includes("mailto:solomonriseandcare@gmail.com"));
   const orgType = await ctx.db("org_type").first("org_type_id");
