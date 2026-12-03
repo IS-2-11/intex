@@ -115,7 +115,30 @@ Secrets Manager holds four secrets: the app's database login, the RDS-managed ad
 - **Hard stop:** remove the Bedrock policy from the app server role (stack `srac-prod-ai`). Ask the AWS
   account owner first.
 
-## 7. If the AWS spend limit pauses the project
+## 7. If email is down
+
+Email never blocks the site. Saving an inquiry or a reply only adds a row to an outbox
+(`email_log`, status `queued`). A background sender sends it and marks it `sent`, `failed` or
+`skipped`.
+
+- **Signs:** on an inquiry page, **Email history** shows rows stuck at `queued`, or many `failed`.
+  `skipped` is normal while Amazon's email test mode is on (only verified addresses get mail) or
+  when email is switched off.
+- A temporary Amazon SES error is retried after 1, 2, 4 and 8 minutes, then marked `failed`. The
+  retry count is kept in memory, so restarting the app starts the count again. A timer also picks up
+  anything still `queued` every 60 seconds.
+- **Check:** Beanstalk logs for SES errors, and the SES console (stack `srac-prod-email`) for a
+  paused account or a sending limit. Ask the AWS account owner before changing anything there.
+- **To turn email off:** set `EMAIL_ENABLED` to `false`. New mail is then marked `skipped` instead
+  of sent. The same warning as for AI applies: a console change can be undone by the next
+  `srac-prod-app` stack update.
+- **While it is down:** reply to urgent inquiries from the team's shared mailbox and log the reply as
+  a note on the inquiry. Mail marked `failed` or `skipped` is not resent automatically.
+
+If the AI is down, nothing needs doing: inquiries get labeled keyword suggestions and a template
+reply instead (section 6).
+
+## 8. If the AWS spend limit pauses the project
 
 - **Signs:** sudden "Access Denied" errors on things that worked, or the whole site down. The project's
   $20 limit does not count credits; when it is reached everything pauses, including the site.
@@ -124,7 +147,7 @@ Secrets Manager holds four secrets: the app's database login, the RDS-managed ad
   resumed, release the app again (D-053).
 - **To prevent it:** check Billing weekly, and turn AI off (section 6) if costs climb.
 
-## 8. Removing the sample data
+## 9. Removing the sample data
 
 The live site has clearly labeled sample data so the screens have something to show. Remove it before
 real use. **Get the AWS account owner's OK before loading or removing anything on the live database.**
@@ -143,7 +166,7 @@ Each script takes `status`, `load` or `remove`, and `remove` only touches marked
 The test inquiry from `i03-test@example.com` is grading evidence. Keep it until after grading (D-054),
 then delete it with the AWS account owner's OK.
 
-## 9. Photo upload limits
+## 10. Photo upload limits
 
 Phones shrink each photo to about 900 KB, the app accepts up to 3 MB, and nginx accepts up to 4 MB
 (`.platform/nginx/conf.d/upload-size.conf`, D-063). If uploads fail with "The server did not accept a
