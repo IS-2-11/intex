@@ -50,7 +50,7 @@
     <label class="check-inline"><input type="checkbox" name="overdue" value="1"<%- filters.overdue ? ' checked' : '' %>> Overdue (5+ bus. days)</label>
     <button class="btn btn--small" type="submit">Filter</button>
     <% if (user.role_name === 'admin') { %>
-      <a class="btn btn--small btn--ghost" href="/admin/inquiries/export.csv<%= exportQs %>">Export CSV</a>
+      <a class="btn btn--small btn--outline" href="/admin/inquiries/export.csv<%= exportQs %>">Export CSV</a>
     <% } %>
   </form>
 

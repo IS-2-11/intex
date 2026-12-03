@@ -67,7 +67,7 @@
                 <form class="inline-form" method="post" action="/admin/consent/<%= r.consent_id %>/withdraw">
                   <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
                   <input type="hidden" name="reason" value="Withdrawn by staff">
-                  <button class="btn btn--small btn--ghost" type="submit">Withdraw</button>
+                  <button class="btn btn--small btn--outline" type="submit">Withdraw</button>
                 </form>
               <% } %>
             </td>
