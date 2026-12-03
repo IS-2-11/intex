@@ -32,11 +32,30 @@ async function getFinancialReport(db, requestedYear) {
     const href = publicDocumentUrl(file_path);
     return href ? [{ ...document, href }] : [];
   });
-  const years = [...new Set([...spending, ...documents].map((row) => row.year))].sort((a, b) => b - a);
+  const totalsByYear = new Map();
+  for (const row of spending) {
+    totalsByYear.set(row.year, (totalsByYear.get(row.year) ?? 0n) + BigInt(row.cents));
+  }
+  const years = [...new Set([...totalsByYear.keys(), ...documents.map((row) => row.year)])].sort((a, b) => b - a);
   const year = years.find((item) => String(item) === requestedYear) ?? years[0];
   const categories = spending.filter((row) => row.year === year);
-  const totalCents = categories.reduce((total, row) => total + BigInt(row.cents), 0n);
-  return { years, year, categories, totalCents, documents: documents.filter((row) => row.year === year) };
+  const totalsByArea = new Map();
+  for (const row of categories) {
+    const area = row.pillar_name || "Administration";
+    totalsByArea.set(area, (totalsByArea.get(area) ?? 0n) + BigInt(row.cents));
+  }
+  const areas = Array.from(totalsByArea, ([label, cents]) => ({ label, cents }))
+    .filter((area) => area.cents > 0n)
+    .sort((a, b) => a.label.localeCompare(b.label));
+  const annualSpending = years.filter((item) => totalsByYear.has(item))
+    .map((item) => ({ year: item, cents: totalsByYear.get(item) }));
+  const maxAnnualCents = annualSpending.reduce((max, row) => row.cents > max ? row.cents : max, 1n);
+
+  return {
+    years, year, categories, areas, annualSpending, maxAnnualCents,
+    totalCents: totalsByYear.get(year) ?? 0n,
+    documents: documents.filter((row) => row.year === year),
+  };
 }
 
 module.exports = { getFinancialReport, publicDocumentUrl };

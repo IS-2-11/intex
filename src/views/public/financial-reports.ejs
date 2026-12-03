@@ -1,6 +1,7 @@
 <%
-  const { years, year, categories, totalCents, documents } = report;
+  const { years, year, categories, areas, annualSpending, maxAnnualCents, totalCents, documents } = report;
   const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+  const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 });
   const formatUsd = (value) => {
     const cents = BigInt(value);
     return usd.formatToParts(cents / 100n)
@@ -29,6 +30,48 @@
         <button class="btn btn--outline" type="submit">View year</button>
       </div>
     </form>
+
+    <% if (annualSpending.length) { %>
+      <div class="reports-charts">
+        <section class="card report-card" aria-labelledby="allocation-heading" data-spending-allocation>
+          <h2 id="allocation-heading">Spending by area</h2>
+          <% if (areas.length) { %>
+            <p class="report-chart-caption">Share of <%= year %> spending (USD)</p>
+            <div class="report-allocation">
+              <div class="report-donut" aria-hidden="true" hidden>
+                <canvas width="400" height="400"></canvas>
+                <span><%= year %></span>
+              </div>
+              <ul class="report-legend">
+                <% for (const area of areas) { const share = Number(area.cents) / Number(totalCents); %>
+                  <li data-cents="<%= area.cents %>">
+                    <span class="report-legend__label"><%= area.label %></span>
+                    <strong><%= share < 0.001 ? '<0.1%' : percent.format(share) %></strong>
+                    <span class="report-legend__amount"><%= formatUsd(area.cents) %></span>
+                  </li>
+                <% } %>
+              </ul>
+            </div>
+          <% } else { %>
+            <p><%= categories.length ? `Reported spending in ${year} totals $0.00.` : `No spending breakdown is available for ${year}.` %></p>
+          <% } %>
+        </section>
+
+        <section class="card report-card" aria-labelledby="history-heading">
+          <h2 id="history-heading">Spending by year</h2>
+          <p class="report-chart-caption">Annual totals (USD)</p>
+          <ul class="report-history">
+            <% for (const annual of annualSpending) { %>
+              <li<% if (annual.year === year) { %> class="report-history__selected"<% } %>>
+                <span><%= annual.year %><% if (annual.year === year) { %> <small>Selected</small><% } %></span>
+                <strong><%= formatUsd(annual.cents) %></strong>
+                <meter min="0" max="<%= maxAnnualCents %>" value="<%= annual.cents %>" aria-hidden="true"></meter>
+              </li>
+            <% } %>
+          </ul>
+        </section>
+      </div>
+    <% } %>
 
     <div class="reports-grid">
       <section class="card report-card" aria-labelledby="spending-heading">

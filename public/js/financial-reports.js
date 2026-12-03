@@ -1,0 +1,27 @@
+(() => {
+  const allocation = document.querySelector("[data-spending-allocation]");
+  const canvas = allocation?.querySelector("canvas");
+  const context = canvas?.getContext("2d");
+  if (!context) return;
+
+  const segments = Array.from(allocation.querySelectorAll("[data-cents]"), (item) => ({
+    cents: Number(item.dataset.cents),
+    color: getComputedStyle(item).getPropertyValue("--chart-color").trim(),
+  }));
+  const total = segments.reduce((sum, segment) => sum + segment.cents, 0);
+  const center = canvas.width / 2;
+  const fullCircle = 2 * Math.PI;
+  const top = -Math.PI / 2;
+  let runningTotal = 0;
+
+  context.lineWidth = 64;
+  for (const { cents, color } of segments) {
+    const start = top + (runningTotal / total) * fullCircle;
+    runningTotal += cents;
+    context.beginPath();
+    context.arc(center, center, 162, start, top + (runningTotal / total) * fullCircle);
+    context.strokeStyle = color;
+    context.stroke();
+  }
+  canvas.parentElement.hidden = false;
+})();
