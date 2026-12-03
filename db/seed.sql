@@ -114,8 +114,15 @@ INSERT INTO metric_type (metric_name, unit) VALUES
   ('monthly_costs',   'SBD')
 ON CONFLICT (metric_name) DO NOTHING;
 
-INSERT INTO doc_type (type_name) VALUES
-  ('Annual report'), ('Governance'), ('Financial'), ('Bylaws'), ('Other')
+INSERT INTO doc_type (type_name, requires_reporting_year) VALUES
+  ('Annual report', true), ('Governance', false), ('Financial', true), ('Bylaws', false), ('Other', false),
+  ('Audited financial statements', true), ('Reviewed financial statements', true), ('Annual regulatory filing', true),
+  ('Form 990', true), ('Form 990-EZ', true), ('Form 990-PF', true), ('Form 990-N', true), ('Form 990-T', true),
+  ('Tax exemption application', false), ('Tax exemption letter and correspondence', false),
+  ('Registration and tax status', false), ('Board roster and affiliations', false),
+  ('Conflict of interest policy', false), ('Executive compensation policy', false),
+  ('Financial policy and internal controls', false), ('Expense reimbursement policy', false),
+  ('Whistleblower policy', false), ('Use of funds and donor reporting', false), ('Candid profile', false)
 ON CONFLICT (type_name) DO NOTHING;
 
 INSERT INTO email_type (type_name) VALUES

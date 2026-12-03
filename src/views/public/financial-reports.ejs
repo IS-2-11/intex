@@ -1,5 +1,5 @@
 <%
-  const { years, year, categories, areas, annualSpending, maxAnnualCents, totalCents, documents } = report;
+  const { years, year, categories, areas, annualSpending, maxAnnualCents, totalCents, documents, disclosureDocuments } = report;
   const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
   const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 });
   const formatUsd = (value) => {
@@ -95,7 +95,7 @@
       </section>
 
       <section class="card report-card" aria-labelledby="documents-heading">
-        <h2 id="documents-heading">Reports and governance</h2>
+        <h2 id="documents-heading">Annual reports and filings</h2>
         <% if (documents.length) { %>
           <ul class="reports-documents">
             <% for (const document of documents) { %>
@@ -110,4 +110,18 @@
   <% } else { %>
     <p class="story-empty">Financial figures and documents will appear here when they are available.</p>
   <% } %>
+
+  <section class="card report-card report-disclosures" aria-labelledby="disclosures-heading">
+    <h2 id="disclosures-heading">Public disclosures and governance</h2>
+    <p>See our <a href="/about#legal-status">legal status</a>. To ask for a copy of a financial report or other public record, <a href="/inquire?type=other&amp;from=/financial-reports">send us a document request</a>.</p>
+    <% if (disclosureDocuments.length) { %>
+      <ul class="reports-documents">
+        <% for (const document of disclosureDocuments) { %>
+          <li><small><%= document.type_name %></small><a href="<%= document.href %>"><%= document.title %></a></li>
+        <% } %>
+      </ul>
+    <% } else { %>
+      <p>No standing disclosure documents are published here yet.</p>
+    <% } %>
+  </section>
 </div>

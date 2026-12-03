@@ -309,3 +309,44 @@ test("public financial reports reflect staff records by year and only link publi
   const unpublished = await visitor.get("/financial-reports?year=2025").expect(200);
   assert.doesNotMatch(unpublished.text, /2025 Annual Report|annual-2025\.pdf/);
 });
+
+test("standing disclosures appear year-round and annual filings stay in the correct reporting years", async () => {
+  const staff = await signIn(editorCreds);
+  const visitor = request(ctx.app);
+  const path = "/admin/data/document";
+  const crm = await staff.get(path).expect(200);
+  const token = extractToken(crm.text);
+  const types = Object.fromEntries((await ctx.db("doc_type").select("type_name", "doc_type_id"))
+    .map((row) => [row.type_name, row.doc_type_id]));
+  const save = (type, fields, status = 201) => staff.post(path).type("form").send({
+    _csrf: token, doc_type_id: types[type], file_path: "https://example.test/public-copy.pdf", is_published: "1", ...fields,
+  }).expect(status);
+
+  await save("Tax exemption application", { title: "Approved public application" });
+  await save("Tax exemption letter and correspondence", { title: "Determination letter and correspondence" });
+  await save("Reviewed financial statements", { title: "Reviewed financials for 2023", period_year: "2023" });
+  await save("Form 990", { title: "Filing missing a year" }, 422);
+  await save("Form 990", { title: "Filing with a fractional year", period_year: "2025.5" }, 422);
+  await save("Form 990", { title: "2025 original return", period_year: "2025" });
+  await save("Form 990", { title: "2025 amended return", period_year: "2025" });
+  await save("Form 990-T", { title: "2024 unrelated business return", period_year: "2024" });
+  await save("Conflict of interest policy", { title: "Private conflict policy draft", is_published: "0" });
+
+  const report = await visitor.get("/financial-reports?year=2025").expect(200);
+  assert.match(report.text, /Annual reports and filings/);
+  assert.match(report.text, /Public disclosures and governance/);
+  assert.match(report.text, /Approved public application/);
+  assert.match(report.text, /Determination letter and correspondence/);
+  assert.match(report.text, /2025 original return/);
+  assert.match(report.text, /2025 amended return/);
+  assert.match(report.text, /href="\/inquire\?type=other&amp;from=\/financial-reports"/);
+  assert.doesNotMatch(report.text, /Private conflict policy draft|2024 unrelated business return|Reviewed financials for 2023/);
+
+  const prior = await visitor.get("/financial-reports?year=2024").expect(200);
+  assert.match(prior.text, /Approved public application/);
+  assert.match(prior.text, /2024 unrelated business return/);
+  assert.doesNotMatch(prior.text, /2025 original return/);
+  const older = await visitor.get("/financial-reports?year=2023").expect(200);
+  assert.match(older.text, /Reviewed financials for 2023/);
+  assert.match(older.text, /Determination letter and correspondence/);
+});

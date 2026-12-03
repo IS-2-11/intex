@@ -24,6 +24,7 @@ async function getFinancialReport(db, requestedYear) {
     db("document as d")
       .join("doc_type as t", "t.doc_type_id", "d.doc_type_id")
       .where("d.is_published", true)
+      .where((query) => query.whereNotNull("d.period_year").orWhere("t.requires_reporting_year", false))
       .select("d.period_year as year", "d.title", "t.type_name", "d.file_path")
       .orderBy([{ column: "t.type_name" }, { column: "d.title" }, { column: "d.document_id" }]),
   ]);
@@ -36,7 +37,9 @@ async function getFinancialReport(db, requestedYear) {
   for (const row of spending) {
     totalsByYear.set(row.year, (totalsByYear.get(row.year) ?? 0n) + BigInt(row.cents));
   }
-  const years = [...new Set([...totalsByYear.keys(), ...documents.map((row) => row.year)])].sort((a, b) => b - a);
+  const disclosureDocuments = documents.filter((row) => row.year === null);
+  const annualDocuments = documents.filter((row) => row.year !== null);
+  const years = [...new Set([...totalsByYear.keys(), ...annualDocuments.map((row) => row.year)])].sort((a, b) => b - a);
   const year = years.find((item) => String(item) === requestedYear) ?? years[0];
   const categories = spending.filter((row) => row.year === year);
   const totalsByArea = new Map();
@@ -54,7 +57,8 @@ async function getFinancialReport(db, requestedYear) {
   return {
     years, year, categories, areas, annualSpending, maxAnnualCents,
     totalCents: totalsByYear.get(year) ?? 0n,
-    documents: documents.filter((row) => row.year === year),
+    documents: annualDocuments.filter((row) => row.year === year),
+    disclosureDocuments,
   };
 }
 

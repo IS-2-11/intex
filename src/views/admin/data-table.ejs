@@ -1,6 +1,7 @@
 <section class="wrap">
   <p><a href="/admin/data">Back to records &amp; lists</a></p>
   <h1><%= def.label %></h1>
+  <% if (tableName === 'document') { %><p><%= def.description %></p><% } %>
   <% if (error) { %><div class="alert" role="alert"><p><%= error %></p></div><% } %>
   <% if (notice) { %><div class="notice" role="status"><p><%= notice %></p></div><% } %>
 
