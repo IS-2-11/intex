@@ -28,7 +28,9 @@
           </li>
         </ul>
       </nav>
-    <% } else { %>
+    <% } else {
+    const universityMenuOpen = isCurrent('/get-involved/universities') || isCurrent('/project-board');
+  %>
       <a class="brand" href="/" aria-label="Solomon Rise home">
         <img src="/assets/SRCA-icon-color-dark.svg" alt="" width="44" height="36">
         <span>Solomon Rise</span>
@@ -83,12 +85,20 @@
               </details>
             </li>
             <li>
-              <details class="site-menu__section" name="site-menu-section">
+              <details class="site-menu__section" name="site-menu-section"<%- universityMenuOpen ? ' open' : '' %>>
                 <summary>Get Involved</summary>
                 <ul class="site-menu__links site-menu__subpages">
                   <li><a href="/get-involved"<%- currentPath === '/get-involved' ? ' aria-current="page"' : '' %>>Get Involved overview</a></li>
                   <li><a href="/get-involved/donors"<%- isCurrent('/get-involved/donors') ? ' aria-current="page"' : '' %>>Donors</a></li>
-                  <li><a href="/get-involved/universities"<%- isCurrent('/get-involved/universities') ? ' aria-current="page"' : '' %>>Universities</a></li>
+                  <li>
+                    <details class="site-menu__section"<%- universityMenuOpen ? ' open' : '' %>>
+                      <summary>Universities</summary>
+                      <ul class="site-menu__links site-menu__subpages">
+                        <li><a href="/get-involved/universities"<%- isCurrent('/get-involved/universities') ? ' aria-current="page"' : '' %>>Universities overview</a></li>
+                        <li><a href="/project-board"<%- isCurrent('/project-board') ? ' aria-current="page"' : '' %>>University Project Board</a></li>
+                      </ul>
+                    </details>
+                  </li>
                   <li><a href="/get-involved/businesses"<%- isCurrent('/get-involved/businesses') ? ' aria-current="page"' : '' %>>Businesses</a></li>
                 </ul>
               </details>

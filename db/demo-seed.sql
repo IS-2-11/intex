@@ -37,7 +37,26 @@ JOIN role r ON r.role_name = v.role_name
 WHERE NOT EXISTS (SELECT 1 FROM staff_user u WHERE lower(u.email) = v.email);
 
 -- ---------------------------------------------------------------------------------------------
--- Programs: 3 projects and 3 small businesses across the three pillars
+-- Sample listings for the local university project board.
+-- ---------------------------------------------------------------------------------------------
+INSERT INTO open_problem (title, pillar_id, description, apply_by, funding_amount)
+SELECT v.title, p.pillar_id, v.description, CURRENT_DATE + v.days_open, v.funding_amount
+FROM (VALUES
+  ('Design a reading activity kit (demo)', 'education',
+   'Help local education volunteers put together printable reading games for after-school groups. A student team could prototype the activities and write a short guide for facilitators.',
+   45, NULL),
+  ('Track community water tank maintenance (demo)', 'basic-needs',
+   'Work with the local team to design a simple maintenance checklist and record sheet that can be printed or used offline.',
+   60, 750),
+  ('Build a simple bookkeeping toolkit (demo)', 'jobs',
+   'Help small-business mentors prepare plain-language worksheets for tracking sales, costs, and stock. The team could test a paper version and a spreadsheet.',
+   NULL, NULL)
+) AS v(title, slug, description, days_open, funding_amount)
+JOIN pillar p ON p.slug = v.slug
+WHERE NOT EXISTS (SELECT 1 FROM open_problem o WHERE o.title = v.title);
+
+-- ---------------------------------------------------------------------------------------------
+-- Programs: Projects and small businesses across the three pillars
 -- ---------------------------------------------------------------------------------------------
 INSERT INTO program (program_name, program_type, pillar_id, description, province_id, location_name,
                      latitude, longitude, start_date, program_status, monthly_cost_target, is_published)
@@ -53,6 +72,12 @@ FROM (VALUES
   ('Safe Shelter Rebuild (demo)', 'project', 'Basic human needs',
    '[Demo] Rebuilding cyclone-damaged family shelters on Lata. Planned, not started. Invented example content.',
    'Temotu', 'Demo settlement, Lata', -10.717000, 165.796000, '2027-01-11', 'planned', NULL, false),
+  ('School Garden Pilot (demo)', 'project', 'Education',
+   '[Demo] Plan a school garden with teachers and draft simple activities for students to learn about local food crops.',
+   'Malaita', 'Demo school near Auki', -8.767600, 160.703400, NULL, 'planned', NULL, true),
+  ('Community Tool Library Idea (demo)', 'project', 'Job creation',
+   '[Demo] Explore whether a shared tool library would help local tradespeople and what it would take to organize one.',
+   'Isabel', 'Demo community near Buala', -8.145000, 159.591000, NULL, NULL, NULL, true),
   ('Coconut Oil Co-op (demo)', 'business', 'Job creation',
    '[Demo] A small group pressing and selling virgin coconut oil from Buala. Invented example business.',
    'Isabel', 'Demo workshop, Buala', -8.145000, 159.591000, '2026-01-12', 'active', 12000.00, true),

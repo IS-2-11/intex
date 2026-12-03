@@ -106,6 +106,85 @@ test("about, get involved, path pages, privacy, robots and static assets respond
   assert.equal((await request(ctx.app).get("/assets/home.webp")).status, 200);
 });
 
+test("the public project board shows current listings and sends project interest to the CRM", async () => {
+  const university = await request(ctx.app).get("/get-involved/universities");
+  assert.match(university.text, /href="\/project-board">Browse student projects/);
+
+  const emptyBoard = await request(ctx.app).get("/project-board");
+  assert.equal(emptyBoard.status, 200);
+  assert.match(emptyBoard.text, /There are no open projects right now/);
+
+  const [{ problem_id }, closedProject] = await ctx.db("open_problem").insert([
+    { title: "Reading & learning activities", description: "Prototype an activity kit.", pillar_id: ids.education,
+      apply_by: ctx.db.raw("((CURRENT_TIMESTAMP AT TIME ZONE 'Pacific/Guadalcanal')::date)"), funding_amount: 750 },
+    { title: "Closed project listing", description: "Closed", status: "closed" },
+    { title: "Expired project listing", description: "Expired", apply_by: "2000-01-01" },
+    { title: "Future project listing", description: "Scheduled", posted_at: "2100-01-01T00:00:00Z" },
+  ]).returning("problem_id");
+
+  const { province_id } = await ctx.db("province").first("province_id");
+  const baseProgram = {
+    program_type: "project", pillar_id: ids.education, province_id,
+    description: "Student project example.", location_name: "Example village",
+    latitude: -8.7676, longitude: 160.7034, is_published: true,
+  };
+  const [ongoing, , , completed, unpublished] = await ctx.db("program").insert([
+    { ...baseProgram, program_name: "Ongoing field project", program_status: "active" },
+    { ...baseProgram, program_name: "Planned field project", program_status: "planned" },
+    { ...baseProgram, program_name: "Early field project", program_status: null },
+    { ...baseProgram, program_name: "Completed field project", program_status: "completed" },
+    { ...baseProgram, program_name: "Unpublished field project", program_status: "active", is_published: false },
+    { ...baseProgram, program_name: "Business field record", program_status: "active", program_type: "business" },
+  ]).returning("program_id");
+
+  const board = await request(ctx.app).get("/project-board");
+  assert.equal(board.status, 200);
+  assert.match(board.text, /Education · Ongoing<\/p>\s*<h3[^>]*>Ongoing field project/);
+  assert.match(board.text, /Education · Planned<\/p>\s*<h3[^>]*>Planned field project/);
+  assert.match(board.text, /Education · Status pending<\/p>\s*<h3[^>]*>Early field project/);
+  assert.doesNotMatch(board.text, /Completed field project|Unpublished field project|Business field record/);
+  assert.match(board.text, /Reading &amp; learning activities/);
+  assert.match(board.text, /Funding \(USD\)[\s\S]*?\$750\.00/);
+  assert.match(board.text, /<time datetime="\d{4}-\d{2}-\d{2}">/);
+  assert.doesNotMatch(board.text, /Closed project listing|Expired project listing|Future project listing/);
+  const link = board.text.match(/href="([^"]+)" id="interest-/)[1].replaceAll("&amp;", "&");
+  assert.match(link, new RegExp(`project=${problem_id}&from=/project-board`));
+
+  const agent = request.agent(ctx.app);
+  const form = await agent.get(link);
+  assert.equal(form.status, 200);
+  assert.match(form.text, new RegExp(`<option value="${ids.university}" selected>`));
+  assert.match(form.text, /Reading &amp; learning activities/);
+  assert.match(form.text, /name="from" value="\/project-board"/);
+  const closed = await agent.get(`/inquire?type=university&project=${closedProject.problem_id}`);
+  assert.doesNotMatch(closed.text, /Closed project listing/);
+  assert.equal((await agent.get("/inquire?type=university&project=999999999999999")).status, 200);
+
+  const programLink = `/inquire?type=university&project=program-${ongoing.program_id}&from=/project-board`;
+  assert.ok(board.text.includes(programLink.replaceAll("&", "&amp;")));
+  const ongoingForm = await agent.get(programLink);
+  assert.equal(ongoingForm.status, 200);
+  assert.match(ongoingForm.text, /Ongoing field project/);
+  for (const { program_id } of [completed, unpublished]) {
+    const hiddenForm = await agent.get(`/inquire?type=university&project=program-${program_id}`);
+    assert.equal(hiddenForm.status, 200);
+    assert.doesNotMatch(hiddenForm.text, /Completed field project|Unpublished field project/);
+  }
+
+  const refreshedForm = await agent.get(link);
+  const token = extractToken(refreshedForm.text);
+  const message = 'I\'m interested in "Reading & learning activities". Our team can help prototype.';
+  ctx.clock.t += 10000;
+  const submitted = await agent.post("/inquire").type("form").send(validBody(token, {
+    inquiry_type: String(ids.university), university_program: "Education", organization: "Example University",
+    job_title: "Student", email: "project-student@example.com", message, from: "/project-board",
+  }));
+  assert.equal(submitted.status, 303);
+  const saved = await ctx.db("inquiry").where({ source_page: "/project-board", message })
+    .first("inquiry_type_id", "consent_to_contact", "is_spam");
+  assert.deepEqual(saved, { inquiry_type_id: ids.university, consent_to_contact: true, is_spam: false });
+});
+
 test("privacy policy covers what we collect, why, consent and a contact", async () => {
   const res = await request(ctx.app).get("/privacy");
   for (const word of ["What we collect", "Why we collect it", "Your consent", "Your choices"]) assert.match(res.text, new RegExp(word));

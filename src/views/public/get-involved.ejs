@@ -9,7 +9,12 @@
   <div class="page-hero__inner">
     <h1><%= heading %></h1>
     <p class="page-hero__lead"><%= intro %></p>
-    <% if (path) { %>
+    <% if (path?.type === 'university') { %>
+      <div class="hero__actions">
+        <a class="btn" href="/project-board">Browse student projects</a>
+        <a class="btn btn--ghost" href="/inquire?type=university&amp;from=/get-involved/universities"><%= path.formCta %></a>
+      </div>
+    <% } else if (path) { %>
       <a class="btn hero__cta" href="/inquire?type=<%= path.type %>&amp;from=/get-involved/<%= path.slug %>"><%= path.formCta %></a>
     <% } %>
   </div>

@@ -34,7 +34,7 @@ test("demo seed loads on schema + lookups, is repeatable, and demo logins work",
     });
 
     const first = await snapshot();
-    assert.equal(first.program, 6);
+    assert.equal(first.program, 8);
     assert.equal(first.entry, 15);
     assert.ok(first.metric >= 20);
     assert.ok(first.contact >= 5 && first.inquiry >= 5);

@@ -1,0 +1,63 @@
+<%#
+  Public University Project Board (GET /project-board in src/routes/public.js, data from
+  src/services/projectBoard.js). One card per open problem or unfinished published project, with the
+  pillar, status, deadline and any funding. "Express interest" opens the inquiry form as a University
+  inquiry with ?project=<key>, which pre-fills the message with the project title
+  (src/routes/inquiry.js). Dates are formatted in UTC because apply_by is a plain date.
+-%>
+<%
+  const statusLabels = { open: 'Open opportunity', active: 'Ongoing', planned: 'Planned' };
+  const deadlineFormat = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' });
+  const fundingFormat = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
+%>
+<section class="page-hero page-hero--shore page-hero--compact">
+  <%- include('../partials/involved-background') %>
+  <div class="page-hero__inner">
+    <h1>University Project Board</h1>
+    <p class="page-hero__lead">Explore ways your class or student team can contribute to community-led work in the Solomon Islands.</p>
+  </div>
+  <%- include('../partials/hero-edge') %>
+</section>
+
+<section class="wrap involvement-content project-board" aria-labelledby="open-projects">
+  <div class="section-intro">
+    <h2 id="open-projects">Open projects</h2>
+    <% if (projects.length) { %>
+      <p>Browse ongoing projects, projects in planning, and ideas open to student teams. Tell us about your university program, your team, and what you could contribute. The Solomon Rise team will follow up about next steps.</p>
+    <% } %>
+  </div>
+
+  <% if (projects.length) { %>
+    <ul class="project-list">
+      <% projects.forEach((project) => { %>
+        <li class="card">
+          <article>
+            <p class="eyebrow eyebrow--dark"><%= [project.pillar_name, statusLabels[project.status] || 'Status pending'].filter(Boolean).join(' · ') %></p>
+            <h3 id="project-<%= project.key %>"><%= project.title %></h3>
+            <p class="project-list__description"><%= project.description %></p>
+            <% if (project.deadline || project.funding_amount !== null) { %>
+              <dl class="project-list__details">
+                <% if (project.deadline) { %>
+                  <div>
+                    <dt>Deadline</dt>
+                    <dd><time datetime="<%= project.deadline %>"><%= deadlineFormat.format(new Date(project.deadline)) %></time></dd>
+                  </div>
+                <% } %>
+                <% if (project.funding_amount !== null) { %>
+                  <div>
+                    <dt>Funding (USD)</dt>
+                    <dd><%= fundingFormat.format(project.funding_amount) %></dd>
+                  </div>
+                <% } %>
+              </dl>
+            <% } %>
+            <a class="btn btn--outline" href="/inquire?type=university&amp;project=<%= project.key %>&amp;from=/project-board" id="interest-<%= project.key %>" aria-labelledby="interest-<%= project.key %> project-<%= project.key %>">Express interest</a>
+          </article>
+        </li>
+      <% }) %>
+    </ul>
+  <% } else { %>
+    <p class="project-board__empty">There are no open projects right now. Check back for new listings, or contact us to discuss ways your team could get involved.</p>
+  <% } %>
+  <p class="involvement-contact"><a href="/inquire?type=university&amp;from=/project-board"><%= projects.length ? 'Ask about another university project' : 'Send a university inquiry' %></a></p>
+</section>

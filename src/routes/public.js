@@ -4,6 +4,7 @@
 
 const express = require("express");
 const { getPublicMetrics } = require("../services/metrics");
+const { listBoardProjects } = require("../services/projectBoard");
 const { getFinancialReport } = require("../services/financialReports");
 const { getImpactPlaces, summarizePlaces, getBusinessesWithProgress, getBusinessBySlug } = require("../services/publicImpact");
 
@@ -141,6 +142,17 @@ function createPublicRouter({ db }) {
       description: "Browse year-by-year spending, annual reports, and governance documents from Solomon Rise & Care Association.",
       pageClass: "page-financial-reports",
       report,
+    });
+  });
+
+  router.get("/project-board", async (req, res) => {
+    const projects = await listBoardProjects(db);
+
+    res.render("public/project-board", {
+      title: "University Project Board",
+      description: "Browse ongoing and upcoming Solomon Rise projects and express interest as a university student or team.",
+      pageClass: "page-project-board",
+      projects,
     });
   });
 
