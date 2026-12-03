@@ -1,0 +1,65 @@
+<%#
+  W-05 one business profile (GET /businesses/:slug, src/routes/public.js).
+  What the business does, where, when it started, people employed, hours, revenue vs. costs, and
+  progress to paying its own costs, plus a short history of its approved monthly reports.
+  Only approved "Business metrics" field reports are used (src/services/publicImpact.js); workers'
+  notes and reviewers' comments are never shown on the public site.
+-%>
+<link rel="stylesheet" href="/css/impact.css?v=impact-1">
+<%
+  const fmtMonth = (d) => new Date(d).toLocaleDateString('en', { year: 'numeric', month: 'long', timeZone: 'UTC' });
+  const fmtNum = (n) => Number(n).toLocaleString('en');
+  const money = (n) => (n == null ? '-' : `SBD ${fmtNum(n)}`);
+  const pr = business.progress;
+  const statusLabel = { planned: 'Planned', active: 'Active', completed: 'Completed' }[business.program_status] || null;
+  const history = business.reports.slice(0, 6);
+%>
+<section class="page-hero">
+  <div class="page-hero__inner">
+    <p class="eyebrow"><a class="business-back" href="/businesses">Our businesses</a></p>
+    <h1><%= business.program_name %></h1>
+    <p class="page-hero__lead"><%= business.location_name %>, <%= business.province_name %><% if (business.start_date) { %> · started <%= fmtMonth(business.start_date) %><% } %><% if (statusLabel) { %> · <%= statusLabel %><% } %></p>
+  </div>
+  <%- include('../partials/hero-edge') %>
+</section>
+
+<section class="wrap wrap--narrow business-profile" aria-labelledby="business-about-heading">
+  <h2 id="business-about-heading">What it does</h2>
+  <p><%= business.description %></p>
+
+  <h2>How it is doing</h2>
+  <% if (pr.reportCount) { %>
+    <dl class="business-stats business-stats--wide">
+      <div><dt>People employed</dt><dd><%= pr.employees != null ? fmtNum(pr.employees) : '-' %></dd></div>
+      <div><dt>Hours worked a month</dt><dd><%= pr.hoursWorked != null ? fmtNum(pr.hoursWorked) : '-' %></dd></div>
+      <div><dt>Monthly revenue</dt><dd><%= money(pr.monthlyRevenue) %></dd></div>
+      <div><dt>Monthly costs</dt><dd><%= money(pr.monthlyCosts) %></dd></div>
+    </dl>
+    <%- include('../partials/business-progress', { pr }) %>
+    <p class="business-card__asof">As of the <%= fmtMonth(pr.asOf) %> report, reviewed and approved by our staff.</p>
+
+    <h3 id="business-history-heading">Recent monthly reports</h3>
+    <div class="table-wrap" role="region" aria-labelledby="business-history-heading" tabindex="0">
+      <table class="business-history">
+        <thead>
+          <tr><th scope="col">Report</th><th scope="col">Employees</th><th scope="col">Hours</th><th scope="col">Revenue</th><th scope="col">Costs</th></tr>
+        </thead>
+        <tbody>
+          <% history.forEach((r) => { %>
+            <tr>
+              <th scope="row"><%= fmtMonth(r.date) %></th>
+              <td><%= r.metrics.employees != null ? fmtNum(r.metrics.employees) : '-' %></td>
+              <td><%= r.metrics.hours_worked != null ? fmtNum(r.metrics.hours_worked) : '-' %></td>
+              <td><%= money(r.metrics.monthly_revenue) %></td>
+              <td><%= money(r.metrics.monthly_costs) %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } else { %>
+    <p class="story-empty">This business has no reviewed monthly report yet. Figures appear here after staff approve one.</p>
+  <% } %>
+
+  <p class="business-cta"><a href="/businesses">All businesses</a> · <a href="/impact">Impact map</a> · <a href="/inquire?type=business&amp;from=/businesses/<%= business.slug %>">Partner with this kind of business</a></p>
+</section>

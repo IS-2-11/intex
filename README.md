@@ -8,6 +8,8 @@ Plan, status and team workflow live in the team's OneDrive (`PLAN.md` section 7,
 
 - [`db/`](db/README.md): database schema (54 tables), lookup data and how to apply them
 - [`infra/`](infra/README.md): AWS templates, setup guide and the old hosting test page
+- [`docs/admin-guide.md`](docs/admin-guide.md): plain-language guide for SR&C staff (sign in, review reports, publish, CRM, consent)
+- [`docs/runbook.md`](docs/runbook.md): running the live site (deploy, roll back, health and logs, restore, secrets, AI off, sample data)
 
 **This repository is public.** Never add passwords, keys, `.env` files, AWS account numbers, or
 real data about SR&C's staff, donors or families. The plan and progress tracker live in the

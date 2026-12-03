@@ -1,0 +1,152 @@
+# Admin guide for SR&C staff
+
+Plain-language steps for the staff site at https://solomonrise.2-11.is404.net/admin. No technical
+skill is needed. The short version of this guide is in the site itself under **Help & backups**
+(`/admin/help`). Running the servers is covered in the [runbook](runbook.md).
+
+Menu names below are the ones in the left-hand staff menu.
+
+## 1. Signing in
+
+- Use the small **Staff sign in** link at the bottom of any public page (or go to `/login`).
+- **First time:** enter your email and password, then scan the QR code with an authenticator app
+  (or type the key shown) and enter the 6-digit code. After that, every sign in needs your password
+  **and** a fresh code from the app.
+- Passwords need at least 12 characters. Change yours under **Change password**; this signs you out
+  everywhere else.
+- You are signed out after 30 minutes without activity, and after 12 hours in any case.
+- **Lost your phone or authenticator app?** There are no recovery codes. Ask an admin to open
+  **Staff & access** and click **Reset two-step**. You set it up again at your next sign in, and the
+  reset is recorded. Keep at least two admins so someone can always do this.
+
+## 2. Who can do what
+
+| Role | Can do |
+|---|---|
+| Admin | Everything editors can do, plus **Staff & access** (add or deactivate people, change roles, reset two-step sign in), the **Activity log**, CSV export and correcting field reports |
+| Editor | Review field reports, work inquiries, save drafts and publish website text, stories and programs, record and withdraw consent |
+| Viewer | Look at everything above, but not change, approve or publish anything |
+| Field | Use the field app (`/field`) to send reports from a phone; nothing else |
+
+The server checks every action, so hiding a button is not the only protection. A role change takes
+effect on the person's next click.
+
+## 3. Reviewing field reports
+
+Field staff record visits on their phones. The app works without signal and sends reports when a
+connection returns. Each report arrives as **Pending**.
+
+1. Open **Review reports**. The **Pending** tab lists the oldest report first.
+
+   ![Review queue with the Pending tab open](images/admin-guide/review-queue.jpg)
+
+2. Open a report. Check the project, date, numbers, note, place (there is a map link when the phone
+   had GPS) and photos.
+3. Under **Decide**, choose one:
+   - **Approve**: the report now counts toward the public numbers.
+   - **Request changes**: write a note saying what to fix. The note is required. The field worker sees
+     it on their phone, can fix the report there and send it again; it comes back as **Pending**.
+
+   ![The Decide box with a note field and the Approve and Request changes buttons](images/admin-guide/review-decide.jpg)
+
+Things to know:
+
+- **Only approved reports feed public numbers.** Nobody types the public totals in.
+- You cannot approve a report while some of its photos are still on the phone. Wait until they arrive,
+  so every photo is looked at before anything goes public.
+- A photo that shows people only becomes public when its report is approved **and** everyone in it has
+  consent on record. The report page warns you when consent is missing or withdrawn.
+- If someone else reviewed or changed the report while you had it open, the site asks you to look again
+  rather than overwriting their decision.
+- **All field entries** lists every report, with filters for status, pillar, project and date.
+- Admins can correct a report with **Edit** at the top of the report page. The old values are kept, and the report goes back
+  to **Pending** so a changed number is reviewed again.
+
+## 4. Publishing website text, stories and programs
+
+Covers the website pages (home highlight, About introduction), stories and programs (business
+profiles). Only editors and admins can save or publish.
+
+- **Save draft** keeps your text without changing the public site.
+- **Publish live** puts the draft on the public site.
+- **Version history** lists every save with who and when. **Restore to draft** copies an old version
+  back into the draft; you still need to publish it.
+- **Unpublish** takes an item off the public site.
+- New stories and programs start hidden. Nothing is public until someone publishes it.
+- Every save, publish and restore is recorded in the activity log.
+
+Where: **Website pages** for page text; **Programs** for business profiles; stories and other lists
+under **Records & lists**.
+
+![Editing the home page highlight: the draft form, Save draft and the version history](images/admin-guide/publish-draft.jpg)
+
+## 5. Inquiries (the CRM)
+
+Every message sent through the public contact form appears under **Inquiries**.
+
+- **Filter** by status, type, pillar, owner, or **overdue** (no reply after 5 business days).
+- **Assign an owner**; they get an email telling them.
+- Add **internal notes** and **extra contacts** for the person or organization.
+- **Move the status** through New, Contacted, In conversation, Partner/Donor and Closed.
+- **Export CSV** (admins only), next to **Filter**. It exports the list as filtered. Every export is
+  recorded in the activity log.
+- **Reply** from the inquiry page. Replies come back to the team's shared address.
+
+![Inquiries list with filters and status labels (sample data)](images/admin-guide/inquiries.jpg)
+
+### AI suggestions
+
+- New inquiries get a labeled suggestion for type, pillar, likely value, spam and owner. Click
+  **Accept**, or open **Change**, correct it and click **Apply my changes**. Corrections are recorded
+  so the team can measure how often the suggestions are right.
+- Suspected spam is kept and flagged, never deleted. If a real person was flagged by mistake, open
+  **Change**, untick **This is spam** and click **Apply my changes**.
+- **Generate draft reply** puts a suggested reply in the reply box. Read and edit it. **Nothing is
+  emailed until a person clicks Send reply.**
+- If the AI service is off or busy, the site shows labeled keyword-based suggestions and a simple
+  template reply instead. Inquiries are never blocked.
+
+### Email limit right now
+
+The site is still in Amazon's email test mode, so it can only email addresses that have been
+verified there. Other emails are recorded as "skipped". SR&C asks Amazon for full access once it
+moves the site to its own domain.
+
+## 6. Photo consent
+
+- A photo with people needs a consent record for each person. For anyone under 18, the record needs a
+  guardian's name.
+- **To withdraw consent:** open **Photo consent**, search the person's name, and click **Withdraw**.
+  Photos and stories linked to that consent leave the public site straight away, and the withdrawal
+  is recorded.
+- **Photo consent** is also where paper or verbal consent is recorded (**Record new consent**).
+
+![Photo consent page with the name search and Record new consent](images/admin-guide/consent.jpg)
+
+## 7. Adding a field worker (admins)
+
+1. Open **Staff & access**. Under **Add a user**, fill in first name, last name and email, set
+   **Role** to **field**, and click **Create user**.
+
+   ![Add a user form on Staff & access with the role set to field](images/admin-guide/add-user.jpg)
+
+2. The page shows a **temporary password once**. Give it to the worker privately (in person or by
+   phone, not in a group chat). If you lose it, click **New temporary password** on their row.
+3. With signal, the worker opens `/field` on their phone (Chrome), signs in, and sets up two-step
+   sign in with an authenticator app on that phone. They land straight in the field app.
+4. They wait until the app says "Hello, (their name)". This saves the app and the project list on
+   the phone so it works without signal. Optional: Chrome menu, **Add to Home screen**.
+5. Ask them to change the temporary password the next time they have signal. The field app has no
+   link for this, so they open `/account/password` on the phone.
+
+When someone leaves, click **Deactivate** on their row. Reports they already sent stay. Every step
+above is recorded in the **Activity log**.
+
+## 8. Where the public numbers come from
+
+- The numbers on the home and pillar pages are calculated from **approved** field reports, each shown
+  with an "as of" date.
+- **For now the live site uses clearly labeled SAMPLE data**: field reports and programs marked
+  "(sample)", sample inquiries from `name+sample@example.com` addresses, and fictional profiles on
+  the About page. They must be removed before real use; see the runbook,
+  [Removing the sample data](runbook.md#9-removing-the-sample-data).
