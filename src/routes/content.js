@@ -37,6 +37,7 @@ function createContentRouter({ db, csrf }) {
     });
   });
 
+  // Save a new draft version (editors and admins).
   router.post("/content/:slug/draft", write, checkCsrf, async (req, res) => {
     const result = await content.saveDraft(req.user.user_id, req.params.slug, {
       title: req.body.title,
@@ -54,6 +55,7 @@ function createContentRouter({ db, csrf }) {
     });
   });
 
+  // Publish: requirePublish checks role.can_publish on the server, not just by hiding the button.
   router.post("/content/:slug/publish", requirePublish, checkCsrf, async (req, res) => {
     const result = await content.publishPage(req.user.user_id, req.params.slug, {
       title: req.body.title,
@@ -71,6 +73,7 @@ function createContentRouter({ db, csrf }) {
     });
   });
 
+  // Restore an older version as a new draft (history is never deleted).
   router.post("/content/:slug/restore/:versionId", write, checkCsrf, async (req, res) => {
     const verId = Number(req.params.versionId);
     if (!Number.isInteger(verId)) return notFound(res);

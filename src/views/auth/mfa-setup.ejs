@@ -1,3 +1,9 @@
+<%#
+  First-time two-step (MFA) setup. src/services/mfa.js creates a TOTP secret with otplib and turns
+  it into a QR code (data URL) with the qrcode package. The user scans it with an authenticator app
+  and types the 6-digit code to prove the app is set up before MFA is switched on. The secret is
+  stored encrypted (src/services/mfa.js).
+-%>
 <section class="wrap wrap--form">
   <h1>Set up two-step sign in</h1>
   <p>Staff accounts need a code from an authenticator app (such as Google Authenticator, Microsoft Authenticator or Authy) as well as a password.</p>

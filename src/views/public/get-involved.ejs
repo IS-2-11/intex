@@ -1,3 +1,9 @@
+<%#
+  Get Involved page and its three partner paths (/get-involved, /get-involved/donors,
+  /universities, /businesses). One template serves all four: src/routes/public.js passes the PATHS
+  data, and `path` is null on the overview page. Each path's button pre-selects the inquiry type
+  on the /inquire form (?type=donor etc.) so the CRM knows where the lead came from.
+-%>
 <section class="page-hero page-hero--shore<%= path ? ' page-hero--compact' : '' %>">
   <%- include('../partials/involved-background') %>
   <div class="page-hero__inner">

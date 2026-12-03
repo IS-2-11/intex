@@ -1,3 +1,9 @@
+<%#
+  Generic add / edit / delete screen for one allow-listed table (src/services/dataEditor.js).
+  The form fields are generated from that table's definition (`def.fields`), so adding a table
+  to the editor doesn't need a new template. Deletes are POST forms with a CSRF token and are
+  audited. Fields that publish content need a role with can_publish.
+-%>
 <section class="wrap">
   <p><a href="/admin/data">Back to records &amp; lists</a></p>
   <h1><%= def.label %></h1>

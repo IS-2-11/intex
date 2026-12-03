@@ -4,6 +4,8 @@
 
 const { isOverdueInquiry } = require("./businessDays");
 
+// Numbers for the public home page. Runs four queries in parallel: overall approved count + as-of
+// date, totals per metric (e.g. people_served), totals per pillar, and active programs.
 async function getPublicMetrics(db) {
   const [summary, metricRows, pillarRows, programRow] = await Promise.all([
     db("field_entry as fe")
@@ -61,6 +63,8 @@ async function getPublicMetrics(db) {
   };
 }
 
+// Staff dashboard numbers: everything public, plus counts by review status, inquiry reply counts,
+// overdue inquiries and a 6-month trend of approved reports.
 async function getStaffDashboard(db, now = new Date()) {
   const [publicMetrics, statusCounts, inquiryCounts, unanswered, monthlyRows] = await Promise.all([
     getPublicMetrics(db),

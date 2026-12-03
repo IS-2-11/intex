@@ -1,3 +1,9 @@
+<%#
+  One inquiry in the CRM (GET /admin/inquiries/:id). Sections: contact details, the message,
+  status & owner (assigning an owner emails them), additional contacts, internal notes, email
+  history and "Send a reply" (sent through Amazon SES by src/services/mailer.js). Every change is a
+  POST with a CSRF token and is written to the audit log.
+-%>
 <section class="wrap">
   <p><a href="/admin/inquiries">Back to inquiries</a></p>
   <h1>
@@ -129,6 +135,7 @@
 
   <% if (canWrite) { %>
     <h2>Send a reply</h2>
+    <%# Reply form: the email goes out through Amazon SES and is saved to email history. -%>
     <form class="card form" method="post" action="/admin/inquiries/<%= inquiry.inquiry_id %>/reply">
       <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
       <div class="field"><label for="r-subject">Subject</label><input id="r-subject" name="subject" type="text" maxlength="<%= limits.SUBJECT_MAX %>" value="<%= form.subject %>" required></div>

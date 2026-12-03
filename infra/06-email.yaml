@@ -1,3 +1,6 @@
+# AWS CloudFormation template, stack 6 (optional): Amazon SES email for the domain with DKIM
+# signing, and a send-only IAM policy limited to one From address. Used by src/services/mailer.js
+# for staff notifications and replies to inquiries.
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
   SR&C email (stack 6, optional) - Amazon SES sending identity for the website's domain with

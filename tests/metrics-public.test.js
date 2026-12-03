@@ -1,3 +1,8 @@
+// Tests for public pages and impact numbers:
+//   - W-08/P-02: the essential-cookies notice and the accessibility page
+//   - W-02/P-05: the public home page shows ONLY approved field-report numbers (with an as-of
+//     date) while the staff dashboard sees every status
+//   - W-03: public contacts, About page profiles and published partners
 "use strict";
 
 const test = require("node:test");

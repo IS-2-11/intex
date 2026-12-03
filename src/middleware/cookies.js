@@ -1,6 +1,7 @@
 // Minimal cookie reader (we only need our own form cookie, so no cookie-parser package).
 "use strict";
 
+// Express middleware: fills req.cookies from the Cookie header. Oversized headers are ignored.
 function parseCookies(req, _res, next) {
   const out = Object.create(null);
   const header = req.headers.cookie;

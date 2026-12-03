@@ -1,3 +1,11 @@
+<%#
+  Edit one public page (our small CMS, src/services/content.js).
+  - Save draft: stores a new row in content_version (needs the editor or admin role).
+  - Publish live: only shown when the user's role has can_publish; the route also enforces
+    requirePublish() on the server.
+  - Version history: every save is kept, and any old version can be restored as a draft.
+  Viewers get a read-only preview instead of the form (canWrite is false).
+-%>
 <section class="wrap">
   <p><a href="/admin/content">Back to site content</a></p>
   <h1>Edit page: <code><%= slug %></code></h1>
@@ -19,6 +27,7 @@
       </div>
       <div class="user-actions">
         <button class="btn" type="submit">Save draft</button>
+        <%# Publish button only for roles with can_publish (server checks again). -%>
         <% if (canPublish) { %>
           <button class="btn btn--ghost" type="submit" formaction="/admin/content/<%= slug %>/publish">Publish live</button>
         <% } %>

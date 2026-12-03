@@ -1,3 +1,9 @@
+// Integration tests for the staff content tools (node:test + supertest against a throwaway
+// PostgreSQL started by tests/helpers/testdb.js):
+//   - A-02/A-06: CMS drafts, publishing (only roles with can_publish), version restore, help page
+//   - A-03: withdrawing consent hides the photo from /photos/:id and withdraws linked stories
+//   - A-04: the generic Records & lists editor creates, updates, deletes and audits rows
+//   - programs auto-fill province coordinates and keep the user's input on validation errors
 "use strict";
 
 const test = require("node:test");

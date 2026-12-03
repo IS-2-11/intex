@@ -5,6 +5,7 @@ const express = require("express");
 const { requireRole, requireCsrf } = require("../middleware/auth");
 const { createDataEditor } = require("../services/dataEditor");
 
+// Viewers can browse; admins and editors can change rows. Every POST also needs a valid CSRF token.
 function createDataEditorRouter({ db, csrf }) {
   const router = express.Router();
   const read = requireRole("admin", "editor", "viewer");
@@ -14,6 +15,7 @@ function createDataEditorRouter({ db, csrf }) {
 
   const notFound = (res) => res.status(404).render("errors/404", { title: "Not found", pageClass: "page-error" });
 
+  // Shared renderer for the table page: list of rows, optional edit form, and any notice/error.
   async function renderTable(res, req, tableName, { status = 200, notice = null, error = null, editId = null, formValues = null } = {}) {
     const data = await editor.loadTableView(tableName);
     if (!data) return notFound(res);
@@ -38,6 +40,8 @@ function createDataEditorRouter({ db, csrf }) {
     return renderTable(res, req, req.params.table, { editId });
   });
 
+  // Create a row. The service validates against the table's allow-listed fields and audits the change;
+  // fields that publish content need can_publish (out.forbidden).
   router.post("/data/:table", write, checkCsrf, async (req, res) => {
     try {
       const out = await editor.createRow(req.user.user_id, req.params.table, req.body, { canPublish: req.user.can_publish === true });
@@ -50,6 +54,7 @@ function createDataEditorRouter({ db, csrf }) {
     }
   });
 
+  // Update a row (same validation and audit as create).
   router.post("/data/:table/:id", write, checkCsrf, async (req, res) => {
     if (!/^\d{1,9}$/.test(req.params.id)) return notFound(res);
     const id = Number(req.params.id);
@@ -64,6 +69,7 @@ function createDataEditorRouter({ db, csrf }) {
     }
   });
 
+  // Delete a row. Validation errors here are usually foreign keys (the row is still in use).
   router.post("/data/:table/:id/delete", write, checkCsrf, async (req, res) => {
     if (!/^\d{1,9}$/.test(req.params.id)) return notFound(res);
     const id = Number(req.params.id);

@@ -1,3 +1,10 @@
+<%#
+  Side navigation for the staff workspace, included by layouts/main.ejs when staffLayout is on.
+  The links are built from the user's role, so each role only sees areas it can use (field staff
+  only see the field app). The server still checks every route with requireRole(); hiding links
+  is for clarity, not security. On phones the menu folds into a <details> element that
+  public/js/staff-nav.js opens automatically on wide screens.
+-%>
 <%
   const role = user.role_name;
   const roleLabel = { admin: 'Administrator', editor: 'Editor', viewer: 'Viewer', field: 'Field staff' };
