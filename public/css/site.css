@@ -474,8 +474,9 @@ textarea { resize: vertical; min-height: 9rem; }
 .pager { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; margin-top: .9rem; }
 
 @media (max-width: 620px) {
-  .site-header__public-nav { flex-basis: 100%; order: 1; margin-left: 0; }
-  .nav-dropdown__menu { min-width: min(14rem, calc(100vw - 2rem)); }
+  .site-header__public-nav { position: relative; flex-basis: 100%; order: 1; margin-left: 0; }
+  .nav-dropdown { position: static; }
+  .nav-dropdown__menu, .nav-dropdown[data-nav-dropdown="involved"] .nav-dropdown__menu { inset-inline: 0 auto; min-width: min(14rem, calc(100vw - 2rem)); }
   .nav-list { gap: 0 .42rem; }
   .nav-list a { font-size: .92rem; padding-inline: .12rem; }
   .shore-photo::after { background: linear-gradient(94deg, #082e47eb, #082e47ad); }
