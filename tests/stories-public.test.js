@@ -48,18 +48,23 @@ test.before(async () => {
     status: "published", published_by_user_id: userId, published_at: new Date(), ...extra,
   }).returning("story_id").then(([r]) => r.story_id);
 
-  await story("Visible Story");
-  await story("Draft Story", { status: "draft", published_by_user_id: null, published_at: null });
-  await story("Unpublished Program Story", { program_id: hiddenProg });
-  await story("Pending Review Story", { entry_id: entry.entry_id });
-
-  // Consent withdrawn but the story row was left published: the page must still hide it.
+  const visibleStory = await story("Visible Story");
+  const draftStory = await story("Draft Story", { status: "draft", published_by_user_id: null, published_at: null });
+  const hiddenProgramStory = await story("Unpublished Program Story", { program_id: hiddenProg });
+  const pendingStory = await story("Pending Review Story", { entry_id: entry.entry_id });
   const withdrawnStory = await story("Withdrawn Consent Story");
-  const [con] = await db("consent").insert({
-    person_first: "Mele", person_last: "Tome", consent_method: "verbal",
-    recorded_by_user_id: userId, withdrawn_at: new Date(), withdrawn_by_user_id: userId,
-  }).returning("consent_id");
-  await db("story_consent").insert({ story_id: withdrawnStory, consent_id: con.consent_id });
+  await story("Unconsented Story");
+
+  const recorded = { consent_method: "verbal", recorded_by_user_id: userId };
+  const [active, withdrawn] = await db("consent").insert([
+    { ...recorded, person_first: "Test", person_last: "Active" },
+    { ...recorded, person_first: "Test", person_last: "Withdrawn", withdrawn_at: new Date(), withdrawn_by_user_id: userId },
+  ]).returning("consent_id");
+  await db("story_consent").insert([
+    ...[visibleStory, draftStory, hiddenProgramStory, pendingStory, withdrawnStory]
+      .map((storyId) => ({ story_id: storyId, consent_id: active.consent_id })),
+    { story_id: withdrawnStory, consent_id: withdrawn.consent_id },
+  ]);
 });
 
 test.after(async () => {
@@ -78,6 +83,7 @@ test("stories page shows only published, reviewed, consented stories from publis
   assert.doesNotMatch(res.text, /Unpublished Program Story/);
   assert.doesNotMatch(res.text, /Pending Review Story/);
   assert.doesNotMatch(res.text, /Withdrawn Consent Story/);
+  assert.doesNotMatch(res.text, /Unconsented Story/);
 });
 
 test("other pillars do not show education stories, and an unknown pillar is 404", async () => {

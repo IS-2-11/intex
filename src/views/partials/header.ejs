@@ -43,7 +43,7 @@
               <li><a href="/get-involved/businesses"<%- isCurrent('/get-involved/businesses') ? ' aria-current="page"' : '' %>>Businesses</a></li>
             </ul>
           </li>
-          <li><a href="/inquire"<%- isCurrent('/inquire') ? ' aria-current="page"' : '' %>>Contact</a></li>
+          <li><a href="/contact"<%- isCurrent('/contact') ? ' aria-current="page"' : '' %>>Contact</a></li>
           <% if (user) { %>
             <li><a class="nav-staff" href="<%= user.role_name === 'field' ? '/field' : '/admin' %>">Staff workspace</a></li>
             <li>

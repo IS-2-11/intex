@@ -158,7 +158,15 @@ function createPublicRouter({ db }) {
       .leftJoin("field_entry as fe", "fe.entry_id", "s.entry_id")
       .leftJoin("review_status as rs", "rs.review_status_id", "fe.review_status_id")
       .where({ "s.status": "published", "p.slug": pillar.slug, "pr.is_published": true })
+      .whereNull("s.withdrawn_at")
       .where((query) => query.whereNull("s.entry_id").orWhereRaw("lower(rs.status_name) = 'approved'"))
+      .whereExists(function () {
+        this.select(db.raw("1"))
+          .from("story_consent as sc")
+          .join("consent as c", "c.consent_id", "sc.consent_id")
+          .whereColumn("sc.story_id", "s.story_id")
+          .whereNull("c.withdrawn_at");
+      })
       .whereNotExists(function () {
         this.select(db.raw("1"))
           .from("story_consent as sc")
