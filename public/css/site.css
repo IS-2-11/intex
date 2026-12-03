@@ -125,6 +125,7 @@ ul { padding-left: 1.2rem; }
 .stories-hero--education { background-image: linear-gradient(92deg, #082e47fa 0%, #082e47e3 27%, #082e478c 61%, #082e4725 100%), url('/assets/education.webp'); }
 .stories-hero--basic-needs { background-image: linear-gradient(92deg, #082e47fa 0%, #082e47e3 27%, #082e478c 61%, #082e4725 100%), url('/assets/water.webp'); }
 .stories-hero--jobs { background-image: linear-gradient(92deg, #082e47fa 0%, #082e47e3 27%, #082e478c 61%, #082e4725 100%), url('/assets/jobs.webp'); }
+.data-saver .stories-hero { background-image: linear-gradient(92deg, #082e47fa 0%, #082e47e3 27%, #082e478c 61%, #082e4725 100%); }
 .page-hero--shore h1, .stories-hero h1 { max-width: 15ch; margin-bottom: .32em; color: #fff; font-size: clamp(2.65rem, 7.4vw, 5.4rem); letter-spacing: -.027em; line-height: 1.03; }
 .stories-hero .page-hero__lead { max-width: 37ch; margin: 0; color: #e7f6fa; }
 .story-archive .section-intro { margin-bottom: clamp(1.4rem, 3vw, 2.3rem); }

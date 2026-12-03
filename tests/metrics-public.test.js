@@ -78,7 +78,7 @@ test("W-08 / P-02: cookie notice, data saver cookie, and accessibility page", as
   const home1 = await agent.get("/");
   assert.equal(home1.status, 200);
   assert.match(home1.text, /Cookie notice/);
-  assert.match(home1.text, /\/assets\/waterfront\.webp/);
+  assert.match(home1.text, /\/assets\/nusa-tupe-sunrise\.jpg/);
 
   const ack = await agent.post("/preferences/cookie-notice").type("form").send({ next: "/about" });
   assert.equal(ack.status, 303);
@@ -90,7 +90,7 @@ test("W-08 / P-02: cookie notice, data saver cookie, and accessibility page", as
 
   const home2 = await agent.get("/");
   assert.doesNotMatch(home2.text, /Cookie notice/);
-  assert.doesNotMatch(home2.text, /\/assets\/waterfront\.webp/);
+  assert.doesNotMatch(home2.text, /\/assets\/nusa-tupe-sunrise\.jpg/);
   assert.match(home2.text, /Data saver: On/);
 
   const a11y = await agent.get("/accessibility");

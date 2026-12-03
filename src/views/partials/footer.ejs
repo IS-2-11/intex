@@ -54,7 +54,8 @@
 
     <div class="site-footer__bottom">
       <p>© <%= new Date().getFullYear() %> Solomon Rise &amp; Care Association</p>
-      <p class="site-footer__photo-credit">Hero photo: <a href="https://flic.kr/p/dWNaH4">Sunrise at Nusa Tupe, by Kirsten Abernethy</a> · <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/">CC BY-NC-ND 4.0</a><% if (pageClass === 'page-about') { %><br>About photo: <a href="https://commons.wikimedia.org/wiki/File:Solomon_Water_laboratory_technician_Susan_Makabo_shows_Minister_Parke_how_to_test_water_quality_(10721644154).jpg" target="_blank" rel="noopener noreferrer">Erin Gleeson/AusAID via Wikimedia Commons</a> · <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener noreferrer">CC BY 2.0</a> · Cropped for responsive display.<% } %></p>
+      <% if (pageClass === 'page-home') { %><p class="site-footer__photo-credit">Hero photo: <a href="https://flic.kr/p/dWNaH4">Sunrise at Nusa Tupe, by Kirsten Abernethy</a> · <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/">CC BY-NC-ND 4.0</a></p><% } %>
+      <% if (pageClass === 'page-about') { %><p class="site-footer__photo-credit">About photo: <a href="https://commons.wikimedia.org/wiki/File:Solomon_Water_laboratory_technician_Susan_Makabo_shows_Minister_Parke_how_to_test_water_quality_(10721644154).jpg" target="_blank" rel="noopener noreferrer">Erin Gleeson/AusAID via Wikimedia Commons</a> · <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener noreferrer">CC BY 2.0</a> · Cropped for responsive display.</p><% } %>
       <form class="inline-form" method="post" action="/preferences/data-saver">
         <input type="hidden" name="next" value="<%= currentPath %>">
         <button class="btn btn--small btn--ghost" type="submit">Data saver: <%= ds ? 'On' : 'Off' %></button>
