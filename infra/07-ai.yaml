@@ -1,0 +1,54 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  SR&C AI helper access (stack 7, optional) - one managed policy that lets the Elastic Beanstalk app
+  server role call ONE Amazon Bedrock model (GLM 5) for inquiry triage and draft replies.
+
+Metadata:
+  com.aws.cloudformation.Context:
+    arch: Scoped IAM managed policy attached to the existing AppServerRole (same pattern as stack 5)
+    must:
+      - Allow only the one in-Region model, nothing else in Bedrock
+      - No access keys; the app uses the instance role
+      - Do not edit the app stack
+
+Parameters:
+  AppServerRoleName:
+    Type: String
+    AllowedPattern: ^[A-Za-z0-9+=,.@_-]{1,64}$
+    Description: Physical IAM role name of AppServerRole from the app hosting stack
+  ModelId:
+    Type: String
+    Default: zai.glm-5
+    # The lookahead refuses cross-Region profile ids (us.*, global.*, eu.*, apac.*).
+    AllowedPattern: ^(?!(us|eu|apac|global)\.)[a-z0-9][a-z0-9.:-]{1,100}$
+    Description: >-
+      In-Region Bedrock model id. Keep it the same as the app setting AI_MODEL_ID. Do not use a
+      cross-Region inference profile id (it starts with "us." or "global.").
+
+Resources:
+  BedrockInvokePolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: >-
+          The app calls the Bedrock Converse API. Converse is authorised by the bedrock:InvokeModel
+          action (there is no separate bedrock:Converse action). The resource is the one foundation
+          model in this stack's own Region, so the role cannot use any other model or Region.
+        mutable: review-required
+    Properties:
+      Description: Lets the app server role call one Amazon Bedrock model in this Region (Converse)
+      Roles:
+        - !Ref AppServerRoleName
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: InvokeOneBedrockModel
+            Effect: Allow
+            Action:
+              - bedrock:InvokeModel
+            Resource: !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${ModelId}"
+
+Outputs:
+  BedrockPolicyArn:
+    Description: Scoped IAM managed policy ARN attached to AppServerRole
+    Value: !Ref BedrockInvokePolicy

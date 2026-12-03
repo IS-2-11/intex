@@ -1,3 +1,10 @@
+<%#
+  One field entry in detail (GET /admin/entries/:id or from the review queue).
+  Shows the visit, its results (metrics), photos with their consent status, and the Approve /
+  Request changes buttons for editors and admins. GPS entries link to OpenStreetMap; entries
+  without GPS fall back to the project's own place. Photos load through an authenticated route,
+  never a public S3 link.
+-%>
 <section class="wrap">
   <p><a href="/admin/review">Back to review queue</a></p>
   <h1><%= entry.type_name %> <span class="record-id">#<%= entry.entry_id %></span></h1>

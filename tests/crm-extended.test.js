@@ -1,3 +1,7 @@
+// Integration tests for the CRM (inquiry management): business-day counting for the 5-day
+// overdue flag, assigning an owner (and the notification email), notes, additional contacts,
+// filters, and the admin-only, audited CSV export. Signs in through the real login + MFA flow
+// using otplib to generate valid codes.
 "use strict";
 
 const test = require("node:test");

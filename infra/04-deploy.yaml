@@ -1,3 +1,6 @@
+# AWS CloudFormation template, stack 4 (optional): lets GitHub Actions
+# (.github/workflows/deploy.yml) deploy to Elastic Beanstalk using OpenID Connect, i.e. short-lived
+# credentials for one repository and branch instead of long-lived AWS access keys.
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
   SR&C deployment access (stack 4, optional) - lets an approved GitHub Actions deployment release

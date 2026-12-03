@@ -1,3 +1,11 @@
+<%#
+  Staff sign-in form (step 1 of 2: email + password). Rendered by GET/POST /login in
+  src/routes/auth.js. Passwords are checked with bcrypt in src/services/passwords.js.
+  - The hidden _csrf field is the anti-forgery token every POST form in the app carries.
+  - The hidden "next" field remembers which page the user was trying to reach; the server checks it
+    with safeNext() so it can only redirect inside our own site.
+  - On an error we set aria-invalid / aria-describedby so screen readers announce the problem.
+-%>
 <section class="wrap wrap--form">
   <h1>Staff sign in</h1>
   <p>For Solomon Rise &amp; Care staff and volunteers with an account. You will be asked for a code from your authenticator app after your password.</p>

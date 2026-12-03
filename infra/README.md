@@ -53,6 +53,24 @@ Also choose your budget alerts. An AWS project spend limit doesn't count credits
    `SET ROLE srac_owner;`, then run the schema SQL. Run `CREATE EXTENSION` commands before
    `SET ROLE`.
 
+## Optional: AI triage and draft replies (stack 7)
+
+The app can suggest an owner, type, pillar and spam flag for new inquiries, and write a draft reply
+when a staff member clicks a button. It calls Amazon Bedrock (model `zai.glm-5`, Region
+`us-east-2`, no cross-Region profiles). A person always accepts a suggestion and presses Send.
+
+1. Check `07-ai.yaml` with `cfn-lint`. Create a change set and read it first. It needs
+   `CAPABILITY_IAM`, and its only parameter that needs a value is `AppServerRoleName` (the same
+   role name used for stack 5). It adds one managed policy to that role and doesn't touch the app
+   stack.
+2. In the Bedrock console (selected Region), check that the model is available to the project.
+3. In Beanstalk, set `AI_PROVIDER=bedrock`. Optional: `AI_MODEL_ID` (default `zai.glm-5`, keep it
+   equal to the stack's `ModelId`) and `AI_DAILY_CAP` (default 200 model calls a day; past that,
+   or if Bedrock fails or takes over 10 seconds, the app uses simple keyword rules). Do not set
+   any access keys.
+4. Leave `AI_PROVIDER` unset (off) or use `rules` to run without any AWS call. Setting changes
+   restart the app servers, so do it outside busy hours.
+
 ## What the app needs
 
 - Node.js 24, with packages that work on ARM (`arm64`)

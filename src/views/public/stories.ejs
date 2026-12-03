@@ -1,3 +1,9 @@
+<%#
+  Public stories archive for one pillar (/stories/education, /basic-needs, /jobs).
+  src/routes/public.js only returns stories that are published, not withdrawn, from a published
+  program, and backed by consent that has NOT been withdrawn. That consent check is how we
+  protect the dignity and privacy of the families in the stories.
+-%>
 <section class="stories-hero stories-hero--<%= pillar.slug %>">
   <div class="page-hero__inner">
     <h1><%= pillar.label %> stories</h1>

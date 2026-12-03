@@ -1,3 +1,7 @@
+<%#
+  Login lockout page. src/routes/auth.js shows it after repeated failed password or MFA
+  attempts (src/middleware/rateLimit.js). The 15-minute wait slows down password guessing.
+-%>
 <section class="wrap wrap--narrow">
   <h1>Too many attempts</h1>
   <p class="lead">There have been several failed attempts. For security, please wait 15 minutes and try again. If you are locked out, ask an admin.</p>

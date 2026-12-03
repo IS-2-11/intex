@@ -1,3 +1,6 @@
+# AWS CloudFormation template, stack 5 (optional): private S3 bucket for field-app photos.
+# Encrypted (AES-256), HTTPS only, all public access blocked. Photos are only served through the
+# app (src/routes/consent.js), which checks consent first. See src/services/photoStorage.js.
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
   SR&C photo storage (stack 5, optional) - private, AES-256 encrypted, HTTPS-only S3 bucket for
