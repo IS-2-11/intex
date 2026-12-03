@@ -1,3 +1,9 @@
+<%#
+  One list of document groups on the financial reports page (included twice by
+  views/public/financial-reports.ejs: annual reports/filings and standing disclosures).
+  Each group shows its documents, or emptyMessage when nothing is published yet. Every href was
+  checked by publicDocumentUrl() in src/services/financialReports.js before it gets here.
+-%>
 <div class="report-document-groups">
   <% for (const group of groups) { %>
     <div class="report-document-group">

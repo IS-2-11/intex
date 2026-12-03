@@ -1,3 +1,8 @@
+// Draws the "Spending by area" donut on /financial-reports (views/public/financial-reports.ejs).
+// The amounts and percentages are already in the HTML legend, so the chart is decorative
+// (aria-hidden) and stays hidden if this script does not run. Colours come from the --chart-color
+// CSS variable on each legend item; items after the fifth get hues spaced by the golden angle.
+// No inline styles or scripts are used, so the strict Content Security Policy still applies.
 (() => {
   const allocation = document.querySelector("[data-spending-allocation]");
   const canvas = allocation?.querySelector("canvas");

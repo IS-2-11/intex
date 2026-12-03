@@ -1,4 +1,9 @@
--- Existing databases only. Run as srac_admin before reapplying db/seed.sql.
+-- Financial disclosure upgrade (PR #31). Existing databases only. Run as srac_admin before reapplying db/seed.sql.
+-- The Deploy workflow does NOT run SQL: run this on RDS by hand BEFORE deploying the financial reports page.
+-- It adds doc_type.requires_reporting_year (annual filings and statements need a year) and lets
+-- document.period_year be NULL for standing records (registration, policies) that apply to every year.
+-- Safe to run again: IF NOT EXISTS, DROP NOT NULL and a guarded UPDATE. scripts/lib/dbsetup.js runs it
+-- automatically for the laptop and test databases.
 BEGIN;
 
 DO $$

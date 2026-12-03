@@ -1,3 +1,12 @@
+<%#
+  Public "Yearly financial reports" page (GET /financial-reports and /accountability in
+  src/routes/public.js; data from src/services/financialReports.js). A year selector (plain GET form,
+  works without JavaScript), annual reports and filings for that year, standing disclosures, and
+  spending charts. Money arrives as BigInt cents and is formatted here so totals are exact.
+  The donut is drawn by public/js/financial-reports.js; the legend and tables carry the same numbers
+  in text for screen readers and when JavaScript is off. Only published documents and staff-entered
+  spending appear, and the page is never cached so a CRM edit shows up immediately.
+-%>
 <%
   const { years, year, categories, areas, annualSpending, maxAnnualCents, totalCents, annualSections, disclosureSections } = report;
   const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });

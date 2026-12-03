@@ -1,3 +1,7 @@
+// Right-side site menu (the hamburger <details data-site-menu> in partials/header.ejs).
+// <details>/<summary> opens and closes it without JavaScript; this script only adds the expected
+// extras: a click outside or focus leaving the menu closes it, and Escape closes it and returns
+// focus to the menu button so keyboard users don't get lost.
 (() => {
   const menu = document.querySelector("[data-site-menu]");
   if (!menu) return;

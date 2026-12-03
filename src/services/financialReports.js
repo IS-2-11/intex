@@ -1,3 +1,11 @@
+// Yearly financial reports: data for the public /financial-reports page (also served at /accountability).
+// Reads only aggregate `spending` rows (summed per year, category and pillar, in whole cents as BigInt so
+// totals never pick up floating-point rounding) and PUBLISHED `document` rows. Documents are grouped
+// into annual sections (reports, statements, filings for the selected year) and standing disclosures
+// (registration, policies...: period_year is NULL, so they show for every year).
+// publicDocumentUrl() is also used by the Records & lists editor: a document link must be a public
+// https:// URL (no username/password) or a PDF under /docs/ or /assets/, so a javascript: or other
+// unsafe link can never be published.
 "use strict";
 
 const ANNUAL_SECTIONS = [
