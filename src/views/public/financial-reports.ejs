@@ -46,8 +46,8 @@
                 <% for (const area of areas) { const share = Number(area.cents) / Number(totalCents); %>
                   <li data-cents="<%= area.cents %>">
                     <span class="report-legend__label"><%= area.label %></span>
-                    <strong><%= share < 0.001 ? '<0.1%' : percent.format(share) %></strong>
                     <span class="report-legend__amount"><%= formatUsd(area.cents) %></span>
+                    <strong><%= share < 0.001 ? '<0.1%' : percent.format(share) %></strong>
                   </li>
                 <% } %>
               </ul>

@@ -4,10 +4,17 @@
   const context = canvas?.getContext("2d");
   if (!context) return;
 
-  const segments = Array.from(allocation.querySelectorAll("[data-cents]"), (item) => ({
-    cents: Number(item.dataset.cents),
-    color: getComputedStyle(item).getPropertyValue("--chart-color").trim(),
-  }));
+  const segments = Array.from(allocation.querySelectorAll("[data-cents]"), (item, index) => {
+    if (index >= 5) {
+      // Space additional hues apart so larger reports do not cycle through the initial colors.
+      const hue = (347 + (index - 5) * 137.508) % 360;
+      item.style.setProperty("--chart-color", `hsl(${hue}, 56%, 42%)`);
+    }
+    return {
+      cents: Number(item.dataset.cents),
+      color: getComputedStyle(item).getPropertyValue("--chart-color").trim(),
+    };
+  });
   const total = segments.reduce((sum, segment) => sum + segment.cents, 0);
   const center = canvas.width / 2;
   const fullCircle = 2 * Math.PI;
