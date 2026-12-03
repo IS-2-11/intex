@@ -39,7 +39,7 @@ test("demo seed loads on schema + lookups, is repeatable, and demo logins work",
     assert.ok(first.metric >= 20);
     assert.ok(first.contact >= 5 && first.inquiry >= 5);
     assert.equal(first.story, 2);
-    assert.equal(first.team, 2);
+    assert.equal(first.team, 6); // the six fictional About-page profiles
     assert.equal(first.staff, 4);
     // Each demo story has a demo consent, so the published one appears on its public story page.
     assert.equal(first.consent, 2);

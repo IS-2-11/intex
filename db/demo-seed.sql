@@ -191,14 +191,18 @@ ON CONFLICT DO NOTHING;
 -- ---------------------------------------------------------------------------------------------
 -- Public team profiles (fake people; not linked to staff_user)
 -- ---------------------------------------------------------------------------------------------
-INSERT INTO team_member (first_name, last_name, role_title, member_group, bio, is_public_contact, contact_topics, public_email, sort_order)
-SELECT v.first_name, v.last_name, v.role_title, v.member_group, v.bio, v.is_public_contact, v.contact_topics, v.public_email, v.sort_order
+-- The six FICTIONAL About-page profiles; same rows as scripts/sample-profiles.js (keep in sync).
+-- A /assets/sample-portrait-N.webp portrait marks a row as a sample on the public page.
+INSERT INTO team_member (first_name, last_name, role_title, member_group, bio, photo_path, is_public_contact, sort_order)
+SELECT v.first_name, v.last_name, v.role_title, v.member_group, v.bio, v.photo_path, false, v.sort_order
 FROM (VALUES
-  ('Sample', 'Director', 'Executive Director (demo)', 'leadership',
-   'Demo profile. This person does not exist. Used to check how the team page looks.', true, 'Partnerships, press', 'director@example.org', 1),
-  ('Example', 'Chairperson', 'Board Chair (demo)', 'board',
-   'Demo profile. This person does not exist. Used to check how the board section looks.', false, NULL, NULL, 2)
-) AS v(first_name, last_name, role_title, member_group, bio, is_public_contact, contact_topics, public_email, sort_order)
+  ('Lani',   'Wale', 'Executive Director',          'leadership', 'Coordinates strategy and partnerships, keeping community priorities at the center of the association’s work.', '/assets/sample-portrait-1.webp', 100),
+  ('Peter',  'Nasi', 'Programs Lead',               'leadership', 'Works with local partners to shape education, essential resources, and livelihoods programs.',               '/assets/sample-portrait-2.webp', 101),
+  ('Ruth',   'Bisi', 'Community Partnerships Lead', 'leadership', 'Builds relationships with community leaders and supports locally guided planning.',                        '/assets/sample-portrait-3.webp', 102),
+  ('Daniel', 'Ramo', 'Board Chair',                 'board',      'Guides governance and helps the association stay accountable to the communities it serves.',                 '/assets/sample-portrait-4.webp', 103),
+  ('Anna',   'Talo', 'Treasurer',                   'board',      'Supports financial oversight, planning, and careful stewardship of resources.',                              '/assets/sample-portrait-5.webp', 104),
+  ('Simon',  'Kavo', 'Board Member',                'board',      'Brings community and education perspectives to the association’s direction.',                               '/assets/sample-portrait-6.webp', 105)
+) AS v(first_name, last_name, role_title, member_group, bio, photo_path, sort_order)
 WHERE NOT EXISTS (SELECT 1 FROM team_member t WHERE t.first_name = v.first_name AND t.last_name = v.last_name);
 
 -- ---------------------------------------------------------------------------------------------
