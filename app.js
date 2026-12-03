@@ -75,7 +75,8 @@ function createApp({
           "default-src": ["'self'"],
           "script-src": ["'self'"],
           "style-src": ["'self'"],
-          "img-src": ["'self'", "data:"],
+          // OpenStreetMap map tiles are the only outside images, used by the /impact map (W-09).
+          "img-src": ["'self'", "data:", "https://tile.openstreetmap.org"],
           "font-src": ["'self'"],
           "connect-src": ["'self'"],
           "form-action": ["'self'"],
