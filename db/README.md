@@ -7,6 +7,7 @@ tabs *Schema Summary*, *Field List*, *Lookups* and the notes on *3NF w IDs*).
 |---|---|
 | `schema.sql` | 54 tables, constraints, indexes, the `photo_publishable` view and the `session` table |
 | `seed.sql` | Lookup values (pillars, inquiry types, statuses, countries, provinces, roles...). No people. |
+| `migrations/001-financial-disclosures.sql` | Upgrades existing document tables to support annual filings and standing public records. |
 | `certs/rds-us-east-2-bundle.pem` | Public AWS RDS certificate bundle. The app uses it to verify the database. Not a secret. |
 
 ## Who runs what
@@ -35,9 +36,23 @@ Both files can be run again safely: they use `IF NOT EXISTS`, `CREATE OR REPLACE
 migration file (it isn't done by editing `schema.sql`). On a laptop database with no `srac_owner`
 role, the role switch is skipped.
 
+## Financial disclosure upgrade for an existing database
+
+Before deploying the public disclosure dashboard to an existing database, run
+`db/migrations/001-financial-disclosures.sql` and then `db/seed.sql` as `srac_admin`.
+This preserves existing reports and spending rows. The seed adds document types without adding
+any filings, reports, or financial figures.
+
+Staff choose a `doc_type` in **Accountability Documents**. Annual returns and financial statements
+require `document.period_year`. A standing disclosure leaves that field blank and appears for
+every selected year. The dashboard serves only published links. It keeps all published years so
+staff can retain the applicable filing history, including original and amended returns. Post the
+reviewed public copies, including schedules and supporting records required for disclosure. Use
+the inquiry inbox to handle requests for copies. The charts read only aggregate `spending` rows.
+
 ## Choices the workbook left open
 
-- **Column list:** exactly the Schema Summary columns (no extra `created_at` columns).
+- **Column list:** based on the Schema Summary, with the financial disclosure upgrade documented above.
 - **Lookup ids** are assigned by the database; the app finds them by name (`status_name = 'New'`).
 - **Contact status** starts as `New` and is never changed by the public form.
 - **`organization`:** one row per name ignoring case (an added unique index on `lower(org_name)`), and

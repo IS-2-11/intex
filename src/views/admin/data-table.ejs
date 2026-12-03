@@ -9,6 +9,7 @@
 <section class="wrap">
   <%- include('../partials/back-link', { href: '/admin/data', label: 'Records and lists' }) %>
   <h1><%= def.label %></h1>
+  <% if (tableName === 'document') { %><p><%= def.description %></p><% } %>
   <% if (error) { %><div class="alert" role="alert"><p><%= error %></p></div><% } %>
   <% if (notice) { %><div class="notice" role="status"><p><%= notice %></p></div><% } %>
 

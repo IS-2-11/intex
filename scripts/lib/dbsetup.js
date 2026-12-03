@@ -3,7 +3,7 @@
 // the laptop database and the test database can't drift away from production.
 //
 //   1. infra/sql/01-roles.sql unchanged (creates srac_owner and srac_app), then the srac_app password
-//   2. db/schema.sql and db/seed.sql as srac_admin (they switch to srac_owner themselves)
+//   2. db/schema.sql, db/migrations/*.sql and db/seed.sql as srac_admin
 //   3. optionally db/demo-seed.sql (FAKE demo content; never for production)
 //
 // `admin` is a connected pg Client logged in as srac_admin on the srac database. Every step is safe
@@ -25,6 +25,10 @@ async function applyRoles(admin, appPassword) {
 
 async function applySchemaAndLookups(admin) {
   await admin.query(sql("db", "schema.sql"));
+  const migrations = fs.readdirSync(path.join(ROOT, "db", "migrations")).sort();
+  for (const filename of migrations.filter((file) => file.endsWith(".sql"))) {
+    await admin.query(sql("db", "migrations", filename));
+  }
   await admin.query(sql("db", "seed.sql"));
 }
 

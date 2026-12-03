@@ -3,6 +3,7 @@
 "use strict";
 
 const { audit } = require("./audit");
+const { publicDocumentUrl } = require("./financialReports");
 
 class ValidationError extends Error {}
 
@@ -95,21 +96,21 @@ const TABLES = {
   document: {
     label: "Accountability Documents",
     group: "common",
-    description: "Annual reports, budgets, and governance documents.",
+    description: "Publish only a reviewed public copy. Remove private contributor details when they are exempt from disclosure. Annual filings and financial reports need a reporting year. Leave the year blank for standing records such as registration, exemption materials, and policies.",
     pk: "document_id",
     publishField: { name: "is_published", value: true },
     fields: [
       { name: "title", label: "Title", type: "text", required: true, max: 150 },
       { name: "doc_type_id", label: "Document type", type: "fk", required: true, table: "doc_type", valueCol: "doc_type_id", labelCol: "type_name" },
-      { name: "period_year", label: "Year", type: "number", required: true, step: "1" },
-      { name: "file_path", label: "File path", type: "text", required: true, max: 255 },
+      { name: "period_year", label: "Reporting year (leave blank for standing records)", type: "number", required: false, step: "1" },
+      { name: "file_path", label: "Public HTTPS URL or site PDF path (for example, /docs/annual-report.pdf)", type: "text", required: true, max: 255 },
       { name: "is_published", label: "Published", type: "boolean", required: false },
     ],
   },
   spending: {
     label: "Annual Spending",
     group: "common",
-    description: "Financial breakdown figures shown on transparency and impact pages.",
+    description: "Saved spending figures appear immediately on the public financial reports page.",
     pk: "spending_id",
     fields: [
       { name: "fiscal_year", label: "Fiscal year", type: "number", required: true, step: "1" },
@@ -225,7 +226,10 @@ const TABLES = {
     group: "lookup",
     description: "Categories for accountability documents.",
     pk: "doc_type_id",
-    fields: [{ name: "type_name", label: "Type name", type: "text", required: true, max: 40 }],
+    fields: [
+      { name: "type_name", label: "Type name", type: "text", required: true, max: 40 },
+      { name: "requires_reporting_year", label: "Requires a reporting year", type: "boolean", required: false },
+    ],
   },
   email_type: {
     label: "Email Types",
@@ -267,6 +271,9 @@ function coerceBody(def, body) {
     if (f.type === "number" || f.type === "fk") {
       const n = Number(str);
       if (!Number.isFinite(n)) throw new ValidationError(`${f.label} must be a number.`);
+      if (f.name === "period_year" && (!Number.isInteger(n) || n < 1000 || n > 9999)) {
+        throw new ValidationError("Enter the reporting year as a four-digit year.");
+      }
       data[f.name] = f.type === "fk" || f.step === "1" ? Math.trunc(n) : n;
     } else if (f.type === "select") {
       if (!f.options.includes(str)) throw new ValidationError(`${f.label} must be one of: ${f.options.join(", ")}.`);
@@ -337,6 +344,8 @@ function validateTableRules(tableName, data) {
     if (data.max_usd !== null && data.max_usd < data.min_usd) throw new ValidationError("Max USD must be greater than or equal to Min USD.");
   } else if (tableName === "spending") {
     if (data.amount_usd < 0) throw new ValidationError("Amount (USD) must be 0 or more.");
+  } else if (tableName === "document" && data.is_published && !publicDocumentUrl(data.file_path)) {
+    throw new ValidationError("Use a public HTTPS URL or a PDF path in /docs/ or /assets/ to publish this document.");
   }
 }
 
@@ -379,6 +388,12 @@ function friendlyPgError(err) {
   if (err?.code === "23503") return "Cannot save or delete because another record depends on this value (or a selected reference was not found).";
   if (err?.code === "23514") return `One of the fields failed a database check (${err.constraint || "check constraint"}). Please double-check your numbers and required fields.`;
   return null;
+}
+
+async function validateDocumentYear(trx, data) {
+  if (data.period_year !== null) return;
+  const type = await trx("doc_type").where({ doc_type_id: data.doc_type_id }).first("requires_reporting_year");
+  if (type?.requires_reporting_year) throw new ValidationError("Enter a reporting year for this document type.");
 }
 
 function createDataEditor({ db }) {
@@ -424,6 +439,7 @@ function createDataEditor({ db }) {
     applyLifecycleColumns(tableName, data, actorId);
     try {
       return await db.transaction(async (trx) => {
+        if (tableName === "document") await validateDocumentYear(trx, data);
         const [inserted] = await trx(tableName).insert(data).returning(def.pk);
         const id = inserted[def.pk];
         if (consentIds) await saveConsentLinks(trx, id, consentIds);
@@ -461,6 +477,7 @@ function createDataEditor({ db }) {
       return await db.transaction(async (trx) => {
         const existing = await trx(tableName).where({ [def.pk]: id }).first();
         if (!existing) return { ok: false, notFound: true };
+        if (tableName === "document") await validateDocumentYear(trx, data);
         await trx(tableName).where({ [def.pk]: id }).update(data);
         if (consentIds) await saveConsentLinks(trx, id, consentIds);
         await audit(trx, {

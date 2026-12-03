@@ -1,0 +1,125 @@
+<%#
+  Public "Yearly financial reports" page (GET /financial-reports and /accountability in
+  src/routes/public.js; data from src/services/financialReports.js). A year selector (plain GET form,
+  works without JavaScript), annual reports and filings for that year, standing disclosures, and
+  spending charts. Money arrives as BigInt cents and is formatted here so totals are exact.
+  The donut is drawn by public/js/financial-reports.js; the legend and tables carry the same numbers
+  in text for screen readers and when JavaScript is off. Only published documents and staff-entered
+  spending appear, and the page is never cached so a CRM edit shows up immediately.
+-%>
+<%
+  const { years, year, categories, areas, annualSpending, maxAnnualCents, totalCents, annualSections, disclosureSections } = report;
+  const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+  const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 });
+  const formatUsd = (value) => {
+    const cents = BigInt(value);
+    return usd.formatToParts(cents / 100n)
+      .map((part) => part.type === 'fraction' ? String(cents % 100n).padStart(2, '0') : part.value)
+      .join('');
+  };
+%>
+<section class="page-hero reports-hero">
+  <div class="page-hero__inner">
+    <h1>Yearly financial reports</h1>
+    <p class="page-hero__lead">Find annual reports, financial statements, public filings, and governance records. See how we spend funds by year.</p>
+  </div>
+  <%- include('../partials/hero-edge') %>
+</section>
+
+<div class="wrap reports-dashboard">
+  <div class="report-actions">
+    <a class="btn btn--outline" href="/inquire?type=other&amp;from=/financial-reports">Request a public document</a>
+    <a href="#spending-data">See spending data</a>
+  </div>
+  <% if (years.length) { %>
+    <form class="reports-year" method="get" action="/financial-reports">
+      <label for="report-year">Reporting year</label>
+      <div class="reports-year__controls">
+        <select id="report-year" name="year">
+          <% for (const option of years) { %>
+            <option value="<%= option %>"<% if (option === year) { %> selected<% } %>><%= option %></option>
+          <% } %>
+        </select>
+        <button class="btn btn--outline" type="submit">View year</button>
+      </div>
+    </form>
+  <% } %>
+
+  <section class="card report-card report-disclosures" aria-labelledby="documents-heading">
+    <h2 id="documents-heading">Annual reports and filings<% if (year) { %> for <%= year %><% } %></h2>
+    <%- include('../partials/report-document-groups', { groups: annualSections, emptyMessage: year ? `No public copy posted for ${year}.` : 'No public copy posted yet.' }) %>
+  </section>
+
+  <section class="card report-card report-disclosures" aria-labelledby="disclosures-heading">
+    <h2 id="disclosures-heading">Public disclosures and governance</h2>
+    <%- include('../partials/report-document-groups', { groups: disclosureSections, emptyMessage: 'No public copy posted yet.' }) %>
+  </section>
+
+  <div id="spending-data" class="report-spending">
+    <% if (years.length) { %>
+      <% if (annualSpending.length) { %>
+        <div class="reports-charts">
+          <section class="card report-card" aria-labelledby="allocation-heading" data-spending-allocation>
+            <h2 id="allocation-heading">Spending by area</h2>
+            <% if (areas.length) { %>
+              <p class="report-chart-caption">Share of <%= year %> spending (USD)</p>
+              <div class="report-allocation">
+                <div class="report-donut" aria-hidden="true" hidden>
+                  <canvas width="400" height="400"></canvas>
+                  <span><%= year %></span>
+                </div>
+                <ul class="report-legend">
+                  <% for (const area of areas) { const share = Number(area.cents) / Number(totalCents); %>
+                    <li data-cents="<%= area.cents %>">
+                      <span class="report-legend__label"><%= area.label %></span>
+                      <span class="report-legend__amount"><%= formatUsd(area.cents) %></span>
+                      <strong><%= share < 0.001 ? '<0.1%' : percent.format(share) %></strong>
+                    </li>
+                  <% } %>
+                </ul>
+              </div>
+            <% } else { %>
+              <p><%= categories.length ? `Reported spending in ${year} totals $0.00.` : `No spending breakdown is available for ${year}.` %></p>
+            <% } %>
+          </section>
+
+          <section class="card report-card" aria-labelledby="history-heading">
+            <h2 id="history-heading">Spending by year</h2>
+            <p class="report-chart-caption">Annual totals (USD)</p>
+            <ul class="report-history">
+              <% for (const annual of annualSpending) { %>
+                <li<% if (annual.year === year) { %> class="report-history__selected"<% } %>>
+                  <span><%= annual.year %><% if (annual.year === year) { %> <small>Selected</small><% } %></span>
+                  <strong><%= formatUsd(annual.cents) %></strong>
+                  <meter min="0" max="<%= maxAnnualCents %>" value="<%= annual.cents %>" aria-hidden="true"></meter>
+                </li>
+              <% } %>
+            </ul>
+          </section>
+        </div>
+      <% } %>
+
+      <section class="card report-card" aria-labelledby="spending-heading">
+        <h2 id="spending-heading">Where the money goes</h2>
+        <% if (categories.length) { %>
+          <p class="report-total"><span>Reported spending in <%= year %> (USD)</span><strong><%= formatUsd(totalCents) %></strong></p>
+          <dl class="spending-breakdown">
+            <% for (const category of categories) { %>
+              <div class="spending-row">
+                <dt><%= category.category %><small><%= category.pillar_name || 'Administration' %></small></dt>
+                <dd><%= formatUsd(category.cents) %></dd>
+                <% if (totalCents > 0n) { %>
+                  <progress aria-hidden="true" value="<%= category.cents %>" max="<%= totalCents %>"></progress>
+                <% } %>
+              </div>
+            <% } %>
+          </dl>
+        <% } else { %>
+          <p>No annual spending figures are available for <%= year %>.</p>
+        <% } %>
+      </section>
+    <% } else { %>
+      <p class="story-empty">Financial figures and documents will appear here when they are available.</p>
+    <% } %>
+  </div>
+</div>

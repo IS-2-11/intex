@@ -113,7 +113,8 @@ CREATE TABLE IF NOT EXISTS metric_type (
 
 CREATE TABLE IF NOT EXISTS doc_type (
   doc_type_id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  type_name   varchar(40) NOT NULL UNIQUE
+  type_name   varchar(40) NOT NULL UNIQUE,
+  requires_reporting_year boolean NOT NULL DEFAULT false
 );
 
 CREATE TABLE IF NOT EXISTS email_type (
@@ -490,7 +491,7 @@ CREATE TABLE IF NOT EXISTS document (
   document_id  integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   title        varchar(150) NOT NULL,
   doc_type_id  integer NOT NULL REFERENCES doc_type (doc_type_id),
-  period_year  smallint NOT NULL,
+  period_year  smallint, -- NULL for standing public records such as registration and policies
   file_path    varchar(255) NOT NULL,
   is_published boolean NOT NULL DEFAULT false,
   published_at timestamptz

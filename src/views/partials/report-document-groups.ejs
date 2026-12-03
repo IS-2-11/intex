@@ -1,0 +1,24 @@
+<%#
+  One list of document groups on the financial reports page (included twice by
+  views/public/financial-reports.ejs: annual reports/filings and standing disclosures).
+  Each group shows its documents, or emptyMessage when nothing is published yet. Every href was
+  checked by publicDocumentUrl() in src/services/financialReports.js before it gets here.
+-%>
+<div class="report-document-groups">
+  <% for (const group of groups) { %>
+    <div class="report-document-group">
+      <h3><%= group.title %></h3>
+      <% if (group.description) { %><p><%= group.description %></p><% } %>
+      <% if (group.statusLink) { %><p><a href="/about#legal-status">Solomon Rise legal status</a></p><% } %>
+      <% if (group.documents.length) { %>
+        <ul class="reports-documents">
+          <% for (const document of group.documents) { %>
+            <li><small><%= document.type_name %></small><a href="<%= document.href %>"><%= document.title %></a></li>
+          <% } %>
+        </ul>
+      <% } else { %>
+        <p class="report-document-empty"><%= emptyMessage %></p>
+      <% } %>
+    </div>
+  <% } %>
+</div>
