@@ -228,6 +228,21 @@ Runs the app tests with `node:test` and `supertest`. They start a real PostgreSQ
 `db/schema.sql` and `db/seed.sql`, and connect as the limited `srac_app` role. It takes well
 under a minute. The old hosting test page has its own test: `node --test infra/test-app/server.test.js`.
 
+### AI triage accuracy test
+
+`scripts/triage-eval-set.json` holds 40 invented inquiries (every type, every pillar, spam, and edge
+cases such as a wrong form type, prompt injection and a Pijin message) with the answer staff should
+choose. `scripts/triage-eval.js` runs each one through the real triage code on a throwaway database
+and prints accuracy per field plus every miss:
+
+```bash
+node scripts/triage-eval.js --out triage-results                       # keyword rules, no AWS
+AWS_PROFILE=intex node scripts/triage-eval.js --provider bedrock --out triage-results   # real model
+```
+
+The Bedrock run makes about 40 model calls (a few cents) and needs credentials allowed to call
+Bedrock in us-east-2. Like `npm test`, it must not run as root. It is not part of `npm test`.
+
 ## Health checks
 
 - `GET /health/live`: 200 whenever the app is running.
