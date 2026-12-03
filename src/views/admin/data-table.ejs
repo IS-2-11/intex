@@ -84,12 +84,12 @@
         <% if (versioned) { %>
           <button class="btn" type="submit">Save draft</button>
           <% if (editRow && canPublish) { %>
-            <button class="btn btn--ghost" type="submit" formaction="/admin/data/<%= tableName %>/<%= editRow[def.pk] %>/publish">Publish live</button>
+            <button class="btn btn--outline" type="submit" formaction="/admin/data/<%= tableName %>/<%= editRow[def.pk] %>/publish">Publish live</button>
           <% } %>
         <% } else { %>
           <button class="btn" type="submit"><%= editRow ? 'Save changes' : 'Create record' %></button>
         <% } %>
-        <% if (editRow) { %><a class="btn btn--ghost" href="/admin/data/<%= tableName %>">Cancel edit</a><% } %>
+        <% if (editRow) { %><a class="btn btn--outline" href="/admin/data/<%= tableName %>">Cancel edit</a><% } %>
       </div>
       <% if (versioned) { %><p class="table-meta">Save draft keeps your changes private. Publish live puts them on the public website.</p><% } %>
     </form>
@@ -99,7 +99,7 @@
     <% if (canWrite && canPublish && editView.isLive) { %>
       <form class="inline-form" method="post" action="/admin/data/<%= tableName %>/<%= editRow[def.pk] %>/unpublish">
         <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
-        <button class="btn btn--small btn--ghost" type="submit">Unpublish (take off the website)</button>
+        <button class="btn btn--small btn--outline" type="submit">Unpublish (take off the website)</button>
       </form>
     <% } %>
     <h2>Version history</h2>
@@ -117,7 +117,7 @@
                 <% if (canWrite) { %>
                   <form class="inline-form" method="post" action="/admin/data/<%= tableName %>/<%= editRow[def.pk] %>/restore/<%= v.version_id %>">
                     <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
-                    <button class="btn btn--small btn--ghost" type="submit">Restore to draft</button>
+                    <button class="btn btn--small btn--outline" type="submit">Restore to draft</button>
                   </form>
                 <% } %>
               </td>
@@ -152,10 +152,10 @@
             <% if (canWrite) { %>
               <td>
                 <div class="user-actions">
-                  <a class="btn btn--small btn--ghost" href="/admin/data/<%= tableName %>?edit=<%= id %>">Edit</a>
+                  <a class="btn btn--small btn--outline" href="/admin/data/<%= tableName %>?edit=<%= id %>">Edit</a>
                   <form class="inline-form" method="post" action="/admin/data/<%= tableName %>/<%= id %>/delete">
                     <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
-                    <button class="btn btn--small btn--ghost" type="submit">Delete</button>
+                    <button class="btn btn--small btn--outline" type="submit">Delete</button>
                   </form>
                 </div>
               </td>

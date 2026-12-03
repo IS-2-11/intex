@@ -46,7 +46,7 @@
       <div class="user-actions">
         <button class="btn" type="submit">Save draft</button>
         <% if (canPublish) { %>
-          <button class="btn btn--ghost" type="submit" formaction="/admin/content/<%= slug %>/publish">Publish live</button>
+          <button class="btn btn--outline" type="submit" formaction="/admin/content/<%= slug %>/publish">Publish live</button>
         <% } %>
       </div>
       <p class="table-meta">Save draft keeps your words private. Publish live puts the text above on the public website.</p>
@@ -68,7 +68,7 @@
               <% if (canWrite) { %>
                 <form class="inline-form" method="post" action="/admin/content/<%= slug %>/restore/<%= v.version_id %>">
                   <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
-                  <button class="btn btn--small btn--ghost" type="submit">Restore to draft</button>
+                  <button class="btn btn--small btn--outline" type="submit">Restore to draft</button>
                 </form>
               <% } %>
             </td>
