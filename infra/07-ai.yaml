@@ -1,3 +1,7 @@
+# AWS CloudFormation template, stack 7 (optional): permission for the AI helper.
+# Adds one IAM managed policy to the existing Elastic Beanstalk app server role so the app can call a
+# single Amazon Bedrock model (for inquiry triage and draft replies) using the instance role, with no
+# access keys. Every other Bedrock model and action stays blocked. Deploy after stack 3 (03-app.yaml).
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
   SR&C AI helper access (stack 7, optional) - one managed policy that lets the Elastic Beanstalk app
