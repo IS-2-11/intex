@@ -95,7 +95,7 @@ function createPublicRouter({ db }) {
         .orderByRaw("CASE member_group WHEN 'leadership' THEN 1 WHEN 'board' THEN 2 ELSE 3 END")
         .orderBy("sort_order")
         .orderBy("member_id")
-        .select("first_name", "last_name", "role_title", "member_group", "bio"),
+        .select("first_name", "last_name", "role_title", "member_group", "bio", "photo_path"),
       db("organization").where({ is_public_partner: true }).orderBy("org_name").pluck("org_name"),
     ]);
     res.render("public/about", {

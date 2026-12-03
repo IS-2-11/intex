@@ -1,3 +1,24 @@
+<%
+  const sampleProfiles = {
+    leadership: [
+      { first_name: "Lani", last_name: "Wale", role_title: "Executive Director", bio: "Coordinates strategy and partnerships, keeping community priorities at the center of the association’s work.", portrait: "one", isSample: true },
+      { first_name: "Peter", last_name: "Nasi", role_title: "Programs Lead", bio: "Works with local partners to shape education, essential resources, and livelihoods programs.", portrait: "two", isSample: true },
+      { first_name: "Ruth", last_name: "Bisi", role_title: "Community Partnerships Lead", bio: "Builds relationships with community leaders and supports locally guided planning.", portrait: "three", isSample: true },
+    ],
+    board: [
+      { first_name: "Daniel", last_name: "Ramo", role_title: "Board Chair", bio: "Guides governance and helps the association stay accountable to the communities it serves.", portrait: "four", isSample: true },
+      { first_name: "Anna", last_name: "Talo", role_title: "Treasurer", bio: "Supports financial oversight, planning, and careful stewardship of resources.", portrait: "five", isSample: true },
+      { first_name: "Simon", last_name: "Kavo", role_title: "Board Member", bio: "Brings community and education perspectives to the association’s direction.", portrait: "six", isSample: true },
+    ],
+  };
+  const isDemoRecord = (member) => /demo profile|does not exist|\(demo\)/i.test(`${member.bio || ""} ${member.role_title || ""}`);
+  const currentTeamMembers = teamMembers.filter((member) => !isDemoRecord(member));
+  const profilesForGroup = (group) => {
+    const currentProfiles = currentTeamMembers.filter((member) => member.member_group === group);
+    return currentProfiles.length ? currentProfiles : sampleProfiles[group];
+  };
+%>
+
 <section class="hero hero--shore about-hero" aria-labelledby="about-heading">
   <div class="hero__inner">
     <h1 id="about-heading">About us</h1>
@@ -11,48 +32,89 @@
   <%- include('../partials/hero-edge') %>
 </section>
 
-<section class="wrap about-intro" id="mission" aria-labelledby="mission-heading" data-reveal>
-  <div>
+<section class="wrap about-purpose" id="mission" aria-labelledby="mission-heading" data-reveal>
+  <div class="about-purpose__heading">
+    <p class="eyebrow eyebrow--dark">Why we exist</p>
+    <h2 id="mission-heading">Our purpose</h2>
+  </div>
+  <div class="about-purpose__copy">
+    <p class="about-purpose__statement">Uplift families in the Solomon Islands by bridging the gap between need and opportunity, with dignity, faith and self-reliance.</p>
+    <p class="about-purpose__mission"><strong>Our mission</strong> To improve lives through education, essential resources and meaningful jobs.</p>
     <% if (publishedAbout && publishedAbout.body) { %>
-      <p class="lead about-intro__body"><%= publishedAbout.body %></p>
+      <p class="about-purpose__detail"><%= publishedAbout.body %></p>
     <% } %>
-    <div class="mission">
-      <h2 id="mission-heading">Our mission</h2>
-      <p>To improve lives through education, essential resources and meaningful jobs.</p>
-    </div>
   </div>
 </section>
 
-<section class="wrap about-approach about-history" aria-labelledby="history-heading" data-reveal>
+<section class="wrap about-founders" aria-labelledby="founders-heading">
+  <div class="section-intro">
+    <p class="eyebrow eyebrow--dark">Where it began</p>
+    <h2 id="founders-heading">Our founders</h2>
+  </div>
+  <article class="founder-feature" data-reveal>
+    <figure class="founder-feature__image">
+      <img src="/assets/about-founders.webp" alt="Corey and Janis Lindley with community members on a Solomon Islands beach" width="1120" height="840" loading="lazy" decoding="async">
+    </figure>
+    <div class="founder-feature__copy">
+      <h3>Corey and Janis Lindley</h3>
+      <p class="table-meta">Founders</p>
+      <p>During an 18-month mission for The Church of Jesus Christ of Latter-day Saints in the Solomon Islands, Corey and Janis Lindley saw firsthand the challenges families faced. In 2025, they worked with Solomon Islanders to establish Solomon Rise &amp; Care Association. Their faith and commitment to helping families build self-reliance continue to guide their support for the association.</p>
+      <p>Corey brings experience in financial and organizational leadership. He served as chief financial officer at Nu Skin Enterprises and as chief financial officer and chief executive officer at doTERRA International. Janis has founded and supported charities, including Bridle Up Hope Mapleton, whose equine therapy program helps girls and women build confidence and practical life skills.</p>
+    </div>
+  </article>
+</section>
+
+<% for (const section of [
+  { group: "leadership", heading: "Leadership", eyebrow: "The people guiding the work" },
+  { group: "board", heading: "Board of directors", eyebrow: "Oversight and stewardship" },
+]) {
+  const members = profilesForGroup(section.group);
+  const showingSamples = members.some((member) => member.isSample);
+%>
+  <section class="people-band people-band--<%= section.group %>" aria-labelledby="<%= section.group %>-heading">
+    <div class="wrap about-people">
+      <div class="section-intro">
+        <p class="eyebrow eyebrow--dark"><%= section.eyebrow %></p>
+        <h2 id="<%= section.group %>-heading"><%= section.heading %></h2>
+        <% if (showingSamples) { %>
+          <p class="profile-note">Fictional names and portraits are placeholders for layout review.</p>
+        <% } %>
+      </div>
+      <ul class="profile-grid" aria-labelledby="<%= section.group %>-heading">
+        <% members.forEach((member) => { %>
+          <li>
+            <article class="profile" data-reveal>
+              <% if (member.isSample) { %>
+                <div class="profile__portrait profile__portrait--sample profile__portrait--<%= member.portrait %>" role="img" aria-label="Fictional sample headshot of <%= member.first_name %> <%= member.last_name %>"></div>
+              <% } else if (member.photo_path) { %>
+                <img class="profile__portrait profile__portrait--photo" src="<%= member.photo_path %>" alt="Portrait of <%= member.first_name %> <%= member.last_name %>" loading="lazy" decoding="async">
+              <% } else { %>
+                <div class="profile__portrait profile__portrait--monogram" aria-hidden="true"><%= `${member.first_name.charAt(0)}${member.last_name.charAt(0)}` %></div>
+              <% } %>
+              <div class="profile__copy">
+                <% if (member.isSample) { %><p class="profile__label">Sample profile</p><% } %>
+                <h3><%= member.first_name %> <%= member.last_name %></h3>
+                <p class="profile__role"><%= member.role_title %></p>
+                <% if (member.bio) { %><p class="profile__bio"><%= member.bio %></p><% } %>
+              </div>
+            </article>
+          </li>
+        <% }) %>
+      </ul>
+    </div>
+  </section>
+<% } %>
+
+<section class="wrap about-history" aria-labelledby="history-heading" data-reveal>
   <div class="section-intro">
     <p class="eyebrow eyebrow--dark">Rooted in the Solomon Islands</p>
     <h2 id="history-heading">Our history</h2>
   </div>
-  <p>Solomon Rise &amp; Care Association was established in the Solomon Islands in 2025. Its work includes school support, home repairs, clean water and sanitation, and humanitarian assistance.</p>
+  <p class="about-history__body">Solomon Rise &amp; Care Association was established in the Solomon Islands in 2025. Its work includes school support, home repairs, clean water and sanitation, and humanitarian assistance.</p>
   <div class="history-legal">
     <h3>Legal status</h3>
     <p>Our organization’s profile lists Solomon Rise &amp; Care Association under the Charitable Trust Act (CT 134 of 2026).</p>
   </div>
-</section>
-
-<section class="wrap about-approach" aria-labelledby="founders-heading">
-  <div class="section-intro">
-    <p class="eyebrow eyebrow--dark">The people behind the work</p>
-    <h2 id="founders-heading">Our founders</h2>
-  </div>
-  <article class="team-row founder-row" data-reveal>
-    <div>
-      <h3>Corey and Janis Lindley</h3>
-      <p class="table-meta">Founders</p>
-    </div>
-    <div class="founder-row__body">
-      <p>During an 18-month mission for The Church of Jesus Christ of Latter-day Saints in the Solomon Islands, Corey and Janis Lindley saw firsthand the challenges families faced. In 2025, they worked with Solomon Islanders to establish Solomon Rise &amp; Care Association. Their faith and commitment to helping families build self-reliance continue to guide their support for the association.</p>
-      <p>Corey brings experience in financial and organizational leadership. He served as chief financial officer at Nu Skin Enterprises and as chief financial officer and chief executive officer at doTERRA International. Janis has founded and supported charities, including Bridle Up Hope Mapleton, whose equine therapy program helps girls and women build confidence and practical life skills.</p>
-      <figure class="founder-row__image">
-        <img src="/assets/about-founders.webp" alt="Corey and Janis Lindley with community members on a Solomon Islands beach" width="1120" height="840" loading="lazy" decoding="async">
-      </figure>
-    </div>
-  </article>
 </section>
 
 <section class="wrap about-approach" aria-labelledby="approach-heading">
@@ -74,28 +136,10 @@
       <div><h3>Community-led change</h3><p>Start with the goals and priorities communities identify for themselves.</p></div>
     </li>
   </ol>
+</section>
 
-  <% for (const [group, heading] of [["leadership", "Leadership"], ["board", "Board of directors"]]) { %>
-    <% const members = teamMembers.filter((member) => member.member_group === group); %>
-    <div class="section-intro team-section">
-      <p class="eyebrow eyebrow--dark">Our people</p>
-      <h2 id="<%= group %>-heading"><%= heading %></h2>
-    </div>
-    <% if (members.length) { %>
-      <ul class="team-list">
-        <% members.forEach((member) => { %>
-          <li class="team-row" data-reveal>
-            <div><h3><%= member.first_name %> <%= member.last_name %></h3><p class="table-meta"><%= member.role_title %></p></div>
-            <div><% if (member.bio) { %><p><%= member.bio %></p><% } %></div>
-          </li>
-        <% }) %>
-      </ul>
-    <% } else { %>
-      <p>Profiles will be added once the association confirms the current roster.</p>
-    <% } %>
-  <% } %>
-
-  <div class="section-intro team-section">
+<section class="wrap about-partners" aria-labelledby="partners-heading">
+  <div class="section-intro">
     <p class="eyebrow eyebrow--dark">Working together</p>
     <h2 id="partners-heading">Partners</h2>
   </div>
