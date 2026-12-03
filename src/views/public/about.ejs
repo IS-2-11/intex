@@ -1,54 +1,62 @@
-<section class="wrap about-intro" aria-labelledby="about-heading">
-  <div>
+<section class="hero hero--shore about-hero" aria-labelledby="about-heading">
+  <div class="hero__inner">
     <h1 id="about-heading">About us</h1>
     <% if (publishedAbout) { %>
-      <p class="lead"><%= publishedAbout.title %></p>
-      <p class="published-note__body"><%= publishedAbout.body %></p>
+      <p class="hero__lead"><%= publishedAbout.title %></p>
     <% } else { %>
-      <p class="lead">Solomon Rise &amp; Care Association partners with local communities to expand opportunities, strengthen families and build lasting self-reliance across the Solomon Islands.</p>
+      <p class="hero__lead">Solomon Rise &amp; Care Association partners with local communities to expand opportunities, strengthen families and build lasting self-reliance across the Solomon Islands.</p>
+    <% } %>
+    <nav class="hero__actions about-hero__actions" aria-label="Explore about Solomon Rise">
+      <a class="btn btn--ghost" href="#mission">Our mission</a>
+      <a class="btn btn--ghost" href="#approach-heading">Our approach</a>
+      <% if (teamMembers.length) { %><a class="btn btn--ghost" href="#team-heading">Our team</a><% } %>
+    </nav>
+  </div>
+  <%- include('../partials/about-background') %>
+  <%- include('../partials/hero-edge') %>
+</section>
+
+<section class="wrap about-intro" id="mission" aria-labelledby="mission-heading" data-reveal>
+  <div>
+    <% if (publishedAbout && publishedAbout.body) { %>
+      <p class="lead about-intro__body"><%= publishedAbout.body %></p>
     <% } %>
     <div class="mission">
-      <h2>Our mission</h2>
+      <h2 id="mission-heading">Our mission</h2>
       <p>To improve lives through education, essential resources and meaningful jobs.</p>
     </div>
   </div>
-  <% if (!(typeof dataSaver !== 'undefined' && dataSaver)) { %>
-    <figure class="about-photo">
-      <img src="/assets/home.webp" alt="A blue house with a rainwater tank in the Solomon Islands" width="900" height="675">
-    </figure>
-  <% } %>
 </section>
 
 <section class="wrap about-approach" aria-labelledby="approach-heading">
   <div class="section-intro"><h2 id="approach-heading">Our approach</h2></div>
-  <ul class="grid grid--three card-list">
-    <li class="card">
-      <h3>Local partnerships</h3>
-      <p>Work alongside community members and local leaders.</p>
+  <ol class="approach-list">
+    <li class="approach-row" data-reveal>
+      <span class="approach-row__number" aria-hidden="true">01</span>
+      <div><h3>Local partnerships</h3><p>Work alongside community members and local leaders.</p></div>
     </li>
-    <li class="card">
-      <h3>Sustainable solutions</h3>
-      <p>Choose projects communities can maintain over time.</p>
+    <li class="approach-row" data-reveal>
+      <span class="approach-row__number" aria-hidden="true">02</span>
+      <div><h3>Sustainable solutions</h3><p>Choose projects communities can maintain over time.</p></div>
     </li>
-    <li class="card">
-      <h3>Community-led change</h3>
-      <p>Start with the goals and priorities communities identify for themselves.</p>
+    <li class="approach-row" data-reveal>
+      <span class="approach-row__number" aria-hidden="true">03</span>
+      <div><h3>Community-led change</h3><p>Start with the goals and priorities communities identify for themselves.</p></div>
     </li>
-  </ul>
+  </ol>
 
   <% if (teamMembers.length) { %>
-    <div class="section-intro team-section"><h2 id="team-heading">Leadership &amp; team</h2></div>
-    <ul class="grid grid--three card-list">
+    <div class="section-intro team-section" id="team-heading"><h2>Leadership &amp; team</h2></div>
+    <ul class="team-list">
       <% teamMembers.forEach((m) => { %>
-        <li class="card">
-          <h3><%= m.first_name %> <%= m.last_name %></h3>
-          <p class="table-meta"><%= m.role_title %> · <%= m.member_group %></p>
+        <li class="team-row" data-reveal>
+          <div><h3><%= m.first_name %> <%= m.last_name %></h3><p class="table-meta"><%= m.role_title %> · <%= m.member_group %></p></div>
           <% if (m.bio) { %><p><%= m.bio %></p><% } %>
         </li>
       <% }) %>
     </ul>
+    <a class="btn btn--outline" href="/contact">Contact our team</a>
   <% } %>
 
-  <p class="notice notice--draft" role="note">Content can be updated and published by staff from the content editor.</p>
-  <a class="btn" href="/contact">Contact our team</a>
+  <p class="about-editorial-note" role="note">Content can be updated and published by staff from the content editor.</p>
 </section>

@@ -3,31 +3,65 @@
   const ca = typeof cookieAck !== 'undefined' && cookieAck;
 %>
 <footer class="site-footer<%= staffLayout ? ' site-footer--compact' : '' %>">
-  <div class="site-footer__inner">
-    <div>
-      <p class="site-footer__name">Solomon Rise &amp; Care Association</p>
-      <% if (!staffLayout) { %>
-        <p>Education, basic needs and jobs in the Solomon Islands.</p>
-      <% } %>
+  <% if (staffLayout) { %>
+    <div class="site-footer__compact">
+      <span class="site-footer__name">Solomon Rise &amp; Care Association</span>
+      <ul class="site-footer__legal">
+        <li><a href="/privacy">Privacy policy</a></li>
+        <li><a href="/accessibility">Accessibility</a></li>
+      </ul>
     </div>
-    <ul class="footer-links">
-      <% if (!staffLayout) { %>
-        <li><a href="/get-involved">Get involved</a></li>
-        <li><a href="/contact">Named contacts</a></li>
-        <li><a href="/inquire">Inquiry form</a></li>
-      <% } %>
-      <li><a href="/privacy">Privacy policy</a></li>
-      <li><a href="/accessibility">Accessibility</a></li>
-      <% if (!staffLayout) { %>
-        <li>
-          <form class="inline-form" method="post" action="/preferences/data-saver">
-            <input type="hidden" name="next" value="<%= currentPath %>">
-            <button class="btn btn--small btn--ghost" type="submit">Data saver: <%= ds ? 'On' : 'Off' %></button>
-          </form>
-        </li>
-      <% } %>
-    </ul>
-  </div>
+  <% } else { %>
+    <div class="site-footer__inner">
+      <div class="site-footer__brand">
+        <p class="site-footer__name">Solomon Rise &amp; Care Association</p>
+        <p>Working alongside Solomon Islands communities to grow opportunity in education, basic needs, and livelihoods.</p>
+      </div>
+
+      <nav class="site-footer__nav" aria-label="Footer navigation">
+        <section class="footer-group" aria-labelledby="footer-who">
+          <h2 id="footer-who">Who we are</h2>
+          <ul>
+            <li><a href="/about">About us</a></li>
+            <li><a href="/contact">Contact</a></li>
+            <li><a href="/privacy">Privacy policy</a></li>
+            <li><a href="/accessibility">Accessibility</a></li>
+          </ul>
+        </section>
+
+        <section class="footer-group" aria-labelledby="footer-help">
+          <h2 id="footer-help">How to help</h2>
+          <ul>
+            <li><a href="/get-involved">Get involved</a></li>
+            <li><a href="/get-involved/donors">For donors</a></li>
+            <li><a href="/get-involved/universities">For universities</a></li>
+            <li><a href="/get-involved/businesses">For businesses</a></li>
+          </ul>
+        </section>
+
+        <section class="footer-group" aria-labelledby="footer-connect">
+          <h2 id="footer-connect">Stay connected</h2>
+          <ul>
+            <li><a href="/stories/education">Education stories</a></li>
+            <li><a href="/stories/basic-needs">Basic needs stories</a></li>
+            <li><a href="/stories/jobs">Jobs stories</a></li>
+            <li><a href="/inquire">Send an inquiry</a></li>
+            <% if (!user) { %><li><a href="/login">Staff sign in</a></li><% } %>
+          </ul>
+        </section>
+      </nav>
+    </div>
+
+    <div class="site-footer__bottom">
+      <p>© <%= new Date().getFullYear() %> Solomon Rise &amp; Care Association</p>
+      <p class="site-footer__photo-credit">Hero photo: <a href="https://flic.kr/p/dWNaH4">Sunrise at Nusa Tupe, by Kirsten Abernethy</a> · <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/">CC BY-NC-ND 4.0</a><% if (pageClass === 'page-about') { %><br>About photo: <a href="https://commons.wikimedia.org/wiki/File:Solomon_Water_laboratory_technician_Susan_Makabo_shows_Minister_Parke_how_to_test_water_quality_(10721644154).jpg" target="_blank" rel="noopener noreferrer">Erin Gleeson/AusAID via Wikimedia Commons</a> · <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener noreferrer">CC BY 2.0</a> · Cropped for responsive display.<% } %></p>
+      <form class="inline-form" method="post" action="/preferences/data-saver">
+        <input type="hidden" name="next" value="<%= currentPath %>">
+        <button class="btn btn--small btn--ghost" type="submit">Data saver: <%= ds ? 'On' : 'Off' %></button>
+      </form>
+    </div>
+  <% } %>
+
   <% if (!staffLayout && !ca) { %>
     <div class="cookie-banner" role="region" aria-label="Cookie notice">
       <p>This site uses only essential cookies for security, sign-in, and your data-saver choice. No advertising or tracking cookies are used. <a href="/privacy">Privacy policy</a>.</p>
