@@ -1,7 +1,9 @@
+<%# Pages list. Staff see plain names and plain status lines, never the code name or "uninitialized"
+    (Site Editing Review, Issue 3). The code name stays small, only so it can be quoted to a developer. %>
 <section class="wrap">
   <div class="staff-heading">
     <h1>Site content</h1>
-    <p>Edit public page introductions, save drafts, publish updates, and restore past versions.</p>
+    <p>Edit public page text, save drafts, publish updates, and restore past versions. A draft never changes the public website until you click Publish live.</p>
   </div>
 
   <div class="table-wrap" role="region" aria-label="Editable pages" tabindex="0">
@@ -10,9 +12,9 @@
       <tbody>
         <% pages.forEach((p) => { %>
           <tr>
-            <td><strong><%= p.slug %></strong><% if (p.label) { %><span class="table-meta"><%= p.label %></span><% } %></td>
+            <td><strong><%= p.label || p.slug %></strong><span class="table-meta">Code name: <%= p.slug %></span></td>
             <td><%= p.title %></td>
-            <td><span class="status-label"><%= p.status %></span></td>
+            <td><span class="status-label"><%= p.statusLine %></span></td>
             <td><a class="btn btn--small" href="/admin/content/<%= p.slug %>">Edit / history</a></td>
           </tr>
         <% }) %>
