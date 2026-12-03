@@ -216,7 +216,10 @@ async function remove(db) {
       if (realEntry || realStory) skippedPrograms.push(id);
       else removable.push(id);
     }
-    if (removable.length) await trx("content_version").whereIn("program_id", removable).update({ program_id: null }); // nullable column
+    // Programs can have draft/publish history (content_version). A version must belong to exactly one
+    // page/story/program (CHECK num_nonnulls = 1), so setting program_id to NULL would be refused:
+    // the history of a program that is being deleted is deleted with it.
+    if (removable.length) await trx("content_version").whereIn("program_id", removable).del();
     const removedPrograms = await del("program", "program_id", removable);
 
     if (removedEntries || removedPrograms) {

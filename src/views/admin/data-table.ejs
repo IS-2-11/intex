@@ -1,19 +1,39 @@
-<%#
-  Generic add / edit / delete screen for one allow-listed table (src/services/dataEditor.js).
-  The form fields are generated from that table's definition (`def.fields`), so adding a table
-  to the editor doesn't need a new template. Deletes are POST forms with a CSRF token and are
-  audited. Fields that publish content need a role with can_publish.
--%>
+<%# Shared table screen. Stories and programs (versioned = true) get the draft / publish / history layout:
+    live text and the newest draft are shown side by side, and the form has no Published or Status
+    control because "Publish live" is the only way to make them public (decision D-065). Every other
+    table keeps the plain create/update form. %>
+<%
+  const noun = tableName === "story" ? "story" : "program or business";
+  const fkLabel = (f, v) => ((fkLookups[f.name] || []).find((o) => Number(o[f.valueCol]) === Number(v)) || {})[f.labelCol];
+%>
 <section class="wrap">
   <p><a href="/admin/data">Back to records &amp; lists</a></p>
   <h1><%= def.label %></h1>
   <% if (error) { %><div class="alert" role="alert"><p><%= error %></p></div><% } %>
   <% if (notice) { %><div class="notice" role="status"><p><%= notice %></p></div><% } %>
 
+  <% if (versioned && editView) { %>
+    <p>Status: <span class="status-label"><%= editView.statusLine %></span></p>
+    <div class="table-wrap" role="region" aria-label="Live text compared with your draft" tabindex="0">
+      <table class="table">
+        <thead><tr><th scope="col">Field</th><th scope="col">Live on the website now</th><th scope="col">Your draft (not public yet)</th></tr></thead>
+        <tbody>
+          <% editView.compare.forEach((c) => { %>
+            <tr>
+              <th scope="row"><%= c.label %></th>
+              <td><%= editView.isLive ? c.live : c.live + " (not public)" %></td>
+              <td><% if (c.draft === null) { %><span class="table-meta">No draft waiting</span><% } else { %><%= c.draft %><%= c.changed ? " (changed)" : "" %><% } %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+
   <% if (canWrite) { %>
     <form class="card form crm-subform" method="post" action="<%= editRow ? `/admin/data/${tableName}/${editRow[def.pk]}` : `/admin/data/${tableName}` %>">
       <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
-      <h2><%= editRow ? `Edit record #${editRow[def.pk]}` : `Add new ${def.label.toLowerCase()} record` %></h2>
+      <h2><%= versioned ? (editRow ? `Edit this ${noun}` : `Add a ${noun}`) : (editRow ? `Edit record #${editRow[def.pk]}` : `Add new ${def.label.toLowerCase()} record`) %></h2>
       <% def.fields.forEach((f) => {
         const hasSubmitted = formValues && Object.prototype.hasOwnProperty.call(formValues, f.name);
         const cur = formValues ? (hasSubmitted ? formValues[f.name] : '') : (editRow ? editRow[f.name] : '');
@@ -60,10 +80,51 @@
         </fieldset>
       <% } %>
       <div class="user-actions">
-        <button class="btn" type="submit"><%= editRow ? 'Save changes' : 'Create record' %></button>
+        <% if (versioned) { %>
+          <button class="btn" type="submit">Save draft</button>
+          <% if (editRow && canPublish) { %>
+            <button class="btn btn--ghost" type="submit" formaction="/admin/data/<%= tableName %>/<%= editRow[def.pk] %>/publish">Publish live</button>
+          <% } %>
+        <% } else { %>
+          <button class="btn" type="submit"><%= editRow ? 'Save changes' : 'Create record' %></button>
+        <% } %>
         <% if (editRow) { %><a class="btn btn--ghost" href="/admin/data/<%= tableName %>">Cancel edit</a><% } %>
       </div>
+      <% if (versioned) { %><p class="table-meta">Save draft keeps your changes private. Publish live puts them on the public website.</p><% } %>
     </form>
+  <% } %>
+
+  <% if (versioned && editView) { %>
+    <% if (canWrite && canPublish && editView.isLive) { %>
+      <form class="inline-form" method="post" action="/admin/data/<%= tableName %>/<%= editRow[def.pk] %>/unpublish">
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+        <button class="btn btn--small btn--ghost" type="submit">Unpublish (take off the website)</button>
+      </form>
+    <% } %>
+    <h2>Version history</h2>
+    <div class="table-wrap" role="region" aria-label="Version history" tabindex="0">
+      <table class="table">
+        <thead><tr><th scope="col">Version</th><th scope="col">Status</th><th scope="col">Saved by</th><th scope="col">Saved (UTC)</th><th scope="col">Restore</th></tr></thead>
+        <tbody>
+          <% editView.versions.forEach((v) => { %>
+            <tr>
+              <td>v<%= v.version_num %></td>
+              <td><span class="status-label"><%= v.status === 'published' ? 'Published' : 'Draft' %></span></td>
+              <td><%= v.first_name %> <%= v.last_name %></td>
+              <td><%= new Date(v.saved_at).toISOString().slice(0, 16).replace('T', ' ') %></td>
+              <td>
+                <% if (canWrite) { %>
+                  <form class="inline-form" method="post" action="/admin/data/<%= tableName %>/<%= editRow[def.pk] %>/restore/<%= v.version_id %>">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+                    <button class="btn btn--small btn--ghost" type="submit">Restore to draft</button>
+                  </form>
+                <% } %>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
   <% } %>
 
   <div class="table-wrap" role="region" aria-label="<%= def.label %> records" tabindex="0">
@@ -73,6 +134,7 @@
           <th scope="col">ID</th>
           <% def.fields.slice(0, 5).forEach((f) => { %><th scope="col"><%= f.label %></th><% }) %>
           <% if (def.consentLinks) { %><th scope="col">Linked consents</th><% } %>
+          <% if (versioned) { %><th scope="col">Status</th><% } %>
           <% if (canWrite) { %><th scope="col">Actions</th><% } %>
         </tr>
       </thead>
@@ -81,9 +143,11 @@
           <tr>
             <td>#<%= id %></td>
             <% def.fields.slice(0, 5).forEach((f) => { %>
-              <td><%= String(r[f.name] ?? '').slice(0, 80) %></td>
+              <%# Show the name (for example the program name), not the database number. %>
+              <td><%= String((f.type === 'fk' ? fkLabel(f, r[f.name]) : null) ?? r[f.name] ?? '').slice(0, 80) %></td>
             <% }) %>
             <% if (def.consentLinks) { %><td><%= (consentLinks[id] || []).length %></td><% } %>
+            <% if (versioned) { %><td><span class="status-label"><%= statusById[id] %></span></td><% } %>
             <% if (canWrite) { %>
               <td>
                 <div class="user-actions">
@@ -97,7 +161,7 @@
             <% } %>
           </tr>
         <% }) %>
-        <% if (!rows.length) { %><tr><td colspan="<%= 2 + Math.min(5, def.fields.length) + (def.consentLinks ? 1 : 0) %>">No records yet.</td></tr><% } %>
+        <% if (!rows.length) { %><tr><td colspan="<%= 2 + Math.min(5, def.fields.length) + (def.consentLinks ? 1 : 0) + (versioned ? 1 : 0) %>">No records yet.</td></tr><% } %>
       </tbody>
     </table>
   </div>

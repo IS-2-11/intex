@@ -93,3 +93,21 @@ test("an edited sample entry with a story pointing at it still removes cleanly",
   assert.equal((await countSample(db)).entries, 0);
   await db("story").where({ story_id: story.story_id }).del();
 });
+
+test("a sample program that has draft/publish history (content_version) still removes cleanly", async () => {
+  // Why: content_version must belong to exactly one page/story/program (CHECK num_nonnulls = 1), so the
+  // old "set program_id to NULL" approach would be refused once programs have versions. The history is deleted with the program.
+  const db = ctx.db;
+  await load(db);
+  const staff = await db("staff_user").where({ email: "fsample-editor@example.test" }).first("user_id");
+  const prog = await db("program").whereRaw("program_name LIKE '% (sample)'").first("program_id");
+  await db("content_version").insert({
+    program_id: prog.program_id, version_num: 1, status: "draft", saved_by_user_id: staff.user_id, body_snapshot: JSON.stringify({ description: "edited" }),
+  });
+
+  const removed = await remove(db);
+  assert.equal(removed.programs, 6);
+  assert.equal(await db("program").where({ program_id: prog.program_id }).first(), undefined);
+  assert.equal(await db("content_version").where({ program_id: prog.program_id }).first(), undefined);
+  assert.equal((await countSample(db)).programs, 0);
+});
