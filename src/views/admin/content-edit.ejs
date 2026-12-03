@@ -1,21 +1,47 @@
+<%# Edit screen for one page block. Shows the LIVE text and the newest DRAFT side by side so staff can
+    see exactly what the public sees now versus what will go live (Site Editing Review, Issue 3).
+    "Publish live" is the only button that changes the public site. %>
 <section class="wrap">
   <%- include('../partials/back-link', { href: '/admin/content', label: 'Site content' }) %>
-  <h1>Edit page: <code><%= slug %></code></h1>
+  <h1>Edit: <%= label %></h1>
   <% if (error) { %><div class="alert" role="alert"><p><%= error %></p></div><% } %>
   <% if (notice) { %><div class="notice" role="status"><p><%= notice %></p></div><% } %>
 
-  <p>Current status: <span class="status-label"><%= page.status %></span></p>
+  <p>Status: <span class="status-label"><%= statusLine %></span></p>
+
+  <div class="grid"><%# stacked cards: works on phones and wide screens without new CSS %>
+    <article class="card" aria-labelledby="live-h">
+      <h2 id="live-h">Live on the website now</h2>
+      <% if (live) { %>
+        <% if (liveIsDefault) { %><p class="table-meta">Nothing has been published yet, so visitors see the built-in default text.</p><% } %>
+        <h3><%= live.title %></h3>
+        <p class="published-note__body"><%= live.body %></p>
+      <% } else { %>
+        <p class="table-meta">Nothing is live for this page.</p>
+      <% } %>
+    </article>
+    <article class="card" aria-labelledby="draft-h">
+      <h2 id="draft-h">Your draft (not public yet)</h2>
+      <% if (draft) { %>
+        <p class="table-meta">Version <%= draft.versionNum %></p>
+        <h3><%= draft.title %></h3>
+        <p class="published-note__body"><%= draft.body %></p>
+      <% } else { %>
+        <p class="table-meta">No draft waiting. Change the text below and click Save draft to start one.</p>
+      <% } %>
+    </article>
+  </div>
 
   <% if (canWrite) { %>
     <form class="card form" method="post" action="/admin/content/<%= slug %>/draft">
       <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
       <div class="field">
         <label for="c-title">Heading / Title</label>
-        <input id="c-title" name="title" type="text" maxlength="150" value="<%= page.title %>" required>
+        <input id="c-title" name="title" type="text" maxlength="150" value="<%= form.title %>" required>
       </div>
       <div class="field">
         <label for="c-body">Body text</label>
-        <textarea id="c-body" name="body" rows="8" maxlength="20000" required><%= page.body %></textarea>
+        <textarea id="c-body" name="body" rows="8" maxlength="20000" required><%= form.body %></textarea>
       </div>
       <div class="user-actions">
         <button class="btn" type="submit">Save draft</button>
@@ -23,12 +49,8 @@
           <button class="btn btn--ghost" type="submit" formaction="/admin/content/<%= slug %>/publish">Publish live</button>
         <% } %>
       </div>
+      <p class="table-meta">Save draft keeps your words private. Publish live puts the text above on the public website.</p>
     </form>
-  <% } else { %>
-    <article class="card">
-      <h2><%= page.title %></h2>
-      <p class="published-note__body"><%= page.body %></p>
-    </article>
   <% } %>
 
   <h2>Version history</h2>
@@ -39,7 +61,7 @@
         <% versions.forEach((v) => { %>
           <tr>
             <td>v<%= v.version_num %></td>
-            <td><span class="status-label"><%= v.status %></span></td>
+            <td><span class="status-label"><%= v.status === 'published' ? 'Published' : 'Draft' %></span></td>
             <td><%= v.first_name %> <%= v.last_name %></td>
             <td><%= new Date(v.saved_at).toISOString().slice(0, 16).replace('T', ' ') %></td>
             <td>
