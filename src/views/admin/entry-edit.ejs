@@ -5,7 +5,7 @@
   the entry back to the review queue. Metric inputs are generated from the metric_type table.
 -%>
 <section class="wrap">
-  <p><a href="/admin/entries/<%= entry.entry_id %>">Back to entry</a></p>
+  <%- include('../partials/back-link', { href: '/admin/entries/' + entry.entry_id, label: 'Entry #' + entry.entry_id }) %>
   <h1>Edit <%= entry.type_name.toLowerCase() %> <span class="record-id">#<%= entry.entry_id %></span></h1>
   <% if (errors.length) { %><div class="alert" role="alert"><ul><% errors.forEach((e) => { %><li><%= e %></li><% }) %></ul></div><% } %>
   <div class="notice"><p>Saving keeps the old version and sends this entry back to the review queue.</p></div>

@@ -7,7 +7,7 @@
   const fkLabel = (f, v) => ((fkLookups[f.name] || []).find((o) => Number(o[f.valueCol]) === Number(v)) || {})[f.labelCol];
 %>
 <section class="wrap">
-  <p><a href="/admin/data">Back to records &amp; lists</a></p>
+  <%- include('../partials/back-link', { href: '/admin/data', label: 'Records and lists' }) %>
   <h1><%= def.label %></h1>
   <% if (error) { %><div class="alert" role="alert"><p><%= error %></p></div><% } %>
   <% if (notice) { %><div class="notice" role="status"><p><%= notice %></p></div><% } %>

@@ -6,7 +6,7 @@
 -%>
 <%# Inquiry detail. The triage card and "Generate draft reply" only suggest; staff decide and send. %>
 <section class="wrap">
-  <p><a href="/admin/inquiries">Back to inquiries</a></p>
+  <%- include('../partials/back-link', { href: '/admin/inquiries', label: 'Inquiries' }) %>
   <h1>
     <%= inquiry.type_name %> inquiry <span class="record-id">#<%= inquiry.inquiry_id %></span>
     <% if (inquiry.isOverdue) { %><span class="status-label status-label--warn">Overdue (5+ business days)</span><% } %>

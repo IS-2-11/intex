@@ -19,9 +19,9 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const express = require("express");
-const { validateEntry, MAX_PHOTO_BYTES, UUID_RE } = require("../validation/fieldEntry");
+const { validateEntry, validateResubmit, MAX_PHOTO_BYTES, UUID_RE } = require("../validation/fieldEntry");
 const {
-  ApiError, getFieldLookups, getValidationLookups, lookupsForPhone, saveFieldEntry, findOwnPhoto, markPhotoUploaded, listMyEntries,
+  ApiError, getFieldLookups, getValidationLookups, lookupsForPhone, saveFieldEntry, findOwnEntry, resubmitFieldEntry, findOwnPhoto, markPhotoUploaded, listMyEntries,
 } = require("../services/fieldEntries");
 const { StorageUnavailableError } = require("../services/photoStorage");
 
@@ -134,6 +134,19 @@ function createFieldRouter({ db, config, storage, guardPage, guardApi, geocoder 
       entry_id: result.entry_id, review_status: result.review_status, version_no: result.version_no, photos: result.photos,
       ...(placeName ? { place_name: placeName } : {}),
     });
+  });
+
+  // The worker's fix for their own entry that the office marked "Needs update". It goes back to
+  // "Pending"; new photos are then sent with PUT /photos/:photo_uuid as usual. Repeats are safe.
+  api.post("/entries/:client_uuid/resubmit", express.json({ limit: "64kb", type: "application/json" }), async (req, res) => {
+    const uuid = req.params.client_uuid.toLowerCase();
+    if (!UUID_RE.test(uuid)) throw new ApiError(400, "bad_entry_id", "Bad report id.");
+    const entry = await findOwnEntry(db, uuid, req.user.user_id);
+    if (!entry) throw new ApiError(404, "unknown_entry", "That report was not found.");
+    const checked = validateResubmit(req.body, await getValidationLookups(db), entry, now());
+    if (!checked.valid) return res.status(422).json({ error: "validation_failed", errors: checked.errors });
+    const result = await resubmitFieldEntry(db, req.user, entry.entry_id, checked.value, new Date(now()));
+    res.json({ ...result, client_uuid: uuid });
   });
 
   // One whole photo, idempotent by photo_uuid. The entry (and so the photo's record and consent)
