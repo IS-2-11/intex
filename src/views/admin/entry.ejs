@@ -13,6 +13,7 @@
   </div>
   <% if (error) { %><div class="alert" role="alert"><p><%= error %></p></div><% } %>
   <% if (notice) { %><div class="notice" role="status"><p><%= notice %></p></div><% } %>
+  <% if (openConflicts) { %><div class="notice"><p>The field worker's phone sent <%= openConflicts === 1 ? 'a different copy' : openConflicts + ' different copies' %> of this entry after the office changed it. Nothing was overwritten. <a href="/admin/entries/<%= entry.entry_id %>/conflicts">Compare versions and choose</a>.</p></div><% } %>
   <p><span class="status-label"><%= entry.status_name %></span>
     <% if (entry.reviewed_at) { %><span class="table-meta">Reviewed by <%= entry.reviewer_first %> <%= entry.reviewer_last %>, <%= new Date(entry.reviewed_at).toISOString().slice(0, 16).replace('T', ' ') %> UTC</span><% } %></p>
   <% if (entry.review_note) { %><div class="notice"><p><strong>Note to field worker:</strong> <%= entry.review_note %></p></div><% } %>

@@ -6,12 +6,16 @@
 //   POST /admin/review/:id/approve              (admin, editor)
 //   POST /admin/review/:id/request-changes      (admin, editor) needs a note for the field worker
 //   GET/POST /admin/entries/:id/edit            (admin) correct an entry; it goes back to Pending
+//   GET  /admin/conflicts                       entries whose phone sent a copy based on an old version
+//   GET  /admin/entries/:id/conflicts           office version and phone copies side by side
+//   POST /admin/entries/:id/conflicts/:versionId/resolve  (admin) keep the office's or use the phone's
 // Viewers only read. The field role gets 403 on all of them.
 "use strict";
 
 const express = require("express");
 const { requireRole, requireCsrf } = require("../middleware/auth");
 const { createReviews, TABS, NOTE_MAX } = require("../services/reviews");
+const { createConflicts } = require("../services/conflicts");
 const { validDate } = require("../validation/fieldEntry");
 
 const CONFLICTS = {
@@ -23,6 +27,7 @@ const CONFLICTS = {
 function createReviewRouter({ db, csrf, storage, now = () => Date.now() }) {
   const router = express.Router();
   const reviews = createReviews({ db });
+  const conflicts = createConflicts({ db });
   const read = requireRole("admin", "editor", "viewer");
   const write = requireRole("admin", "editor");
   const adminOnly = requireRole("admin");
@@ -36,7 +41,7 @@ function createReviewRouter({ db, csrf, storage, now = () => Date.now() }) {
     const entry = await reviews.getEntry(id);
     if (!entry) return notFound(res);
     res.status(status).render("admin/entry", {
-      title: `Entry #${id}`, entry, notice, error, note, NOTE_MAX,
+      title: `Entry #${id}`, entry, notice, error, note, NOTE_MAX, openConflicts: await conflicts.openCountFor(id),
       canReview: ["admin", "editor"].includes(req.user.role_name) && entry.status_name === "Pending",
       canEdit: req.user.role_name === "admin",
     });
@@ -44,8 +49,8 @@ function createReviewRouter({ db, csrf, storage, now = () => Date.now() }) {
 
   router.get("/review", read, async (req, res) => {
     const tab = Object.hasOwn(TABS, str(req.query.tab)) ? req.query.tab : "pending";
-    const [list, counts] = await Promise.all([reviews.listQueue(tab, pageOf(req)), reviews.tabCounts()]);
-    res.render("admin/review", { title: "Review queue", ...list, counts, tab, tabs: TABS, saved: Object.hasOwn(TABS, str(req.query.saved)) ? TABS[req.query.saved] : null });
+    const [list, counts, conflictCount] = await Promise.all([reviews.listQueue(tab, pageOf(req)), reviews.tabCounts(), conflicts.countOpen()]);
+    res.render("admin/review", { title: "Review queue", ...list, counts, conflictCount, tab, tabs: TABS, saved: Object.hasOwn(TABS, str(req.query.saved)) ? TABS[req.query.saved] : null });
   });
 
   for (const decision of ["approve", "request-changes"]) {
@@ -114,6 +119,44 @@ function createReviewRouter({ db, csrf, storage, now = () => Date.now() }) {
     if (outcome === "missing") return notFound(res);
     if (outcome === "changed") return renderEntry(req, res, id, { status: 409, error: "This entry changed after you opened it, so your edit was not saved. Check it and edit again." });
     res.redirect(303, `/admin/entries/${id}?saved=1`);
+  });
+
+  // ---- Sync conflicts (F-06): staff see both versions and choose ----
+  const RESOLVED = {
+    kept_office: "Kept the office's version. The phone's copy is saved in the entry's history.",
+    used_phone: "Used the phone's version. The entry is back in the review queue.",
+  };
+  const NOT_RESOLVED = {
+    resolved: "Someone has already decided on that copy.",
+    changed: "This entry changed after you opened the comparison. Check both versions again before you choose.",
+    invalid: "That copy can no longer be used (its project or kind of entry was removed). Keep the office's version instead.",
+  };
+
+  async function renderCompare(req, res, id, { status = 200, notice = null, error = null } = {}) {
+    const data = await conflicts.compare(id);
+    if (!data) return notFound(res);
+    res.status(status).render("admin/entry-conflicts", { title: `Compare versions of entry #${id}`, ...data, notice, error, canResolve: req.user.role_name === "admin" });
+  }
+
+  router.get("/conflicts", read, async (req, res) => {
+    res.render("admin/conflicts", { title: "Sync conflicts", rows: await conflicts.listOpen(), saved: req.query.saved === "1" });
+  });
+
+  router.get("/entries/:id/conflicts", read, async (req, res) => {
+    const id = parseId(req.params.id);
+    if (!id) return notFound(res);
+    await renderCompare(req, res, id, { notice: RESOLVED[str(req.query.saved)] || null });
+  });
+
+  router.post("/entries/:id/conflicts/:versionId/resolve", adminOnly, checkCsrf, async (req, res) => {
+    const id = parseId(req.params.id);
+    const versionId = parseId(req.params.versionId);
+    if (!id || !versionId) return notFound(res);
+    const outcome = await conflicts.resolve(req.user.user_id, id, versionId, str(req.body.choice), parseId(req.body.version));
+    if (outcome === "missing") return notFound(res);
+    if (NOT_RESOLVED[outcome]) return renderCompare(req, res, id, { status: 409, error: NOT_RESOLVED[outcome] });
+    if (!RESOLVED[outcome]) return renderCompare(req, res, id, { status: 422, error: "Choose which version to keep." });
+    res.redirect(303, `/admin/entries/${id}/conflicts?saved=${outcome}`);
   });
 
   return router;

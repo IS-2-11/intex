@@ -1,0 +1,31 @@
+<%#
+  Sync conflicts list (GET /admin/conflicts, src/routes/reviews.js). An entry lands here when a
+  phone sent a change based on an older version than the office now has (F-06). Nothing was
+  overwritten: staff open the entry, compare the versions and choose (src/services/conflicts.js).
+-%>
+<section class="wrap">
+  <%- include('../partials/back-link', { href: '/admin/review', label: 'Review queue' }) %>
+  <div class="staff-heading">
+    <h1>Sync conflicts</h1>
+    <p>A phone sent changes to an entry the office had already changed. Nothing was overwritten. Compare both versions and choose one.</p>
+  </div>
+  <div class="table-wrap" role="region" aria-label="Entries with sync conflicts" tabindex="0">
+    <table class="table inquiry-table" role="table">
+      <thead role="rowgroup"><tr role="row">
+        <th scope="col" role="columnheader">Entry</th><th scope="col" role="columnheader">Project</th><th scope="col" role="columnheader">Recorded by</th><th scope="col" role="columnheader">Phone copies</th><th scope="col" role="columnheader">Status</th>
+      </tr></thead>
+      <tbody role="rowgroup">
+        <% rows.forEach((r) => { %>
+          <tr role="row">
+            <td role="cell" class="inquiry-table__name"><a href="/admin/entries/<%= r.entry_id %>/conflicts">Compare <%= r.type_name %> #<%= r.entry_id %></a></td>
+            <td role="cell"><span class="inquiry-table__label" aria-hidden="true">Project</span><div><%= r.program_name %><span class="table-meta"><%= r.entry_date %></span></div></td>
+            <td role="cell"><span class="inquiry-table__label" aria-hidden="true">Recorded by</span><span><%= r.first_name %> <%= r.last_name %></span></td>
+            <td role="cell"><span class="inquiry-table__label" aria-hidden="true">Phone copies</span><div><%= r.copies %><span class="table-meta">since <%= new Date(r.first_at).toISOString().slice(0, 16).replace('T', ' ') %> UTC</span></div></td>
+            <td role="cell"><span class="inquiry-table__label" aria-hidden="true">Status</span><span class="status-label"><%= r.status_name %></span></td>
+          </tr>
+        <% }) %>
+        <% if (!rows.length) { %><tr role="row"><td role="cell" class="inquiry-table__empty" colspan="5">No conflicts. Every phone copy has been decided.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</section>
