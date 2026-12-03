@@ -78,8 +78,8 @@ test("publishing a story needs an active consent; linked consents are saved and 
   const editor = await signIn(editorCreds);
   const page = await editor.get("/admin/data/story");
   assert.equal(page.status, 200);
-  assert.match(page.text, /Test Active (verbal/);
-  assert.match(page.text, /Test Withdrawn (verbal, [0-9-]+) (withdrawn)/);
+  assert.match(page.text, /Test Active \(verbal/);
+  assert.match(page.text, /Test Withdrawn \(verbal, [0-9-]+\) \(withdrawn\)/);
   const csrf = extractToken(page.text);
   const base = { _csrf: csrf, story_title: "Consent Linked Story", body: "A reading story.", program_id: programId };
 
