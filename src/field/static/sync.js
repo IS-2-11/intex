@@ -117,6 +117,10 @@ async function sendEntry(e) {
         state.authNeeded = true; return "stop";
       } else if (r.status === 429 || r.status >= 500) {
         e.error = r.status === 503 ? "Photo storage is not ready yet. We will try again." : "The office server is busy. We will try again."; return "stop";
+      } else if (r.status === 413) {
+        // Too big for the server. Name the real problem instead of a vague "not accepted"; the photo
+        // stays on the phone (it is only deleted after the server confirms it), so nothing is lost.
+        e.status = "failed"; e.error = "This photo is too big to send. It is still saved on this phone. Ask the office for help."; await save(e); return "failed";
       } else {
         e.status = "failed"; e.error = messageOf(r.data, "The server did not accept a photo."); await save(e); return "failed";
       }

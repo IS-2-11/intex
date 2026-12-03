@@ -320,13 +320,6 @@ ul { padding-left: 1.2rem; }
 .profile-grid li:nth-child(3n + 2) .profile { --profile-accent: #247ca0; }
 .profile-grid li:nth-child(3n) .profile { --profile-accent: #35835f; }
 .profile__portrait { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background-color: #dfeef1; }
-.profile__portrait--sample { background-image: url('/assets/about-demo-headshots.jpg'); background-repeat: no-repeat; background-size: 300% 200%; }
-.profile__portrait--one { background-position: 0 0; }
-.profile__portrait--two { background-position: 50% 0; }
-.profile__portrait--three { background-position: 100% 0; }
-.profile__portrait--four { background-position: 0 100%; }
-.profile__portrait--five { background-position: 50% 100%; }
-.profile__portrait--six { background-position: 100% 100%; }
 .profile__portrait--monogram { display: grid; place-items: center; background: linear-gradient(140deg, #d4e9ed, #f1f7f7); color: var(--teal-dark); font: 700 clamp(3rem, 7vw, 5rem)/1 var(--serif); }
 .profile__copy { min-height: 11.5rem; padding: .9rem 0 1.1rem; border-bottom: 1px solid #a9c5cd; }
 .profile__label { margin: 0 0 .25rem; color: var(--teal-dark); font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }

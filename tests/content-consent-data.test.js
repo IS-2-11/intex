@@ -123,21 +123,22 @@ test("A-02 / A-06: site content drafts, publish (requirePublish), version restor
   const vPage = await viewer.get("/admin/content/about");
   assert.equal((await viewer.post("/admin/content/about/publish").type("form").send({ _csrf: extractToken(vPage.text), title: "Hack", body: "Hack" })).status, 403);
 
-  // Draft is NOT shown on public /about yet.
+  // Saving a draft redirects (303) and is NOT shown on public /about.
   const draft = await editor.post("/admin/content/about/draft").type("form").send({ _csrf: csrf, title: "Draft Headline", body: "Draft body text" });
-  assert.equal(draft.status, 200);
+  assert.equal(draft.status, 303);
   assert.doesNotMatch((await request(ctx.app).get("/about")).text, /Draft Headline/);
 
   // Publish IS shown on /about.
   const pub = await editor.post("/admin/content/about/publish").type("form").send({ _csrf: csrf, title: "Published Headline", body: "Published body text" });
-  assert.equal(pub.status, 200);
+  assert.equal(pub.status, 303);
   assert.match((await request(ctx.app).get("/about")).text, /Published Headline/);
 
-  // Restore v1 into draft v3.
+  // Restore v1 into a new draft: redirect, with the message on the page it lands on.
   const ver1 = await ctx.db("content_version").where({ version_num: 1 }).first("version_id");
   const restored = await editor.post(`/admin/content/about/restore/${ver1.version_id}`).type("form").send({ _csrf: csrf });
-  assert.equal(restored.status, 200);
-  assert.match(restored.text, /Restored version v1/);
+  assert.equal(restored.status, 303);
+  const landed = await editor.get(restored.headers.location);
+  assert.match(landed.text, /Version 1 was copied into a new draft/);
 });
 
 test("A-03: consent withdrawal immediately hides /photos/:id publicly and withdraws linked story", async () => {
@@ -238,11 +239,12 @@ test("program auto-fills province coordinates, explains rule errors clearly, and
     program_status: "active",
     monthly_cost_target: "",
   });
-  assert.equal(ok.status, 201);
+  assert.equal(ok.status, 303); // saved as a hidden draft, redirected back to the edit page
   const created = await ctx.db("program").where({ program_name: "Auki Clinic Build" }).first();
   assert.ok(created);
   assert.equal(Number(created.latitude), -8.77);
   assert.equal(Number(created.longitude), 160.7);
+  assert.equal(created.is_published, false);
 });
 
 test("public financial reports reflect staff records by year and only link published documents", async () => {
@@ -316,6 +318,11 @@ test("standing disclosures appear year-round and annual filings stay in the corr
   const path = "/admin/data/document";
   const crm = await staff.get(path).expect(200);
   const token = extractToken(crm.text);
+  const typeEditor = await staff.get("/admin/data/doc_type").expect(200);
+  assert.match(typeEditor.text, /Requires a reporting year/);
+  await staff.post("/admin/data/doc_type").type("form").send({
+    _csrf: token, type_name: "Additional annual record", requires_reporting_year: "1",
+  }).expect(201);
   const types = Object.fromEntries((await ctx.db("doc_type").select("type_name", "doc_type_id"))
     .map((row) => [row.type_name, row.doc_type_id]));
   const save = (type, fields, status = 201) => staff.post(path).type("form").send({
@@ -326,6 +333,7 @@ test("standing disclosures appear year-round and annual filings stay in the corr
   await save("Tax exemption letter and correspondence", { title: "Determination letter and correspondence" });
   await save("Reviewed financial statements", { title: "Reviewed financials for 2023", period_year: "2023" });
   await save("Form 990", { title: "Filing missing a year" }, 422);
+  await save("Additional annual record", { title: "Custom filing missing a year" }, 422);
   await save("Form 990", { title: "Filing with a fractional year", period_year: "2025.5" }, 422);
   await save("Form 990", { title: "2025 original return", period_year: "2025" });
   await save("Form 990", { title: "2025 amended return", period_year: "2025" });

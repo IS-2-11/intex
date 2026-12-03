@@ -1,10 +1,17 @@
 // Makes a phone camera photo small enough for a poor connection, entirely on the phone:
-//   full copy  : longest side at most 2560 px, WebP (JPEG if this browser cannot write WebP), ~300-500 KB
+//   full copy  : longest side at most 2560 px, WebP (JPEG if this browser cannot write WebP), ~300-500 KB,
+//                and never more than MAX_BYTES (see below)
 //   thumbnail  : about 160 px, ~5-10 KB, kept on the phone after the server has the full photo
 // Drawing onto a canvas also removes the EXIF data (camera model, GPS) from the copy.
 export const MAX_SIDE = 2560;
 export const THUMB_SIDE = 160;
-const MAX_BYTES = 2.5 * 1024 * 1024; // the server accepts 3 MB; stay clear of it
+// Upper limit for one photo. Field staff upload over slow, expensive 3G: 900 KB takes about 18 s at
+// 400 kbps and about 72 s on a weak 100 kbps signal, well inside the 3-minute upload timeout in sync.js,
+// so a photo can't get stuck retrying forever. (It was 2.5 MB: up to ~200 s on a weak signal, and
+// anything over 1 MB was refused by the server's proxy before a fix in .platform/nginx.) Most photos
+// are 300-500 KB and never reach this limit; only very detailed shots, or phones that must use JPEG,
+// get squeezed. The server still accepts up to 3 MB, so older photos already saved on a phone upload fine.
+export const MAX_BYTES = 900 * 1024;
 
 const fit = (w, h, max) => {
   const k = Math.min(1, max / Math.max(w, h));
@@ -56,8 +63,9 @@ export async function processImage(file) {
     let { w, h } = fit(bmp.width, bmp.height, MAX_SIDE);
     let quality = 0.75;
     let blob = await encode(bmp, w, h, quality);
-    // Rare: a very detailed picture is still too big. Squeeze harder, then shrink.
-    for (let i = 0; i < 4 && blob.size > MAX_BYTES; i++) {
+    // A very detailed picture is still too big: lower the quality twice, then shrink the size by a
+    // quarter each round (2560 -> 1920 -> 1440 -> 1080 -> 810 px). By then any photo is far under MAX_BYTES.
+    for (let i = 0; i < 6 && blob.size > MAX_BYTES; i++) {
       if (i < 2) quality -= 0.15; else ({ w, h } = { w: Math.round(w * 0.75), h: Math.round(h * 0.75) });
       blob = await encode(bmp, w, h, quality);
     }

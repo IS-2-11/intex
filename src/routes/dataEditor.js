@@ -1,9 +1,30 @@
 // A-04 routes: /admin/data (allow-listed CRUD across reference & content tables).
+//
+// Stories and programs (business profiles) are different from the other tables (decision D-065):
+// they use drafts + "Publish live" + version history (services/recordVersions.js) so that a save
+// can never change the public site by itself. Their POSTs answer 303 and redirect back to the edit
+// page (post/redirect/get), so refreshing never re-submits. Validation errors re-render with
+// 422 so the typed values are kept. The other tables keep their original direct-save behavior.
 "use strict";
 
 const express = require("express");
-const { requireRole, requireCsrf } = require("../middleware/auth");
+const { requireRole, requirePublish, requireCsrf } = require("../middleware/auth");
 const { createDataEditor } = require("../services/dataEditor");
+const { createRecordVersions, isVersioned } = require("../services/recordVersions");
+
+// Success messages are picked from a fixed code in the URL, never from free text.
+function noticeFor(query, label) {
+  const v = /^\d{1,6}$/.test(String(query.v || "")) ? Number(query.v) : null;
+  const from = /^\d{1,6}$/.test(String(query.from || "")) ? Number(query.from) : null;
+  switch (query.done) {
+    case "created": return `Saved as a hidden draft (version ${v}). It is not on the public website until you click Publish live.`;
+    case "draft": return `Draft saved (version ${v}). The public website has not changed.`;
+    case "published": return `Published version ${v}. It is now live on the website.`;
+    case "restored": return `Version ${from} was copied into a new draft (version ${v}). The public website has not changed.`;
+    case "unpublished": return `Taken off the public website. Your ${label} and its history are kept.`;
+    default: return null;
+  }
+}
 
 function createDataEditorRouter({ db, csrf }) {
   const router = express.Router();
@@ -11,23 +32,47 @@ function createDataEditorRouter({ db, csrf }) {
   const write = requireRole("admin", "editor");
   const checkCsrf = requireCsrf(csrf);
   const editor = createDataEditor({ db });
+  const records = createRecordVersions({ db });
 
   const notFound = (res) => res.status(404).render("errors/404", { title: "Not found", pageClass: "page-error" });
+  const singular = (table) => (table === "story" ? "story" : "program");
 
   async function renderTable(res, req, tableName, { status = 200, notice = null, error = null, editId = null, formValues = null } = {}) {
     const data = await editor.loadTableView(tableName);
     if (!data) return notFound(res);
-    const editRow = editId ? data.rows.find((r) => r[data.def.pk] === editId) || null : null;
+    const versioned = isVersioned(tableName);
+    let editRow = editId ? data.rows.find((r) => r[data.def.pk] === editId) || null : null;
+    let editView = null;
+    let statusById = null;
+    let def = data.def;
+    if (versioned) {
+      def = records.editableDef(tableName); // no Published / Status control on the form
+      statusById = await records.statusById(tableName, data.rows);
+      if (editId) {
+        // The record may be older than the 100 rows the list shows, so load it directly.
+        editView = await records.loadEditView(tableName, editId, data);
+        if (!editView) return notFound(res);
+        editRow = editView.record;
+        formValues = formValues || editView.form;
+      }
+    }
     res.status(status).render("admin/data-table", {
-      title: data.def.label,
+      title: def.label,
       ...data,
+      def,
+      versioned,
+      statusById,
+      editView,
       editRow,
       formValues,
       canWrite: ["admin", "editor"].includes(req.user.role_name),
-      notice,
+      canPublish: req.user.can_publish === true,
+      notice: notice ?? (versioned ? noticeFor(req.query, singular(tableName)) : null),
       error,
     });
   }
+
+  const backToEdit = (res, table, id, qs) => res.redirect(303, `/admin/data/${table}?${new URLSearchParams({ edit: String(id), ...qs })}`);
 
   router.get("/data", read, (req, res) => {
     res.render("admin/data-index", { title: "Records & lists", tables: editor.listTables() });
@@ -37,6 +82,55 @@ function createDataEditorRouter({ db, csrf }) {
     const editId = /^\d{1,9}$/.test(String(req.query.edit || "")) ? Number(req.query.edit) : null;
     return renderTable(res, req, req.params.table, { editId });
   });
+
+  // Wraps the versioned handlers: validation problems re-render the form with 422 and the typed values.
+  // Runs the route only for stories/programs; `next("route")` hands every other table to the plain routes below
+  // (checked first so the role and CSRF checks only run once).
+  const versionedOnly = (req, res, next) => (isVersioned(req.params.table) ? next() : next("route"));
+  const versionedRoute = (handler) => async (req, res) => {
+    const table = req.params.table;
+    const id = req.params.id !== undefined ? Number(req.params.id) : null;
+    try {
+      return await handler(req, res, table, id);
+    } catch (err) {
+      if (err instanceof editor.ValidationError) return renderTable(res, req, table, { status: 422, error: err.message, editId: id, formValues: req.body });
+      throw err;
+    }
+  };
+  const idOk = (req, res, next) => (/^\d{1,9}$/.test(req.params.id) ? next() : notFound(res));
+
+  // Add a new story/program: saved as a hidden draft (version 1).
+  router.post("/data/:table", versionedOnly, write, checkCsrf, versionedRoute(async (req, res, table) => {
+    const out = await records.createDraftRecord(req.user.user_id, table, req.body);
+    return backToEdit(res, table, out.id, { done: "created", v: out.versionNum });
+  }));
+
+  router.post("/data/:table/:id/publish", versionedOnly, idOk, write, requirePublish, checkCsrf, versionedRoute(async (req, res, table, id) => {
+    const out = await records.publish(req.user.user_id, table, id, { body: req.body });
+    if (out.notFound) return notFound(res);
+    return backToEdit(res, table, id, { done: "published", v: out.versionNum });
+  }));
+
+  router.post("/data/:table/:id/publish/:versionId", versionedOnly, idOk, write, requirePublish, checkCsrf, versionedRoute(async (req, res, table, id) => {
+    if (!/^\d{1,9}$/.test(req.params.versionId)) return notFound(res);
+    const out = await records.publish(req.user.user_id, table, id, { versionId: Number(req.params.versionId) });
+    if (out.notFound) return notFound(res);
+    return backToEdit(res, table, id, { done: "published", v: out.versionNum });
+  }));
+
+  router.post("/data/:table/:id/restore/:versionId", versionedOnly, idOk, write, checkCsrf, versionedRoute(async (req, res, table, id) => {
+    if (!/^\d{1,9}$/.test(req.params.versionId)) return notFound(res);
+    const out = await records.restore(req.user.user_id, table, id, Number(req.params.versionId));
+    if (out.notFound) return notFound(res);
+    return backToEdit(res, table, id, { done: "restored", v: out.versionNum, from: out.restoredFrom });
+  }));
+
+  router.post("/data/:table/:id/unpublish", versionedOnly, idOk, write, requirePublish, checkCsrf, versionedRoute(async (req, res, table, id) => {
+    const out = await records.unpublish(req.user.user_id, table, id);
+    if (out.notFound) return notFound(res);
+    if (!out.ok) return renderTable(res, req, table, { status: 422, error: out.error, editId: id });
+    return backToEdit(res, table, id, { done: "unpublished" });
+  }));
 
   router.post("/data/:table", write, checkCsrf, async (req, res) => {
     try {
@@ -49,6 +143,13 @@ function createDataEditorRouter({ db, csrf }) {
       throw err;
     }
   });
+
+  // Save a story/program as a new draft version (never changes the live record).
+  router.post("/data/:table/:id", versionedOnly, idOk, write, checkCsrf, versionedRoute(async (req, res, table, id) => {
+    const out = await records.saveDraft(req.user.user_id, table, id, req.body);
+    if (out.notFound) return notFound(res);
+    return backToEdit(res, table, id, { done: "draft", v: out.versionNum });
+  }));
 
   router.post("/data/:table/:id", write, checkCsrf, async (req, res) => {
     if (!/^\d{1,9}$/.test(req.params.id)) return notFound(res);

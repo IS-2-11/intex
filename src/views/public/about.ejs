@@ -1,22 +1,10 @@
 <%
-  const sampleProfiles = {
-    leadership: [
-      { first_name: "Lani", last_name: "Wale", role_title: "Executive Director", bio: "Coordinates strategy and partnerships, keeping community priorities at the center of the association’s work.", portrait: "one", isSample: true },
-      { first_name: "Peter", last_name: "Nasi", role_title: "Programs Lead", bio: "Works with local partners to shape education, essential resources, and livelihoods programs.", portrait: "two", isSample: true },
-      { first_name: "Ruth", last_name: "Bisi", role_title: "Community Partnerships Lead", bio: "Builds relationships with community leaders and supports locally guided planning.", portrait: "three", isSample: true },
-    ],
-    board: [
-      { first_name: "Daniel", last_name: "Ramo", role_title: "Board Chair", bio: "Guides governance and helps the association stay accountable to the communities it serves.", portrait: "four", isSample: true },
-      { first_name: "Anna", last_name: "Talo", role_title: "Treasurer", bio: "Supports financial oversight, planning, and careful stewardship of resources.", portrait: "five", isSample: true },
-      { first_name: "Simon", last_name: "Kavo", role_title: "Board Member", bio: "Brings community and education perspectives to the association’s direction.", portrait: "six", isSample: true },
-    ],
-  };
+  // Fictional sample profiles are ordinary team_member rows (scripts/sample-profiles.js) whose portrait
+  // is one of /assets/sample-portrait-N.webp; staff edit or delete them in Records & lists.
+  const isSample = (member) => typeof member.photo_path === "string" && member.photo_path.startsWith("/assets/sample-portrait-");
   const isDemoRecord = (member) => /demo profile|does not exist|\(demo\)/i.test(`${member.bio || ""} ${member.role_title || ""}`);
   const currentTeamMembers = teamMembers.filter((member) => !isDemoRecord(member));
-  const profilesForGroup = (group) => {
-    const currentProfiles = currentTeamMembers.filter((member) => member.member_group === group);
-    return currentProfiles.length ? currentProfiles : sampleProfiles[group];
-  };
+  const profilesForGroup = (group) => currentTeamMembers.filter((member) => member.member_group === group);
 %>
 
 <section class="hero hero--shore about-hero" aria-labelledby="about-heading">
@@ -69,7 +57,7 @@
   { group: "board", heading: "Board of directors", eyebrow: "Oversight and stewardship" },
 ]) {
   const members = profilesForGroup(section.group);
-  const showingSamples = members.some((member) => member.isSample);
+  const showingSamples = members.some(isSample);
 %>
   <section class="people-band people-band--<%= section.group %>" aria-labelledby="<%= section.group %>-heading">
     <div class="wrap about-people">
@@ -80,19 +68,22 @@
           <p class="profile-note">Fictional names and portraits are placeholders for layout review.</p>
         <% } %>
       </div>
+      <% if (!members.length) { %>
+        <p>Profiles will be added once the association confirms the current roster.</p>
+      <% } else { %>
       <ul class="profile-grid" aria-labelledby="<%= section.group %>-heading">
         <% members.forEach((member) => { %>
           <li>
             <article class="profile" data-reveal>
-              <% if (member.isSample) { %>
-                <div class="profile__portrait profile__portrait--sample profile__portrait--<%= member.portrait %>" role="img" aria-label="Fictional sample headshot of <%= member.first_name %> <%= member.last_name %>"></div>
+              <% if (isSample(member)) { %>
+                <img class="profile__portrait profile__portrait--photo" src="<%= member.photo_path %>" alt="Fictional sample headshot of <%= member.first_name %> <%= member.last_name %>" width="480" height="480" loading="lazy" decoding="async">
               <% } else if (member.photo_path) { %>
                 <img class="profile__portrait profile__portrait--photo" src="<%= member.photo_path %>" alt="Portrait of <%= member.first_name %> <%= member.last_name %>" loading="lazy" decoding="async">
               <% } else { %>
                 <div class="profile__portrait profile__portrait--monogram" aria-hidden="true"><%= `${member.first_name.charAt(0)}${member.last_name.charAt(0)}` %></div>
               <% } %>
               <div class="profile__copy">
-                <% if (member.isSample) { %><p class="profile__label">Sample profile</p><% } %>
+                <% if (isSample(member)) { %><p class="profile__label">Sample profile</p><% } %>
                 <h3><%= member.first_name %> <%= member.last_name %></h3>
                 <p class="profile__role"><%= member.role_title %></p>
                 <% if (member.bio) { %><p class="profile__bio"><%= member.bio %></p><% } %>
@@ -101,6 +92,7 @@
           </li>
         <% }) %>
       </ul>
+      <% } %>
     </div>
   </section>
 <% } %>
@@ -150,4 +142,5 @@
   <% } else { %>
     <p>We work with local leaders and The Church of Jesus Christ of Latter-day Saints to identify urgent needs and deliver humanitarian assistance.</p>
   <% } %>
+  <a class="btn btn--outline" href="/contact">Contact our team</a>
 </section>

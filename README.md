@@ -150,11 +150,28 @@ node scripts/crm-sample.js load     # add them; refuses if they are already ther
 node scripts/crm-sample.js remove   # delete every sample record again
 ```
 
+`scripts/field-sample.js` (same `load` / `remove` / `status` commands) adds 6 invented programs and 22 field entries (19 approved) so the public home numbers are not 0. Everything is marked "(sample)", "[Sample]" or a fixed `5a5a5a5a-0000-4000-8000-` entry id, and `remove` deletes only those rows. Needs Charlie's OK before running against production.
+
 The production database is only reachable from inside AWS, so run it on the Beanstalk instance through
 Session Manager, from `/var/app/current`, with the running app's own settings (nothing is printed):
 
 ```bash
 PID=$(pgrep -f "node server.js" | head -1); NODE=$(command -v node); sudo xargs -0 -a /proc/$PID/environ sh -c 'exec env -i "$@" '"$NODE"' scripts/crm-sample.js status' _
+```
+
+### Sample About-page profiles
+
+`scripts/sample-profiles.js` adds six fictional leadership and board profiles (Lani Wale, Peter Nasi, Ruth Bisi,
+Daniel Ramo, Anna Talo, Simon Kavo) as normal Team & Named Contacts rows, so staff can edit or delete them in
+Records & lists. A row whose portrait is `/assets/sample-portrait-N.webp` is shown on /about with a "Sample
+profile" label, and that is how `remove` finds them; give a row a real portrait (or none) and it stops being a
+sample. They are not public contacts. `npm run dev:local` already includes them; run it against production the
+same way as the CRM script above (swap the script name).
+
+```bash
+node scripts/sample-profiles.js status   # count the sample profiles
+node scripts/sample-profiles.js load     # add them; refuses if they are already there
+node scripts/sample-profiles.js remove   # delete them again
 ```
 
 ## Field app (offline-first PWA at /field)
@@ -175,7 +192,11 @@ GPS, photo resizing, sync), `src/field/sw.js` (service worker), `src/routes/fiel
   server confirms it, and keeps a ~10 KB thumbnail. It sends on app open, when the connection returns,
   on the "Send now" button and on a timer (2 s, 4 s ... 5 min while failing, every 30 s otherwise).
 - **Conflicts (F-06, server half):** an entry sent with a `base_version` older than the server's `version_no` is kept as an `entry_version` row with `is_conflict = true` (once, never overwriting). The phone does not edit sent entries yet, so nothing sends `base_version` today.
-- **Photos:** resized on the phone to at most 2560 px WebP (JPEG if the browser cannot make WebP).
+- **Photos:** resized on the phone to at most 2560 px WebP (JPEG if the browser cannot make WebP),
+  and squeezed to at most 900 KB so an upload finishes on slow 3G (`MAX_BYTES` in `photo.js`).
+  Size limits: phone 900 KB < app 3 MB (`MAX_PHOTO_BYTES`) <= nginx 4 MB
+  (`.platform/nginx/conf.d/upload-size.conf`; Beanstalk's nginx refuses anything over 1 MB without it).
+  `tests/field-upload-limits.test.js` keeps the three in that order.
   A photo with people needs a consent record per person (guardian name and relationship for under 18).
   Photos are stored in S3 (`PHOTOS_BUCKET`, AES-256, key `field/<yyyy>/<mm>/<photo_uuid>.webp`).
 - **Who:** `recorded_by_user_id` always comes from the signed-in user, never from the phone.
@@ -238,7 +259,8 @@ src/services          database work, email (email.js, emailTemplates.js, mailer.
 src/validation        form rules
 src/views, public     pages, styles, small script, fonts and images
 db/                   schema.sql, seed.sql, demo-seed.sql, RDS certificate bundle
-scripts/              dev-local.js, dev-code.js, create-admin.js, create-grader-accounts.js, crm-sample.js
+scripts/              dev-local.js, dev-code.js, create-admin.js, create-grader-accounts.js, crm-sample.js, field-sample.js
 tests/                automated tests
 infra/                AWS templates and the old hosting test page
+.platform/nginx/      Beanstalk nginx settings added to the server (upload size limit)
 ```
