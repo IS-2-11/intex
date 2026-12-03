@@ -1,0 +1,54 @@
+<%#
+  W-05 Our businesses (GET /businesses, src/routes/public.js).
+  One card per PUBLISHED social business. Every number comes from approved "Business metrics"
+  field reports (src/services/publicImpact.js); a business with no approved report yet says so
+  instead of showing a zero. "Progress to self-sustaining" = latest monthly revenue compared with
+  the business's monthly cost target (its breakeven point), the Jobs pillar's 3-year goal.
+-%>
+<link rel="stylesheet" href="/css/impact.css?v=impact-1">
+<%
+  const fmtMonth = (d) => new Date(d).toLocaleDateString('en', { year: 'numeric', month: 'long', timeZone: 'UTC' });
+  const fmtNum = (n) => Number(n).toLocaleString('en');
+%>
+<section class="page-hero">
+  <div class="page-hero__inner">
+    <h1>Our businesses</h1>
+    <p class="page-hero__lead">A job first, then a business: local enterprises working toward paying their own costs.</p>
+  </div>
+  <%- include('../partials/hero-edge') %>
+</section>
+
+<section class="wrap" aria-labelledby="businesses-heading">
+  <div class="section-intro">
+    <p class="eyebrow eyebrow--dark">Jobs pillar</p>
+    <h2 id="businesses-heading">Businesses we support</h2>
+    <p>Each business aims to cover its own monthly costs within three years of starting. The figures below come only from monthly reports that our staff have reviewed and approved.</p>
+  </div>
+
+  <% if (businesses.length) { %>
+    <ul class="business-grid">
+      <% businesses.forEach((b) => { const pr = b.progress; %>
+        <li class="business-card">
+          <h3><a href="/businesses/<%= b.slug %>"><%= b.program_name %></a></h3>
+          <p class="business-card__where"><%= b.location_name %>, <%= b.province_name %><% if (b.start_date) { %> · started <%= fmtMonth(b.start_date) %><% } %></p>
+          <p><%= b.description %></p>
+          <% if (pr.reportCount) { %>
+            <dl class="business-stats">
+              <div><dt>People employed</dt><dd><%= pr.employees != null ? fmtNum(pr.employees) : '-' %></dd></div>
+              <div><dt>Monthly revenue</dt><dd><%= pr.monthlyRevenue != null ? `SBD ${fmtNum(pr.monthlyRevenue)}` : '-' %></dd></div>
+            </dl>
+            <%- include('../partials/business-progress', { pr }) %>
+            <p class="business-card__asof">As of the <%= fmtMonth(pr.asOf) %> report.</p>
+          <% } else { %>
+            <p class="business-card__asof">No reviewed monthly report yet.</p>
+          <% } %>
+          <a class="btn btn--outline btn--small" href="/businesses/<%= b.slug %>">See the full profile<span class="sr-only"> for <%= b.program_name %></span></a>
+        </li>
+      <% }) %>
+    </ul>
+  <% } else { %>
+    <p class="story-empty">There are no published business profiles yet. Please check back soon.</p>
+  <% } %>
+
+  <p class="business-cta">Want to mentor a business owner or stock their products? <a href="/get-involved/businesses">Partner with us</a>. You can also see where all our work happens on the <a href="/impact">impact map</a>.</p>
+</section>
