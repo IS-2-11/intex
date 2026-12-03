@@ -11,8 +11,11 @@
   <meta name="description" content="<%= description %>">
   <meta name="theme-color" content="#082E47">
   <link rel="icon" href="/assets/brand-icon-color.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/css/site.css?v=financial-reports-1">
-  <% if (!staffLayout) { %><script src="/js/site-menu.js?v=1" defer></script><% } %>
+  <link rel="stylesheet" href="/css/site.css?v=financial-reports-2">
+  <% if (!staffLayout) { %>
+    <script src="/js/nav-dropdowns.js?v=top-nav-1" defer></script>
+    <script src="/js/site-menu.js?v=1" defer></script>
+  <% } %>
   <% if (pageClass === 'page-home' || pageClass === 'page-about' || pageClass === 'page-involved' || pageClass === 'page-stories') { %><script src="/js/home-effects.js?v=home-effects-3" defer></script><% } %>
 </head>
 <body class="<%= pageClass %><%= staffLayout ? ' staff-layout' : '' %>">
