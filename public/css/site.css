@@ -235,7 +235,6 @@ ul { padding-left: 1.2rem; }
 .about-approach > .btn { margin-top: 1.3rem; }
 .about-editorial-note { margin-top: 2rem; padding-top: .8rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .9rem; }
 
-.about-hero__actions { margin-top: 1.8rem; }
 .involvement-content { padding-top: clamp(2.3rem, 5vw, 4rem); }
 .involvement-content > .section-intro { margin-bottom: .9rem; }
 .option-list { margin: 1rem 0 0; padding: 0; list-style: none; }
@@ -405,7 +404,6 @@ textarea { resize: vertical; min-height: 9rem; }
   .nav-dropdown__menu { min-width: min(14rem, calc(100vw - 2rem)); }
   .shore-photo::after { background: linear-gradient(94deg, #082e47eb, #082e47ad); }
   .home-sunrise img { object-position: 62% 50%; }
-  .about-hero__actions .btn { flex: 1 1 auto; }
   .mission { grid-template-columns: minmax(0, 1fr); gap: .55rem; }
   .history-legal { grid-template-columns: minmax(0, 1fr); gap: .4rem; }
   .approach-row { grid-template-columns: 3rem minmax(0, 1fr); gap: .7rem; }
