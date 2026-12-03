@@ -50,6 +50,18 @@ function createCrmRouter({ db, csrf, mailer, triage, now = () => Date.now() }) {
 
   const notFound = (res) => res.status(404).render("errors/404", { title: "Not found", pageClass: "page-error" });
 
+  // Progressive-enhancement helper: public/js/crm-inquiry.js sets X-Requested-With: fetch and
+  // Accept: application/json so CRM actions update the page in place, while plain form posts still
+  // get full server-rendered HTML.
+  const wantsJson = (req) => req.get("x-requested-with") === "fetch" || String(req.get("accept") || "").includes("application/json");
+
+  async function sendJsonState(res, id, { status = 200, ok = true, notice = null, error = null, draft = null } = {}) {
+    if (!ok) return res.status(status).json({ ok: false, error });
+    const [inquiry, suggestion] = await Promise.all([crm.getInquiry(id), triage.getLatest(id)]);
+    if (!inquiry) return res.status(404).json({ ok: false, error: "Inquiry not found." });
+    return res.status(status).json({ ok: true, notice, inquiry, suggestion, draft });
+  }
+
   async function renderDetail(res, req, id, { status = 200, notice = null, error = null, form = {}, draft = null } = {}) {
     const [inquiry, filters, suggestion] = await Promise.all([crm.getInquiry(id), crm.listFilters(), triage.getLatest(id)]);
     if (!inquiry) return notFound(res);
@@ -131,22 +143,31 @@ function createCrmRouter({ db, csrf, mailer, triage, now = () => Date.now() }) {
 
   router.post("/inquiries/:id/status", write, checkCsrf, async (req, res) => {
     const id = parseId(req);
-    if (!id) return notFound(res);
+    if (!id) return wantsJson(req) ? res.status(404).json({ ok: false, error: "Not found." }) : notFound(res);
     const ok = await crm.setStatus(req.user.user_id, id, req.body.status_id);
-    if (!ok) return renderDetail(res, req, id, { status: 422, error: "Choose a status from the list." });
-    return renderDetail(res, req, id, { notice: "Status updated." });
+    if (!ok) {
+      return wantsJson(req)
+        ? sendJsonState(res, id, { status: 422, ok: false, error: "Choose a status from the list." })
+        : renderDetail(res, req, id, { status: 422, error: "Choose a status from the list." });
+    }
+    return wantsJson(req) ? sendJsonState(res, id, { notice: "Status updated." }) : renderDetail(res, req, id, { notice: "Status updated." });
   });
 
   router.post("/inquiries/:id/owner", write, checkCsrf, async (req, res) => {
     const id = parseId(req);
-    if (!id) return notFound(res);
+    if (!id) return wantsJson(req) ? res.status(404).json({ ok: false, error: "Not found." }) : notFound(res);
     const resOwner = await crm.setOwner(req.user.user_id, id, req.body.owner_user_id);
-    if (resOwner.notFound) return notFound(res);
-    if (!resOwner.ok) return renderDetail(res, req, id, { status: 422, error: resOwner.error });
+    if (resOwner.notFound) return wantsJson(req) ? res.status(404).json({ ok: false, error: "Not found." }) : notFound(res);
+    if (!resOwner.ok) {
+      return wantsJson(req)
+        ? sendJsonState(res, id, { status: 422, ok: false, error: resOwner.error })
+        : renderDetail(res, req, id, { status: 422, error: resOwner.error });
+    }
     if (resOwner.changed && resOwner.ownerUserId) {
       mailer.notifyInquiryOwner({ ownerUserId: resOwner.ownerUserId, inquiryId: id, actorId: req.user.user_id });
     }
-    return renderDetail(res, req, id, { notice: resOwner.ownerUserId ? "Owner assigned and notified." : "Owner unassigned." });
+    const notice = resOwner.ownerUserId ? "Owner assigned and notified." : "Owner unassigned.";
+    return wantsJson(req) ? sendJsonState(res, id, { notice }) : renderDetail(res, req, id, { notice });
   });
 
   router.post("/inquiries/:id/notes", write, checkCsrf, async (req, res) => {
@@ -192,42 +213,55 @@ function createCrmRouter({ db, csrf, mailer, triage, now = () => Date.now() }) {
   // ---- AI triage: suggestions only; staff decide ----
   router.post("/inquiries/:id/triage/run", write, checkCsrf, async (req, res) => {
     const id = parseId(req);
-    if (!id) return notFound(res);
+    if (!id) return wantsJson(req) ? res.status(404).json({ ok: false, error: "Not found." }) : notFound(res);
     const out = await triage.runTriage(id).catch(() => null);
-    if (!out || out.skipped) return renderDetail(res, req, id, { status: 422, error: "AI triage is switched off, so there is nothing to run." });
-    return renderDetail(res, req, id, { notice: "Triage re-run. The new suggestion is shown below." });
+    if (!out || out.skipped) {
+      const error = "AI triage is switched off, so there is nothing to run.";
+      return wantsJson(req) ? sendJsonState(res, id, { status: 422, ok: false, error }) : renderDetail(res, req, id, { status: 422, error });
+    }
+    const notice = "Triage re-run. The updated suggestion is shown below.";
+    return wantsJson(req) ? sendJsonState(res, id, { notice }) : renderDetail(res, req, id, { notice });
   });
 
   router.post("/inquiries/:id/triage/accept", write, checkCsrf, async (req, res) => {
     const id = parseId(req);
-    if (!id) return notFound(res);
+    if (!id) return wantsJson(req) ? res.status(404).json({ ok: false, error: "Not found." }) : notFound(res);
     const out = await triage.accept(req.user.user_id, id);
-    if (!out.ok) return renderDetail(res, req, id, { status: 422, error: out.error });
-    return renderDetail(res, req, id, { notice: "Suggestion accepted and applied." });
+    if (!out.ok) {
+      return wantsJson(req) ? sendJsonState(res, id, { status: 422, ok: false, error: out.error }) : renderDetail(res, req, id, { status: 422, error: out.error });
+    }
+    const notice = "Suggestion accepted and applied.";
+    return wantsJson(req) ? sendJsonState(res, id, { notice }) : renderDetail(res, req, id, { notice });
   });
 
   router.post("/inquiries/:id/triage/change", write, checkCsrf, async (req, res) => {
     const id = parseId(req);
-    if (!id) return notFound(res);
+    if (!id) return wantsJson(req) ? res.status(404).json({ ok: false, error: "Not found." }) : notFound(res);
     const num = (v) => (/^\d{1,9}$/.test(String(v || "")) ? Number(v) : null);
     const out = await triage.change(req.user.user_id, id, {
       typeId: num(req.body.type_id), pillarId: num(req.body.pillar_id), ownerId: num(req.body.owner_user_id),
       spam: req.body.spam === "on" || req.body.spam === "true",
     });
-    if (!out.ok) return renderDetail(res, req, id, { status: 422, error: out.error });
-    return renderDetail(res, req, id, { notice: "Your changes were applied and recorded." });
+    if (!out.ok) {
+      return wantsJson(req) ? sendJsonState(res, id, { status: 422, ok: false, error: out.error }) : renderDetail(res, req, id, { status: 422, error: out.error });
+    }
+    const notice = "Your changes were applied and recorded.";
+    return wantsJson(req) ? sendJsonState(res, id, { notice }) : renderDetail(res, req, id, { notice });
   });
 
   // The ONLY place a draft is generated: an explicit click. It fills the reply box and does not send;
   // a person must still press "Send reply".
   router.post("/inquiries/:id/draft", write, checkCsrf, async (req, res) => {
     const id = parseId(req);
-    if (!id) return notFound(res);
+    if (!id) return wantsJson(req) ? res.status(404).json({ ok: false, error: "Not found." }) : notFound(res);
     const d = await triage.generateDraft(req.user.user_id, id);
-    if (!d) return notFound(res);
+    if (!d) return wantsJson(req) ? res.status(404).json({ ok: false, error: "Not found." }) : notFound(res);
     const notice = d.source === "ai"
       ? "AI draft (GLM 5) added to the reply box. Read it, edit it and only then press Send reply."
       : "AI is unavailable, so a simple template reply was added to the reply box. Edit it before sending.";
+    if (wantsJson(req)) {
+      return sendJsonState(res, id, { notice, draft: { source: d.source, draftId: d.draftId ?? null, text: d.text } });
+    }
     return renderDetail(res, req, id, { notice, form: { body: d.text, draftId: d.draftId ?? "" }, draft: { source: d.source, draftId: d.draftId } });
   });
 
