@@ -1,0 +1,23 @@
+<%#
+  "Progress to self-sustaining" bar for one business (used by public/businesses.ejs and
+  public/business.ejs). `pr` comes from buildProgress() in src/services/publicImpact.js.
+  It uses a native <progress> element (no inline style, which our Content-Security-Policy blocks),
+  and the sentence under it says the same thing in words for screen readers and no-CSS views.
+-%>
+<% const fmt = (n) => Number(n).toLocaleString('en'); %>
+<div class="business-progress">
+  <% if (pr.percent != null) { %>
+    <p class="business-progress__label">Progress to paying its own costs</p>
+    <progress class="business-progress__bar" max="100" value="<%= pr.barPercent %>" aria-label="Progress to paying its own costs"><%= pr.percent %>%</progress>
+    <p class="business-progress__text">
+      <% if (pr.selfSustaining) { %>
+        Revenue covers its monthly costs (<%= pr.percent %>% of SBD <%= fmt(pr.breakeven) %>).
+      <% } else { %>
+        Revenue covers <strong><%= pr.percent %>%</strong> of its SBD <%= fmt(pr.breakeven) %> monthly <%= pr.breakevenSource === 'target' ? 'cost target' : 'costs' %>.
+      <% } %>
+      <% if (pr.goalDate && !pr.selfSustaining) { %>Goal: by <%= new Date(pr.goalDate).toLocaleDateString('en', { year: 'numeric', month: 'long', timeZone: 'UTC' }) %>.<% } %>
+    </p>
+  <% } else { %>
+    <p class="business-progress__text">Progress to paying its own costs will show once a monthly revenue figure is reviewed.</p>
+  <% } %>
+</div>

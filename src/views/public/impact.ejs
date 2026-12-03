@@ -1,0 +1,71 @@
+<%#
+  W-09 public impact map (GET /impact, src/routes/public.js).
+  The list below IS the page: it works with no JavaScript, on slow phones and with screen readers.
+  public/js/impact-map.js reads each list item's data-lat / data-lng and draws the same places as
+  markers on a Leaflet + OpenStreetMap map (loaded only on this page, from our own server).
+  Places come from src/services/publicImpact.js: approved entries from published programs only,
+  locations rounded to about 1 km and grouped, no notes or names, consent-checked photos only.
+  Leaflet's CSS/JS are linked here (not in layouts/main.ejs) so no other page pays for them.
+-%>
+<link rel="stylesheet" href="/vendor/leaflet-1.9.4/leaflet.css">
+<link rel="stylesheet" href="/css/impact.css?v=impact-1">
+<script src="/vendor/leaflet-1.9.4/leaflet.js" defer></script>
+<script src="/js/impact-map.js?v=impact-1" defer></script>
+<%
+  const fmtMonth = (d) => new Date(d).toLocaleDateString('en', { year: 'numeric', month: 'long', timeZone: 'UTC' });
+  const fmtNum = (n) => Number(n).toLocaleString('en');
+%>
+<section class="page-hero">
+  <div class="page-hero__inner">
+    <h1>Impact map</h1>
+    <p class="page-hero__lead">Where reviewed field work is happening across the Solomon Islands.</p>
+  </div>
+  <%- include('../partials/hero-edge') %>
+</section>
+
+<section class="wrap impact" aria-labelledby="impact-map-heading">
+  <div class="section-intro">
+    <p class="eyebrow eyebrow--dark">From the field</p>
+    <h2 id="impact-map-heading">Reviewed results by place</h2>
+    <p>Every point is a group of field reports that our staff have reviewed and approved. Locations are rounded to about one kilometre so no single home can be identified, and photos only appear when the people in them have given consent.</p>
+  </div>
+
+  <% if (places.length) { %>
+    <dl class="impact-summary">
+      <div><dt>Places</dt><dd><%= fmtNum(summary.places) %></dd></div>
+      <div><dt>Approved reports</dt><dd><%= fmtNum(summary.entries) %></dd></div>
+      <div><dt>People served</dt><dd><%= fmtNum(summary.peopleServed) %></dd></div>
+    </dl>
+    <p class="impact-asof">Latest approved report: <%= fmtMonth(summary.asOf) %>.</p>
+
+    <div id="impact-map" class="impact-map" role="region" aria-label="Map of the places listed below" hidden></div>
+
+    <h3 id="impact-list-heading">All places</h3>
+    <ol class="impact-list" aria-labelledby="impact-list-heading">
+      <% places.forEach((place) => { %>
+        <li class="impact-place" data-lat="<%= place.lat %>" data-lng="<%= place.lng %>">
+          <article>
+            <p class="impact-place__meta"><%= place.pillarName %><%= place.programType === 'business' ? ' · Business' : '' %></p>
+            <h4 class="impact-place__title"><%= place.programName %></h4>
+            <p class="impact-place__where"><%= place.placeLabel %></p>
+            <ul class="impact-place__facts">
+              <li><%= fmtNum(place.entries) %> approved <%= place.entries === 1 ? 'report' : 'reports' %></li>
+              <% if (place.peopleServed > 0) { %><li><%= fmtNum(place.peopleServed) %> people served</li><% } %>
+              <li><%= fmtMonth(place.firstDate) === fmtMonth(place.lastDate) ? fmtMonth(place.lastDate) : `${fmtMonth(place.firstDate)} to ${fmtMonth(place.lastDate)}` %></li>
+            </ul>
+            <% if (place.photo) { %>
+              <img class="impact-place__photo" src="/photos/<%= place.photo.id %>" alt="<%= place.photo.alt %>" loading="lazy" width="320" height="213">
+            <% } %>
+            <% if (place.programType === 'business') { %>
+              <p><a href="/businesses">See our businesses</a></p>
+            <% } else { %>
+              <p><a href="/stories/<%= place.pillarSlug %>"><%= place.pillarName %> stories</a></p>
+            <% } %>
+          </article>
+        </li>
+      <% }) %>
+    </ol>
+  <% } else { %>
+    <p class="story-empty">There are no reviewed field reports to show yet. Results appear here after staff approve them.</p>
+  <% } %>
+</section>

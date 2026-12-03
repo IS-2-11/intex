@@ -1,8 +1,10 @@
-// Public (no login) pages: home, about, named contacts, Get Involved paths, privacy, and accessibility.
+// Public (no login) pages: home, about, named contacts, Get Involved paths, stories, the impact map
+// (W-09), Our businesses (W-05), privacy, and accessibility.
 "use strict";
 
 const express = require("express");
 const { getPublicMetrics } = require("../services/metrics");
+const { getImpactPlaces, summarizePlaces, getBusinessesWithProgress, getBusinessBySlug } = require("../services/publicImpact");
 
 // Content for the three Get Involved paths. Kept in code (not the DB) because it rarely changes;
 // `type` matches an inquiry_type so the inquiry form can pre-select it.
@@ -196,6 +198,45 @@ function createPublicRouter({ db }) {
       pageClass: "page-stories",
       pillar,
       stories,
+    });
+  });
+
+  // W-09 impact map. The page is a plain, accessible list of places (works with no JavaScript);
+  // public/js/impact-map.js then draws the same list as Leaflet markers. All privacy filtering
+  // (approved only, published programs, rounded locations, consent-checked photos) is in
+  // src/services/publicImpact.js.
+  router.get("/impact", async (req, res) => {
+    const places = await getImpactPlaces(db);
+    res.render("public/impact", {
+      title: "Impact map",
+      description: "Where Solomon Rise & Care Association's reviewed field work is happening across the Solomon Islands.",
+      pageClass: "page-impact",
+      places,
+      summary: summarizePlaces(places),
+    });
+  });
+
+  // W-05 Our businesses: every published social business with its latest approved numbers.
+  router.get("/businesses", async (req, res) => {
+    const businesses = await getBusinessesWithProgress(db);
+    res.render("public/businesses", {
+      title: "Our businesses",
+      description: "Local businesses supported by Solomon Rise & Care Association and their progress toward paying their own costs.",
+      pageClass: "page-businesses",
+      businesses,
+    });
+  });
+
+  // One business profile. Only lowercase slugs are looked up; anything else is a 404.
+  router.get("/businesses/:slug", async (req, res, next) => {
+    if (!/^[a-z0-9-]{1,90}$/.test(req.params.slug)) return next();
+    const business = await getBusinessBySlug(db, req.params.slug);
+    if (!business) return next();
+    res.render("public/business", {
+      title: business.program_name,
+      description: business.description.slice(0, 160),
+      pageClass: "page-businesses",
+      business,
     });
   });
 
