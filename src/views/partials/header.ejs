@@ -59,24 +59,32 @@
         <summary class="site-menu__toggle" aria-label="Site menu"><span class="site-menu__icon" aria-hidden="true"></span></summary>
         <nav class="site-menu__panel" aria-label="Site menu links">
           <ul class="site-menu__links">
-            <li><a href="/"<%- isCurrent('/') ? ' aria-current="page"' : '' %>>Home</a></li>
+            <li>
+              <details class="site-menu__section" name="site-menu-section">
+                <summary>Home</summary>
+                <ul class="site-menu__links site-menu__subpages">
+                  <li><a href="/"<%- isCurrent('/') ? ' aria-current="page"' : '' %>>Home overview</a></li>
+                  <li><a href="/stories/education"<%- isCurrent('/stories/education') ? ' aria-current="page"' : '' %>>Education stories</a></li>
+                  <li><a href="/stories/basic-needs"<%- isCurrent('/stories/basic-needs') ? ' aria-current="page"' : '' %>>Basic needs stories</a></li>
+                  <li><a href="/stories/jobs"<%- isCurrent('/stories/jobs') ? ' aria-current="page"' : '' %>>Jobs stories</a></li>
+                </ul>
+              </details>
+            </li>
             <li><a href="/about"<%- isCurrent('/about') ? ' aria-current="page"' : '' %>>About</a></li>
             <li><a href="/financial-reports"<%- isCurrent('/financial-reports') || isCurrent('/accountability') ? ' aria-current="page"' : '' %>>Yearly financial reports</a></li>
-            <li><a href="/get-involved"<%- currentPath === '/get-involved' ? ' aria-current="page"' : '' %>>Get involved</a></li>
+            <li>
+              <details class="site-menu__section" name="site-menu-section">
+                <summary>Get involved</summary>
+                <ul class="site-menu__links site-menu__subpages">
+                  <li><a href="/get-involved"<%- currentPath === '/get-involved' ? ' aria-current="page"' : '' %>>Get involved overview</a></li>
+                  <li><a href="/get-involved/donors"<%- isCurrent('/get-involved/donors') ? ' aria-current="page"' : '' %>>Donors</a></li>
+                  <li><a href="/get-involved/universities"<%- isCurrent('/get-involved/universities') ? ' aria-current="page"' : '' %>>Universities</a></li>
+                  <li><a href="/get-involved/businesses"<%- isCurrent('/get-involved/businesses') ? ' aria-current="page"' : '' %>>Businesses</a></li>
+                </ul>
+              </details>
+            </li>
             <li><a href="/contact"<%- isCurrent('/contact') ? ' aria-current="page"' : '' %>>Contact</a></li>
           </ul>
-          <div class="site-menu__groups">
-            <ul class="site-menu__links" aria-label="Stories">
-              <li><a href="/stories/education"<%- isCurrent('/stories/education') ? ' aria-current="page"' : '' %>>Education stories</a></li>
-              <li><a href="/stories/basic-needs"<%- isCurrent('/stories/basic-needs') ? ' aria-current="page"' : '' %>>Basic needs stories</a></li>
-              <li><a href="/stories/jobs"<%- isCurrent('/stories/jobs') ? ' aria-current="page"' : '' %>>Jobs stories</a></li>
-            </ul>
-            <ul class="site-menu__links" aria-label="Partnerships">
-              <li><a href="/get-involved/donors"<%- isCurrent('/get-involved/donors') ? ' aria-current="page"' : '' %>>Donors</a></li>
-              <li><a href="/get-involved/universities"<%- isCurrent('/get-involved/universities') ? ' aria-current="page"' : '' %>>Universities</a></li>
-              <li><a href="/get-involved/businesses"<%- isCurrent('/get-involved/businesses') ? ' aria-current="page"' : '' %>>Businesses</a></li>
-            </ul>
-          </div>
         </nav>
       </details>
     <% } %>
