@@ -49,6 +49,24 @@ const PATHS = [
   },
 ];
 
+const STORY_PILLARS = [
+  {
+    slug: "education",
+    label: "Education",
+    description: "Stories about learning, skills, and opportunity in Solomon Islands communities.",
+  },
+  {
+    slug: "basic-needs",
+    label: "Basic needs",
+    description: "Stories about community priorities such as clean water, sanitation, and shelter.",
+  },
+  {
+    slug: "jobs",
+    label: "Jobs",
+    description: "Stories about local livelihoods, practical skills, and small businesses.",
+  },
+];
+
 function createPublicRouter({ db }) {
   const router = express.Router();
 
@@ -61,7 +79,7 @@ function createPublicRouter({ db }) {
       publishedPage("home"),
     ]);
     res.render("public/home", {
-      title: "Empowering Solomon Islands communities",
+      title: "Solomon Rise & Care Association",
       description: "Solomon Rise & Care Association works with Solomon Islands communities on education, basic needs and jobs.",
       pageClass: "page-home",
       metrics,
@@ -77,7 +95,7 @@ function createPublicRouter({ db }) {
         .orderByRaw("CASE member_group WHEN 'leadership' THEN 1 WHEN 'board' THEN 2 ELSE 3 END")
         .orderBy("sort_order")
         .orderBy("member_id")
-        .select("first_name", "last_name", "role_title", "member_group", "bio"),
+        .select("first_name", "last_name", "role_title", "member_group", "bio", "photo_path"),
       db("organization").where({ is_public_partner: true }).orderBy("org_name").pluck("org_name"),
     ]);
     res.render("public/about", {
@@ -127,6 +145,44 @@ function createPublicRouter({ db }) {
       intro: path.intro,
       path,
       paths: PATHS,
+    });
+  });
+
+  router.get("/stories/:slug", async (req, res, next) => {
+    const pillar = STORY_PILLARS.find((item) => item.slug === req.params.slug);
+    if (!pillar) return next();
+
+    const stories = await db("story as s")
+      .join("program as pr", "pr.program_id", "s.program_id")
+      .join("pillar as p", "p.pillar_id", "pr.pillar_id")
+      .leftJoin("field_entry as fe", "fe.entry_id", "s.entry_id")
+      .leftJoin("review_status as rs", "rs.review_status_id", "fe.review_status_id")
+      .where({ "s.status": "published", "p.slug": pillar.slug, "pr.is_published": true })
+      .whereNull("s.withdrawn_at")
+      .where((query) => query.whereNull("s.entry_id").orWhereRaw("lower(rs.status_name) = 'approved'"))
+      .whereExists(function () {
+        this.select(db.raw("1"))
+          .from("story_consent as sc")
+          .join("consent as c", "c.consent_id", "sc.consent_id")
+          .whereColumn("sc.story_id", "s.story_id")
+          .whereNull("c.withdrawn_at");
+      })
+      .whereNotExists(function () {
+        this.select(db.raw("1"))
+          .from("story_consent as sc")
+          .join("consent as c", "c.consent_id", "sc.consent_id")
+          .whereRaw("sc.story_id = s.story_id")
+          .whereNotNull("c.withdrawn_at");
+      })
+      .orderBy("s.published_at", "desc")
+      .select("s.story_id", "s.story_title", "s.body", "s.published_at", "pr.program_name");
+
+    res.render("public/stories", {
+      title: `${pillar.label} stories`,
+      description: pillar.description,
+      pageClass: "page-stories",
+      pillar,
+      stories,
     });
   });
 

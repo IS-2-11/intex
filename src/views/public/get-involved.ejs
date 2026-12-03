@@ -1,35 +1,45 @@
-<section class="page-hero page-hero--shore">
-  <%- include('../partials/shore-photo') %>
+<section class="page-hero page-hero--shore<%= path ? ' page-hero--compact' : '' %>">
+  <%- include('../partials/involved-background') %>
   <div class="page-hero__inner">
-    <% if (path) { %><a class="hero__back" href="/get-involved">Get involved</a><% } %>
     <h1><%= heading %></h1>
     <p class="page-hero__lead"><%= intro %></p>
     <% if (path) { %>
       <a class="btn hero__cta" href="/inquire?type=<%= path.type %>&amp;from=/get-involved/<%= path.slug %>"><%= path.formCta %></a>
     <% } %>
   </div>
+  <%- include('../partials/hero-edge') %>
 </section>
 
-<section class="wrap">
+<section class="wrap involvement-content">
   <% if (!path) { %>
-    <h2>Ways to partner</h2>
-    <ul class="grid grid--three card-list">
-      <% paths.forEach((p) => { %>
-        <li class="card card--path">
-          <h3><%= p.label %></h3>
-          <p><%= p.blurb %></p>
-          <a class="text-link" href="/get-involved/<%= p.slug %>"><%= p.cta %></a>
+    <div class="section-intro">
+      <p class="eyebrow eyebrow--dark">Choose your path</p>
+      <h2 id="partner-options-heading">Ways to partner</h2>
+      <p>Each partnership starts with listening to local priorities and finding a practical way to contribute.</p>
+    </div>
+    <ol class="option-list" aria-labelledby="partner-options-heading">
+      <% paths.forEach((p, index) => { %>
+        <li class="option-row option-row--<%= p.slug %>" data-reveal>
+          <span class="option-row__number" aria-hidden="true"><%= String(index + 1).padStart(2, '0') %></span>
+          <div class="option-row__copy"><h3><%= p.label %></h3><p><%= p.blurb %></p></div>
+          <a class="btn btn--outline option-row__action" href="/get-involved/<%= p.slug %>"><%= p.cta %><span aria-hidden="true">→</span></a>
         </li>
       <% }) %>
-    </ul>
-    <p>For general questions, <a href="/inquire?from=/get-involved">send us a message</a>.</p>
+    </ol>
+    <p class="involvement-contact">Have a different idea? <a href="/inquire?from=/get-involved">Send us a message</a>.</p>
   <% } else { %>
-    <h2>How you can help</h2>
-    <ul class="grid grid--three card-list">
-      <% path.points.forEach((pt) => { %>
-        <li class="card"><h3><%= pt.title %></h3><p><%= pt.text %></p></li>
+    <div class="section-intro">
+      <p class="eyebrow eyebrow--dark">Ways to contribute</p>
+      <h2 id="partner-options-heading">How you can help</h2>
+    </div>
+    <ol class="option-list option-list--detail" aria-labelledby="partner-options-heading">
+      <% path.points.forEach((pt, index) => { %>
+        <li class="option-row" data-reveal>
+          <span class="option-row__number" aria-hidden="true"><%= String(index + 1).padStart(2, '0') %></span>
+          <div class="option-row__copy"><h3><%= pt.title %></h3><p><%= pt.text %></p></div>
+        </li>
       <% }) %>
-    </ul>
-    <p class="notice">Tell us what you’re interested in and the team will follow up about ways to give or partner.</p>
+    </ol>
+    <p class="involvement-contact">Tell us what you’re interested in and the team will follow up about ways to give or partner.</p>
   <% } %>
 </section>

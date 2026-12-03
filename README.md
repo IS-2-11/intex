@@ -159,6 +159,21 @@ Session Manager, from `/var/app/current`, with the running app's own settings (n
 PID=$(pgrep -f "node server.js" | head -1); NODE=$(command -v node); sudo xargs -0 -a /proc/$PID/environ sh -c 'exec env -i "$@" '"$NODE"' scripts/crm-sample.js status' _
 ```
 
+### Sample About-page profiles
+
+`scripts/sample-profiles.js` adds six fictional leadership and board profiles (Lani Wale, Peter Nasi, Ruth Bisi,
+Daniel Ramo, Anna Talo, Simon Kavo) as normal Team & Named Contacts rows, so staff can edit or delete them in
+Records & lists. A row whose portrait is `/assets/sample-portrait-N.webp` is shown on /about with a "Sample
+profile" label, and that is how `remove` finds them; give a row a real portrait (or none) and it stops being a
+sample. They are not public contacts. `npm run dev:local` already includes them; run it against production the
+same way as the CRM script above (swap the script name).
+
+```bash
+node scripts/sample-profiles.js status   # count the sample profiles
+node scripts/sample-profiles.js load     # add them; refuses if they are already there
+node scripts/sample-profiles.js remove   # delete them again
+```
+
 ## Field app (offline-first PWA at /field)
 
 Field staff record visits, numbers, GPS and photos on a phone with poor internet. It is plain

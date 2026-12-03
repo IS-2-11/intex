@@ -1,80 +1,104 @@
 <section class="hero hero--shore">
-  <%- include('../partials/shore-photo') %>
+  <%- include('../partials/home-sunrise') %>
   <div class="hero__inner">
-    <p class="eyebrow">Solomon Rise &amp; Care Association</p>
-    <h1>Empowering Solomon Islands communities</h1>
-    <p class="hero__lead">Investing in education, meeting basic needs, and creating opportunities to earn a livelihood.</p>
-    <div class="hero__actions">
-      <a class="btn" href="/get-involved">Get involved</a>
-      <a class="btn btn--ghost" href="/about">Learn more</a>
+    <h1>Solomon Rise &amp; Care Association</h1>
+    <p class="hero__lead">Uplift families in the Solomon Islands by bridging the gap between need and opportunity, with dignity, faith and self-reliance.</p>
+  </div>
+  <%- include('../partials/hero-edge') %>
+</section>
+
+<section class="impact-band" aria-labelledby="impact-heading">
+  <div class="impact-band__inner">
+    <div class="section-intro impact-band__intro">
+      <p class="eyebrow impact-band__eyebrow">Our work, measured</p>
+      <h2 id="impact-heading">Live community results</h2>
+      <p>Numbers below come only from staff-reviewed and approved field reports.</p>
+      <% if (metrics.asOfDate) { %>
+        <p class="impact-band__as-of">As of <%= metrics.asOfDate.toISOString().slice(0, 10) %> (UTC).</p>
+      <% } else { %>
+        <p class="impact-band__as-of">Awaiting first approved field report.</p>
+      <% } %>
+    </div>
+    <dl class="metrics metrics--public">
+      <div class="metric metric--public"><dt>People served</dt><dd><%= metrics.peopleServed.toLocaleString('en') %></dd></div>
+      <div class="metric metric--public"><dt>Approved field reports</dt><dd><%= metrics.approvedEntries.toLocaleString('en') %></dd></div>
+      <div class="metric metric--public"><dt>Active programs</dt><dd><%= metrics.activePrograms.toLocaleString('en') %></dd></div>
+    </dl>
+    <% if (publishedHome) { %>
+      <article class="published-note">
+        <div>
+          <p class="eyebrow">From the field</p>
+          <h3><%= publishedHome.title %></h3>
+        </div>
+        <p class="published-note__body"><%= publishedHome.body %></p>
+      </article>
+    <% } %>
+  </div>
+</section>
+
+<section class="work-section" aria-labelledby="work-heading">
+  <div class="wrap wrap--pillars">
+    <div class="section-intro">
+      <p class="eyebrow eyebrow--dark">Where effort grows into opportunity</p>
+      <h2 id="work-heading">Where we focus our work</h2>
+      <p>Through local partnerships, we help families build on the opportunities in their own communities.</p>
     </div>
   </div>
-</section>
-
-<section class="wrap wrap--impact" aria-labelledby="impact-heading">
-  <div class="section-intro">
-    <h2 id="impact-heading">Live community results</h2>
-    <p>
-      Numbers below come only from staff-reviewed and approved field reports.
-      <% if (metrics.asOfDate) { %>
-        <strong>As of <%= metrics.asOfDate.toISOString().slice(0, 10) %> (UTC).</strong>
-      <% } else { %>
-        <strong>Awaiting first approved field report.</strong>
-      <% } %>
-    </p>
-  </div>
-  <dl class="metrics">
-    <div class="card metric"><dt>People served</dt><dd><%= metrics.peopleServed.toLocaleString('en') %></dd></div>
-    <div class="card metric"><dt>Approved field reports</dt><dd><%= metrics.approvedEntries.toLocaleString('en') %></dd></div>
-    <div class="card metric"><dt>Active programs</dt><dd><%= metrics.activePrograms.toLocaleString('en') %></dd></div>
-  </dl>
-  <% if (publishedHome) { %>
-    <article class="card published-note">
-      <h3><%= publishedHome.title %></h3>
-      <p class="published-note__body"><%= publishedHome.body %></p>
-    </article>
-  <% } %>
-</section>
-
-<section class="wrap wrap--pillars" aria-labelledby="work-heading">
-  <div class="section-intro">
-    <h2 id="work-heading">Where we focus our work</h2>
-    <p>Through local partnerships, we help families build on the opportunities in their own communities.</p>
-  </div>
-  <ul class="grid grid--three card-list">
-    <li class="card pillar">
-      <span class="pillar__mark pillar__mark--study" aria-hidden="true"></span>
-      <h3>Education</h3>
-      <p>Support learning and help students build skills they can use close to home.</p>
-      <% const ed = metrics.byPillar.find((p) => p.slug === 'education'); if (ed) { %>
-        <p class="table-meta"><%= ed.peopleServed.toLocaleString('en') %> served · <%= ed.approvedEntries %> approved reports</p>
-      <% } %>
+  <ul class="pillars" aria-labelledby="work-heading">
+    <li class="pillar-row pillar-row--education">
+      <div class="pillar-row__background" aria-hidden="true"></div>
+      <div class="pillar-row__inner">
+        <div class="pillar-row__content">
+          <div class="pillar-row__title"><span class="pillar-row__index" aria-hidden="true">01</span><h3>Education</h3></div>
+          <p>Support learning and help students build skills they can use close to home.</p>
+          <% const ed = metrics.byPillar.find((p) => p.slug === 'education'); if (ed) { %>
+            <p class="table-meta"><%= ed.peopleServed.toLocaleString('en') %> served · <%= ed.approvedEntries %> approved reports</p>
+          <% } %>
+          <a class="btn btn--story" href="/stories/education">See stories</a>
+        </div>
+      </div>
     </li>
-    <li class="card pillar">
-      <span class="pillar__mark pillar__mark--water" aria-hidden="true"></span>
-      <h3>Basic needs</h3>
-      <p>Work with communities on essentials like clean water, sanitation and shelter.</p>
-      <% const bn = metrics.byPillar.find((p) => p.slug === 'basic-needs'); if (bn) { %>
-        <p class="table-meta"><%= bn.peopleServed.toLocaleString('en') %> served · <%= bn.approvedEntries %> approved reports</p>
-      <% } %>
+    <li class="pillar-row pillar-row--basic">
+      <div class="pillar-row__background" aria-hidden="true"></div>
+      <div class="pillar-row__inner">
+        <div class="pillar-row__content">
+          <div class="pillar-row__title"><span class="pillar-row__index" aria-hidden="true">02</span><h3>Basic needs</h3></div>
+          <p>Work with communities on essentials like clean water, sanitation and shelter.</p>
+          <% const bn = metrics.byPillar.find((p) => p.slug === 'basic-needs'); if (bn) { %>
+            <p class="table-meta"><%= bn.peopleServed.toLocaleString('en') %> served · <%= bn.approvedEntries %> approved reports</p>
+          <% } %>
+          <a class="btn btn--story" href="/stories/basic-needs">See stories</a>
+        </div>
+      </div>
     </li>
-    <li class="card pillar">
-      <span class="pillar__mark pillar__mark--work" aria-hidden="true"></span>
-      <h3>Jobs</h3>
-      <p>Help people earn a living, from a first job to the skills to grow a small business.</p>
-      <% const jb = metrics.byPillar.find((p) => p.slug === 'jobs'); if (jb) { %>
-        <p class="table-meta"><%= jb.peopleServed.toLocaleString('en') %> served · <%= jb.approvedEntries %> approved reports</p>
-      <% } %>
+    <li class="pillar-row pillar-row--jobs">
+      <div class="pillar-row__background" aria-hidden="true"></div>
+      <div class="pillar-row__inner">
+        <div class="pillar-row__content">
+          <div class="pillar-row__title"><span class="pillar-row__index" aria-hidden="true">03</span><h3>Jobs</h3></div>
+          <p>Help people earn a living, from a first job to the skills to grow a small business.</p>
+          <% const jb = metrics.byPillar.find((p) => p.slug === 'jobs'); if (jb) { %>
+            <p class="table-meta"><%= jb.peopleServed.toLocaleString('en') %> served · <%= jb.approvedEntries %> approved reports</p>
+          <% } %>
+          <a class="btn btn--story" href="/stories/jobs">See stories</a>
+        </div>
+      </div>
     </li>
   </ul>
 </section>
 
-<section class="partner-band">
+<section class="partner-band" aria-labelledby="partner-heading">
   <div class="wrap partner-band__inner">
-    <div>
-      <h2>Work with Solomon Rise</h2>
-      <p>Explore ways to contribute as a donor, university or business partner.</p>
+    <div class="partner-band__copy">
+      <p class="eyebrow partner-band__eyebrow">Join the work</p>
+      <h2 id="partner-heading">Work with Solomon Rise</h2>
+      <p>Choose a path for donors, universities or businesses to support community-led opportunities.</p>
+      <ul class="partner-paths">
+        <li><a href="/get-involved/donors">For donors</a></li>
+        <li><a href="/get-involved/universities">For universities</a></li>
+        <li><a href="/get-involved/businesses">For businesses</a></li>
+      </ul>
     </div>
-    <a class="btn" href="/get-involved">Explore partnerships</a>
+    <a class="btn" href="/get-involved">Explore partnership options <span aria-hidden="true">→</span></a>
   </div>
 </section>

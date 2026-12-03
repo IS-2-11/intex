@@ -1,0 +1,38 @@
+<section class="stories-hero stories-hero--<%= pillar.slug %>">
+  <div class="page-hero__inner">
+    <h1><%= pillar.label %> stories</h1>
+    <p class="page-hero__lead"><%= pillar.description %></p>
+  </div>
+  <%- include('../partials/hero-edge') %>
+</section>
+
+<section class="wrap story-archive" aria-labelledby="stories-heading">
+  <div class="section-intro">
+    <p class="eyebrow eyebrow--dark">From the field</p>
+    <h2 id="stories-heading">Stories from <%= pillar.label %></h2>
+    <p>Published stories are shared after review. Stories linked to withdrawn consent are hidden from this page.</p>
+  </div>
+
+  <% if (stories.length) { %>
+    <ol class="story-list">
+      <% stories.forEach((story) => { %>
+        <li>
+          <article class="story-entry">
+            <p class="story-entry__meta"><%= story.program_name %> · <%= new Date(story.published_at).toLocaleDateString('en', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }) %></p>
+            <h3><%= story.story_title %></h3>
+            <p class="story-entry__body"><%= story.body %></p>
+          </article>
+        </li>
+      <% }) %>
+    </ol>
+  <% } else { %>
+    <p class="story-empty">There are no public stories in this focus area yet. Please check back as reviewed stories are shared.</p>
+  <% } %>
+
+  <nav class="story-switcher" aria-label="Explore stories from another focus area">
+    <span>Explore another focus area</span>
+    <a href="/stories/education">Education</a>
+    <a href="/stories/basic-needs">Basic needs</a>
+    <a href="/stories/jobs">Jobs</a>
+  </nav>
+</section>

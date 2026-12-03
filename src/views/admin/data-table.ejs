@@ -39,6 +39,20 @@
           <% } %>
         </div>
       <% }) %>
+      <% if (def.consentLinks) {
+        const submitted = formValues ? [].concat(formValues[def.consentLinks.name] ?? []).map(Number) : null;
+        const linked = submitted ?? (editRow ? (consentLinks[editRow[def.pk]] || []) : []);
+      %>
+        <fieldset class="field">
+          <legend><%= def.consentLinks.label %></legend>
+          <% if (!consentOptions.length) { %>
+            <p class="table-meta">No consent records yet. <a href="/admin/consent">Record consent first</a>.</p>
+          <% } %>
+          <% consentOptions.forEach((c) => { %>
+            <label class="check-inline"><input type="checkbox" name="<%= def.consentLinks.name %>" value="<%= c.consent_id %>"<%- linked.includes(c.consent_id) ? ' checked' : '' %>> <%= c.person_first %> <%= c.person_last %> (<%= c.consent_method %>, <%= new Date(c.consented_at).toISOString().slice(0, 10) %>)<%= c.withdrawn_at ? ' (withdrawn)' : '' %></label>
+          <% }) %>
+        </fieldset>
+      <% } %>
       <div class="user-actions">
         <button class="btn" type="submit"><%= editRow ? 'Save changes' : 'Create record' %></button>
         <% if (editRow) { %><a class="btn btn--ghost" href="/admin/data/<%= tableName %>">Cancel edit</a><% } %>
@@ -52,6 +66,7 @@
         <tr>
           <th scope="col">ID</th>
           <% def.fields.slice(0, 5).forEach((f) => { %><th scope="col"><%= f.label %></th><% }) %>
+          <% if (def.consentLinks) { %><th scope="col">Linked consents</th><% } %>
           <% if (canWrite) { %><th scope="col">Actions</th><% } %>
         </tr>
       </thead>
@@ -62,6 +77,7 @@
             <% def.fields.slice(0, 5).forEach((f) => { %>
               <td><%= String(r[f.name] ?? '').slice(0, 80) %></td>
             <% }) %>
+            <% if (def.consentLinks) { %><td><%= (consentLinks[id] || []).length %></td><% } %>
             <% if (canWrite) { %>
               <td>
                 <div class="user-actions">
@@ -75,7 +91,7 @@
             <% } %>
           </tr>
         <% }) %>
-        <% if (!rows.length) { %><tr><td colspan="<%= 2 + Math.min(5, def.fields.length) %>">No records yet.</td></tr><% } %>
+        <% if (!rows.length) { %><tr><td colspan="<%= 2 + Math.min(5, def.fields.length) + (def.consentLinks ? 1 : 0) %>">No records yet.</td></tr><% } %>
       </tbody>
     </table>
   </div>

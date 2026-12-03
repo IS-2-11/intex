@@ -78,7 +78,9 @@ test("W-08 / P-02: cookie notice and accessibility page", async () => {
   const home1 = await agent.get("/");
   assert.equal(home1.status, 200);
   assert.match(home1.text, /Cookie notice/);
-  assert.match(home1.text, /\/assets\/waterfront\.webp/);
+  const [header] = home1.text.split("</header>", 1);
+  assert.ok(header.includes('<a href="/contact">Contact</a>'));
+  assert.match(home1.text, /\/assets\/nusa-tupe-sunrise\.jpg/);
 
   const ack = await agent.post("/preferences/cookie-notice").type("form").send({ next: "/about" });
   assert.equal(ack.status, 303);
@@ -86,7 +88,7 @@ test("W-08 / P-02: cookie notice and accessibility page", async () => {
 
   const home2 = await agent.get("/");
   assert.doesNotMatch(home2.text, /Cookie notice/);
-  assert.match(home2.text, /\/assets\/waterfront\.webp/);
+  assert.match(home2.text, /\/assets\/nusa-tupe-sunrise\.jpg/);
   assert.doesNotMatch(home2.text, /Data saver/);
 
   const gone = await agent.post("/preferences/data-saver").type("form").send({ mode: "on" });
@@ -139,6 +141,7 @@ test("W-02 / P-05: public home shows ONLY approved metrics with as-of date; staf
 test("W-03: public contacts, About details and published partners", async () => {
   const emptyContact = await request(ctx.app).get("/contact");
   assert.equal(emptyContact.status, 200);
+  assert.ok(emptyContact.text.includes('<a href="/contact" aria-current="page">Contact</a>'));
   assert.match(emptyContact.text, /Named contact details are pending confirmation/);
   assert.ok(emptyContact.text.includes("mailto:solomonriseandcare@gmail.com"));
   const orgType = await ctx.db("org_type").first("org_type_id");
@@ -178,7 +181,9 @@ test("W-03: public contacts, About details and published partners", async () => 
   assert.equal(portrait.status, 200);
   assert.equal(portrait.headers["content-type"], "image/webp");
   assert.match(about.text, /Board of directors/);
+  // The board has no rows here, so it says profiles are coming; nothing is labelled as a sample.
   assert.match(about.text, /Profiles will be added once the association confirms the current roster/);
+  assert.doesNotMatch(about.text, /Sample profile|Fictional names/);
   assert.match(about.text, /Public Example Partner/);
   assert.doesNotMatch(about.text, /Private Example Organization|Hidden Staff/);
 });
