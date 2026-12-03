@@ -1,7 +1,6 @@
-<section class="page-hero page-hero--shore">
-  <%- include('../partials/shore-photo') %>
+<section class="page-hero page-hero--shore<%= path ? ' page-hero--compact' : '' %>">
+  <%- include('../partials/involved-background') %>
   <div class="page-hero__inner">
-    <% if (path) { %><a class="hero__back" href="/get-involved">Get involved</a><% } %>
     <h1><%= heading %></h1>
     <p class="page-hero__lead"><%= intro %></p>
     <% if (path) { %>

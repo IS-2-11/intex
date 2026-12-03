@@ -1,0 +1,10 @@
+<%# Data Saver skips the user-provided hero photo. %>
+<% if (typeof dataSaver !== 'undefined' && dataSaver) { %>
+  <div class="shore-photo shore-photo--saved" aria-hidden="true"></div>
+<% } else { %>
+  <picture class="shore-photo involved-background" aria-hidden="true">
+    <source media="(prefers-reduced-data: reduce)" srcset="/assets/get-involved-hero-small.jpg">
+    <source media="(max-width: 620px)" srcset="/assets/get-involved-hero-small.jpg">
+    <img src="/assets/get-involved-hero.jpg" alt="" width="1920" height="1440" fetchpriority="high">
+  </picture>
+<% } %>
