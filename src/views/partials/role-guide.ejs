@@ -12,8 +12,11 @@
     ['Field staff', 'field app', 'Record visits, people served and business numbers with GPS and photos (works offline), and fix reports the office sent back.', 'Open the CRM.'],
   ];
 %>
+<%# Folded away behind a button (a <details> element, no script needed) so it doesn't crowd the page. -%>
+<details class="role-guide-toggle">
+<summary class="btn btn--small btn--outline">What each role can do</summary>
 <section class="role-guide" aria-labelledby="role-guide-heading">
-  <h2 id="role-guide-heading">What each role can do</h2>
+  <h2 id="role-guide-heading" class="hp">What each role can do</h2>
   <ul class="role-guide__list">
     <% roleGuide.forEach(([name, home, can, cannot]) => { %>
       <li>
@@ -23,5 +26,6 @@
       </li>
     <% }) %>
   </ul>
-  <p class="table-meta">Only administrators and editors can publish to the public website. Every change is written to the activity log.</p>
+  <p class="table-meta">Only Administrators and Staff can publish to the public website, and changes made in the Site editor also need a second administrator's approval. Every change is written to the activity log.</p>
 </section>
+</details>
