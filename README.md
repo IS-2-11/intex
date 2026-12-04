@@ -341,5 +341,6 @@ A few files can't hold comments or aren't ours, so they are explained here inste
 | `.env.example` | Template for local settings (see "Settings" above). The real `.env` is never committed. |
 | `db/certs/rds-us-east-2-bundle.pem` | Amazon's public certificate bundle, used to verify the encrypted database connection. |
 | `public/assets/*`, `brand/*`, `src/field/static/*.png` | Images, fonts and logos (not code). |
+| `public/vendor/leaflet-1.9.4/` | Leaflet 1.9.4, the open-source map library behind the public impact map (`public/js/impact-map.js`). Third-party code kept unchanged with its own licence (`LICENSE.txt`), so we don't add comments to it. |
 | `node_modules/` | Downloaded packages (not in the zip; `npm ci` recreates it). |
 
