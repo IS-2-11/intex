@@ -178,6 +178,32 @@ node scripts/sample-profiles.js load     # add them; refuses if they are already
 node scripts/sample-profiles.js remove   # delete them again
 ```
 
+### Presentation sample (stories, businesses, financial reports)
+
+`scripts/presentation-sample.js` (same `status` / `load` / `remove` commands) fills the public site for a client
+demo with real database rows, all invented and clearly marked:
+
+- 4 branded sample businesses (Buala Gold Coconut Oil, Gizo Timberworks, Honiara Stitch Studio, Noro Sun-Dried
+  Fish) with approved monthly reports. Logos are `public/assets/businesses/<slug>.svg`; the description holds a
+  tagline line, the story and a "Products:" line. Other "[Sample]"/"[Demo]" businesses are hidden while it is
+  loaded, and `remove` publishes them again.
+- 6 published stories (two per pillar), each with a fictional "(sample)" consent and a free Unsplash stock photo
+  (`scripts/sample-photos/`, credits in `CREDITS.md`). Photos are uploaded to the photo storage (S3 on AWS) and
+  only shown through the `photo_publishable` view, like field photos.
+- Yearly spending for 2025 and 2026 (USD) for the financial reports dashboard. `load` refuses if real spending
+  already exists for those years.
+- 4 fictional named contacts for the Contact page (`name.sample@example.org` emails; staff group, so not on About).
+- The six fictional About-page profiles (`scripts/sample-profiles.js`) if they are not there yet.
+
+Run `status` first. On the live site, run it on the Beanstalk server like the CRM script above (swap the script
+name), after the code that contains it is deployed.
+
+```bash
+node scripts/presentation-sample.js status   # count what is there
+node scripts/presentation-sample.js load     # add everything; refuses if it is already loaded
+node scripts/presentation-sample.js remove   # undo everything (profiles: scripts/sample-profiles.js remove)
+```
+
 ## Field app (offline-first PWA at /field)
 
 Field staff record visits, numbers, GPS and photos on a phone with poor internet. It is plain

@@ -1,40 +1,65 @@
 <%#
-  Public Contact page (GET /contact). Lists team members flagged is_public_contact in the
-  team_member table, so staff can change who appears from Records & lists without a code change.
+  Public Contact page (GET /contact). The inquiry form comes first (partials/inquiry-form.ejs; it
+  posts to /inquire), then the team members flagged is_public_contact in the team_member table (staff
+  change who appears from Records & lists without a code change), then the general inbox.
   A photo is only shown if its path matches our own /assets folder (the regex check below), so a
-  bad database value can't load an outside image.
+  bad database value can't load an outside image. data-reveal sections fade in on scroll
+  (public/js/home-effects.js), like the other public pages.
 -%>
-<section class="wrap wrap--narrow">
-  <h1>Contact Solomon Rise</h1>
-  <p class="lead">Get in touch with Solomon Rise &amp; Care Association in Honiara, Solomon Islands.</p>
+<section class="page-hero page-hero--shore page-hero--compact contact-hero">
+  <%- include('../partials/shore-photo') %>
+  <div class="page-hero__inner">
+    <h1>Contact Solomon Rise</h1>
+    <p class="page-hero__lead">Get in touch with Solomon Rise &amp; Care Association in Honiara, Solomon Islands.</p>
+  </div>
+  <%- include('../partials/hero-edge') %>
+</section>
 
-  <h2>Named contacts</h2>
-  <% if (contacts.length) { %>
-    <ul class="grid grid--three card-list">
-      <% contacts.forEach((c) => { %>
-        <li class="card">
-          <% if (/^\/assets\/[a-z0-9_-]+\.(webp|jpe?g|png)$/i.test(c.photo_path)) { %>
-            <img class="contact-portrait" src="<%= c.photo_path %>" alt="" width="96" height="96" loading="lazy">
-          <% } %>
-          <h3><%= c.first_name %> <%= c.last_name %></h3>
-          <p class="table-meta"><%= c.role_title %></p>
-          <% if (c.contact_topics) { %><p><%= c.contact_topics %></p><% } %>
-          <p><a href="mailto:<%= c.public_email %>"><%= c.public_email %></a></p>
-        </li>
-      <% }) %>
-    </ul>
+<section class="wrap wrap--form contact-inquiry" aria-labelledby="inquiry-heading">
+  <div class="section-intro">
+    <p class="eyebrow eyebrow--dark">Send us an inquiry</p>
+    <h2 id="inquiry-heading">How can we help?</h2>
+    <p>Questions about giving, university partnerships, business support or volunteering? Send us a note and our team will follow up within 5 business days.</p>
+  </div>
+  <% if (form) { %>
+    <%- include('../partials/inquiry-form', { ...form, formClass: 'form contact-form' }) %>
   <% } else { %>
-    <p>Named contact details are pending confirmation. In the meantime, our general inbox and inquiry form can help you reach the right person.</p>
-  <% } %>
-
-  <section class="card contact-cta">
-    <h2>General inquiries</h2>
-    <p>Email <a href="mailto:solomonriseandcare@gmail.com">solomonriseandcare@gmail.com</a>.</p>
-  </section>
-
-  <section class="card contact-cta">
-    <h2>Online inquiry form</h2>
-    <p>Questions about funding programs, university partnerships, business support, or volunteering? Use our inquiry form and our team will follow up within 5 business days.</p>
     <p><a class="btn" href="/inquire?type=other&amp;from=/contact">Open inquiry form</a></p>
-  </section>
+  <% } %>
+</section>
+
+<section class="contact-people" aria-labelledby="contacts-heading">
+  <div class="wrap">
+    <div class="section-intro" data-reveal>
+      <p class="eyebrow eyebrow--dark">Talk to a person</p>
+      <h2 id="contacts-heading">Named contacts</h2>
+    </div>
+    <% if (contacts.length) { %>
+      <ul class="contact-list">
+        <% contacts.forEach((c) => { %>
+          <li class="contact-row" data-reveal>
+            <% if (/^\/assets\/[a-z0-9_-]+\.(webp|jpe?g|png)$/i.test(c.photo_path)) { %>
+              <img class="contact-portrait" src="<%= c.photo_path %>" alt="" width="96" height="96" loading="lazy">
+            <% } else { %>
+              <span class="contact-portrait contact-portrait--monogram" aria-hidden="true"><%= `${c.first_name.charAt(0)}${c.last_name.charAt(0)}` %></span>
+            <% } %>
+            <div>
+              <h3><%= c.first_name %> <%= c.last_name %></h3>
+              <p class="table-meta"><%= c.role_title %><% if (/\.sample@example\.org$/i.test(c.public_email)) { %> · <span class="sample-tag">Sample</span><% } %></p>
+              <% if (c.contact_topics) { %><p><%= c.contact_topics %></p><% } %>
+              <p><a href="mailto:<%= c.public_email %>"><%= c.public_email %></a></p>
+            </div>
+          </li>
+        <% }) %>
+      </ul>
+    <% } else { %>
+      <p data-reveal>Named contact details are pending confirmation. In the meantime, our general inbox and the inquiry form above can help you reach the right person.</p>
+    <% } %>
+  </div>
+</section>
+
+<section class="wrap contact-general" aria-labelledby="general-heading" data-reveal>
+  <p class="eyebrow eyebrow--dark">Email us</p>
+  <h2 id="general-heading">General inquiries</h2>
+  <p>Email <a href="mailto:solomonriseandcare@gmail.com">solomonriseandcare@gmail.com</a>. Prefer a full page form? <a href="/inquire?type=other&amp;from=/contact">Open the inquiry form</a>.</p>
 </section>

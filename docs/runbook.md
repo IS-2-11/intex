@@ -157,6 +157,7 @@ real use. **Get the AWS account owner's OK before loading or removing anything o
 | `scripts/field-sample.js` | 6 programs and 22 field entries | "(sample)", "[Sample]", ids starting `5a5a5a5a-0000-4000-8000-` |
 | `scripts/crm-sample.js` | Organizations, contacts, inquiries, notes | `name+sample@example.com` emails |
 | `scripts/sample-profiles.js` | 6 fictional About-page profiles | `/assets/sample-portrait-N.webp` photos |
+| `scripts/presentation-sample.js` | 4 branded businesses, 6 stories with stock photos and consents, 2025-2026 spending (and the profiles above if missing) | "[Sample]" descriptions, ids starting `5b5b5b5b-0000-4000-8000-`, photo ids starting `presentation-sample-`, "(sample)" consent names |
 
 Each script takes `status`, `load` or `remove`, and `remove` only touches marked rows. Always run
 `status` first. On the live site, run them on the Beanstalk server through Session Manager from

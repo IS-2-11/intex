@@ -2,12 +2,13 @@
   Site header and top navigation, included by layouts/main.ejs.
   - Staff pages (staffLayout) get a dedicated Staff Portal topbar (clicks stay in /admin, plus a
     "Public website" link that opens in a new tab and Sign out); the side menu does the rest.
-  - Public pages show the main menu with Home / Get involved dropdowns (opened by
+  - Public pages show the main menu with Home / Get involved / Our businesses dropdowns (opened by
     public/js/nav-dropdowns.js: hover opens them with a mouse, and the first tap or Enter opens them
     on touch and keyboard. Without JavaScript the parent links still work).
   - isCurrent() marks the current page with aria-current="page" for screen readers and styling.
   - Sign out is a POST form with a CSRF token, not a link, so another site can't log staff out.
 -%>
+<% const businessLinks = locals.navBusinesses || []; %>
 <% const isCurrent = (href) => currentPath === href || (href !== '/' && currentPath.startsWith(href + '/')); %>
 <header class="site-header<%= staffLayout ? ' site-header--staff' : '' %>">
   <div class="site-header__inner">
@@ -44,7 +45,6 @@
               <li><a href="/stories/basic-needs"<%- isCurrent('/stories/basic-needs') ? ' aria-current="page"' : '' %>>Basic needs stories</a></li>
               <li><a href="/stories/jobs"<%- isCurrent('/stories/jobs') ? ' aria-current="page"' : '' %>>Jobs stories</a></li>
               <li><a href="/impact"<%- isCurrent('/impact') ? ' aria-current="page"' : '' %>>Impact map</a></li>
-              <li><a href="/businesses"<%- isCurrent('/businesses') ? ' aria-current="page"' : '' %>>Our businesses</a></li>
             </ul>
           </li>
           <li class="nav-dropdown" data-nav-dropdown="involved">
@@ -55,6 +55,19 @@
               <li><a href="/get-involved/businesses"<%- isCurrent('/get-involved/businesses') ? ' aria-current="page"' : '' %>>Businesses</a></li>
             </ul>
           </li>
+          <%# The parent link goes to the overview; the dropdown lists only the individual business pages. -%>
+          <% if (businessLinks.length) { %>
+          <li class="nav-dropdown" data-nav-dropdown="businesses">
+            <a class="nav-dropdown__link" href="/businesses"<%- isCurrent('/businesses') ? ' aria-current="page"' : '' %>>Our businesses<span class="nav-dropdown__chevron" aria-hidden="true"></span></a>
+            <ul class="nav-dropdown__menu" id="nav-businesses-menu" hidden>
+              <% businessLinks.forEach((b) => { %>
+                <li><a href="/businesses/<%= b.slug %>"<%- isCurrent('/businesses/' + b.slug) ? ' aria-current="page"' : '' %>><%= b.name %></a></li>
+              <% }) %>
+            </ul>
+          </li>
+          <% } else { %>
+          <li><a href="/businesses"<%- isCurrent('/businesses') ? ' aria-current="page"' : '' %>>Our businesses</a></li>
+          <% } %>
           <li><a href="/about"<%- isCurrent('/about') ? ' aria-current="page"' : '' %>>About</a></li>
           <li><a href="/contact"<%- isCurrent('/contact') ? ' aria-current="page"' : '' %>>Contact</a></li>
           <%# Signed-in staff browsing the public site get a shortcut back to their workspace. -%>
@@ -81,6 +94,7 @@
                   <li><a href="/stories/education"<%- isCurrent('/stories/education') ? ' aria-current="page"' : '' %>>Education stories</a></li>
                   <li><a href="/stories/basic-needs"<%- isCurrent('/stories/basic-needs') ? ' aria-current="page"' : '' %>>Basic needs stories</a></li>
                   <li><a href="/stories/jobs"<%- isCurrent('/stories/jobs') ? ' aria-current="page"' : '' %>>Jobs stories</a></li>
+                  <li><a href="/impact"<%- isCurrent('/impact') ? ' aria-current="page"' : '' %>>Impact map</a></li>
                 </ul>
               </details>
             </li>
@@ -100,6 +114,17 @@
                     </details>
                   </li>
                   <li><a href="/get-involved/businesses"<%- isCurrent('/get-involved/businesses') ? ' aria-current="page"' : '' %>>Businesses</a></li>
+                </ul>
+              </details>
+            </li>
+            <li>
+              <details class="site-menu__section" name="site-menu-section">
+                <summary>Our Businesses</summary>
+                <ul class="site-menu__links site-menu__subpages">
+                  <li><a href="/businesses"<%- currentPath === '/businesses' ? ' aria-current="page"' : '' %>>Our Businesses overview</a></li>
+                  <% businessLinks.forEach((b) => { %>
+                    <li><a href="/businesses/<%= b.slug %>"<%- isCurrent('/businesses/' + b.slug) ? ' aria-current="page"' : '' %>><%= b.name %></a></li>
+                  <% }) %>
                 </ul>
               </details>
             </li>

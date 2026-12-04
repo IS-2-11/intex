@@ -1,0 +1,9 @@
+<%#
+  A business's logo (public/assets/businesses/<slug>.svg, found by src/services/publicImpact.js), or a
+  monogram of its initials when there is no logo file. Decorative: the name is always next to it.
+-%>
+<% if (b.logo) { %>
+  <img class="business-logo<%= locals.large ? ' business-logo--large' : '' %>" src="<%= b.logo %>" alt="" width="96" height="96" loading="lazy">
+<% } else { %>
+  <span class="business-logo business-logo--monogram<%= locals.large ? ' business-logo--large' : '' %>" aria-hidden="true"><%= b.program_name.replace(/\(.*?\)/g, '').trim().split(/\s+/).slice(0, 2).map((w) => w.charAt(0)).join('').toUpperCase() %></span>
+<% } %>

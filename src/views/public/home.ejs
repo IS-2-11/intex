@@ -99,6 +99,38 @@
   </ul>
 </section>
 
+<%# Impact map preview: only the interactive map. The places are listed in a hidden list that
+    public/js/impact-map.js reads for marker positions and popups; the full accessible list, totals
+    and photos stay on /impact. Without JavaScript the map stays hidden and the button still works. -%>
+<% if (places.length) { %>
+<link rel="stylesheet" href="/vendor/leaflet-1.9.4/leaflet.css">
+<link rel="stylesheet" href="/css/impact.css?v=impact-3">
+<script src="/vendor/leaflet-1.9.4/leaflet.js" defer></script>
+<script src="/js/impact-map.js?v=impact-1" defer></script>
+<section class="home-map" aria-labelledby="home-map-heading">
+  <div class="wrap">
+    <div class="section-intro home-map__intro" data-reveal>
+      <p class="eyebrow eyebrow--dark">Where the work happens</p>
+      <h2 id="home-map-heading">Impact map</h2>
+      <p>Every point is a group of field reports our staff have reviewed and approved.</p>
+    </div>
+    <div id="impact-map" class="impact-map home-map__map" role="region" aria-label="Map of places with reviewed field work" hidden></div>
+    <ol class="home-map__places" hidden>
+      <% places.forEach((place) => { %>
+        <li class="impact-place" data-lat="<%= place.lat %>" data-lng="<%= place.lng %>">
+          <article>
+            <p class="impact-place__meta"><%= place.pillarName %><%= place.programType === 'business' ? ' · Business' : '' %></p>
+            <h3 class="impact-place__title"><%= place.programName %></h3>
+            <p class="impact-place__where"><%= place.placeLabel %></p>
+          </article>
+        </li>
+      <% }) %>
+    </ol>
+    <a class="btn btn--outline home-map__more" href="/impact">See more on the impact map <span aria-hidden="true">→</span></a>
+  </div>
+</section>
+<% } %>
+
 <section class="partner-band" aria-labelledby="partner-heading">
   <div class="wrap partner-band__inner">
     <div class="partner-band__copy">

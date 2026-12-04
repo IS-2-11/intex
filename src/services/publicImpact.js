@@ -162,6 +162,37 @@ function summarizePlaces(places) {
 
 // Published businesses with a unique slug. Ordered by program_id so a duplicate name always gets
 // the same "-<id>" suffix.
+// Business logos are static files named after the business's slug: public/assets/businesses/<slug>.svg
+// (or .webp/.png). The folder is read once; a business without a file gets a monogram instead.
+const path = require("node:path");
+const fs = require("node:fs");
+const LOGO_DIR = path.join(__dirname, "..", "..", "public", "assets", "businesses");
+let logoFiles = null;
+function businessLogo(slug) {
+  if (!logoFiles) {
+    try { logoFiles = fs.readdirSync(LOGO_DIR); } catch { logoFiles = []; }
+  }
+  const file = ["svg", "webp", "png"].map((ext) => `${slug}.${ext}`).find((f) => logoFiles.includes(f));
+  return file ? `/assets/businesses/${file}` : null;
+}
+
+// Splits a business description into what the public pages show. Staff write it as plain text:
+//   an optional "[Sample]" / "[Demo]" marker, a one-line tagline, a blank line, the story
+//   paragraphs, and an optional last paragraph "Products: a, b, c".
+// A description that is one paragraph has no tagline; it is shown as the summary.
+function describeBusiness(description) {
+  let text = String(description || "").trim();
+  const sample = /^\[(sample|demo)\]\s*/i.test(text);
+  text = text.replace(/^\[(sample|demo)\]\s*/i, "");
+  const paragraphs = text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  let products = [];
+  if (paragraphs.length && /^products:/i.test(paragraphs[paragraphs.length - 1])) {
+    products = paragraphs.pop().replace(/^products:\s*/i, "").replace(/\.$/, "").split(/,\s*/).filter(Boolean);
+  }
+  const tagline = paragraphs.length > 1 ? paragraphs.shift() : null;
+  return { isSample: sample, tagline, summary: paragraphs[0] || "", paragraphs, products, publicDescription: [tagline, ...paragraphs].filter(Boolean).join(" ") };
+}
+
 async function listPublishedBusinesses(db) {
   const rows = await db("program as pr")
     .join("pillar as p", "p.pillar_id", "pr.pillar_id")
@@ -186,7 +217,7 @@ async function listPublishedBusinesses(db) {
     let slug = slugify(r.program_name);
     if (used.has(slug)) slug = `${slug}-${r.program_id}`;
     used.add(slug);
-    return { ...r, slug };
+    return { ...r, slug, ...describeBusiness(r.description), logo: businessLogo(slug) };
   });
 }
 
@@ -277,6 +308,7 @@ module.exports = {
   getImpactPlaces,
   summarizePlaces,
   listPublishedBusinesses,
+  describeBusiness,
   getBusinessesWithProgress,
   getBusinessBySlug,
   buildProgress,

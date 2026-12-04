@@ -13,16 +13,16 @@
   const profilesForGroup = (group) => currentTeamMembers.filter((member) => member.member_group === group);
 %>
 
-<section class="hero hero--shore about-hero" aria-labelledby="about-heading">
-  <div class="hero__inner">
+<section class="page-hero page-hero--shore page-hero--compact about-hero" aria-labelledby="about-heading">
+  <%- include('../partials/shore-photo') %>
+  <div class="page-hero__inner">
     <h1 id="about-heading">About us</h1>
     <% if (publishedAbout) { %>
-      <p class="hero__lead"><%= publishedAbout.title %></p>
+      <p class="page-hero__lead"><%= publishedAbout.title %></p>
     <% } else { %>
-      <p class="hero__lead">Solomon Rise &amp; Care Association partners with local communities to expand opportunities, strengthen families and build lasting self-reliance across the Solomon Islands.</p>
+      <p class="page-hero__lead">Solomon Rise &amp; Care Association partners with local communities to expand opportunities, strengthen families and build lasting self-reliance across the Solomon Islands.</p>
     <% } %>
   </div>
-  <%- include('../partials/shore-photo') %>
   <%- include('../partials/hero-edge') %>
 </section>
 

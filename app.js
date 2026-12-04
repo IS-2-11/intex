@@ -15,6 +15,7 @@ const { createRateLimiter } = require("./src/middleware/rateLimit");
 const { notFound, errorHandler } = require("./src/middleware/errors");
 const { createHealthRouter } = require("./src/routes/health");
 const { createPublicRouter } = require("./src/routes/public");
+const { listPublishedBusinesses } = require("./src/services/publicImpact");
 const { createInquiryRouter } = require("./src/routes/inquiry");
 const { createSession, loadUser, staffCsrf, requireRole } = require("./src/middleware/auth");
 const { readPreferences, createPreferencesRouter } = require("./src/middleware/preferences");
@@ -120,6 +121,7 @@ function createApp({
     res.locals.description = "Solomon Rise & Care Association";
     res.locals.pageClass = "";
     res.locals.user = null; // set by loadUser when a staff member is signed in
+    res.locals.navBusinesses = []; // filled for public pages just before the public router
     next();
   });
 
@@ -151,7 +153,19 @@ function createApp({
   app.use("/admin", createConsentAdminRouter({ db, csrf: staffCsrfInstance }));
   app.use("/admin", createDataEditorRouter({ db, csrf: staffCsrfInstance }));
 
-  app.use("/", createPublicRouter({ db }));
+  // The public header's "Our businesses" dropdown lists every published business, so public pages
+  // load that short list (names and slugs only). Staff, field and API requests skip the query.
+  app.use(async (req, res, next) => {
+    res.locals.navBusinesses = [];
+    if (req.method !== "GET" || /^\/(admin|field|photos|api)(\/|$)/.test(req.path)) return next();
+    try {
+      res.locals.navBusinesses = (await listPublishedBusinesses(db)).map((b) => ({ name: b.program_name, slug: b.slug }));
+    } catch {
+      /* the menu just shows the overview link */
+    }
+    next();
+  });
+  app.use("/", createPublicRouter({ db, csrf }));
   app.use("/photos", createPublicPhotoRouter({ db, storage: photoStorage }));
   app.use("/inquire", createInquiryRouter({ db, config, csrf, limiter, now, mailer, triage }));
   app.use("/field", createFieldRouter({ db, config, storage: photoStorage, geocoder, ...fieldGuards, now }));

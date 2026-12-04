@@ -29,6 +29,11 @@
 .impact-place__photo { display: block; width: 100%; max-height: 12rem; object-fit: cover; margin: .2rem 0 .6rem; border-radius: .5rem; }
 .impact-popup article { padding: 0; border: 0; }
 
+/* ---- Home page map preview ---- */
+.home-map { padding-block: clamp(2.6rem, 6vw, 4.2rem); background: var(--paper, #fff); }
+.home-map__map { height: clamp(18rem, 52vh, 30rem); margin: 1.2rem 0 1.4rem; }
+.home-map__more { display: inline-flex; gap: .4rem; }
+
 /* ---- Our businesses ---- */
 .business-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 1.25rem; padding: 0; list-style: none; }
 .business-card { display: flex; flex-direction: column; gap: .2rem; padding: 1.25rem; border-radius: var(--radius); background: var(--paper); border: 1px solid var(--line); }
@@ -58,4 +63,16 @@
 .business-history th, .business-history td { padding: .6rem .8rem; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
 .business-history th[scope="row"], .business-history thead th:first-child { text-align: left; }
 .business-history tbody tr:last-child > * { border-bottom: 0; }
+.business-card__head { display: flex; gap: .9rem; align-items: center; margin-bottom: .5rem; }
+.business-card__head h3 { margin: 0; }
+.business-card__tagline { margin: .15rem 0 0; color: var(--teal); font-weight: 700; font-size: .95rem; }
+.business-logo { flex: none; display: block; width: 4.5rem; height: 4.5rem; border-radius: 1rem; background: #fff; box-shadow: 0 2px 10px #082e4720; }
+.business-logo--large { width: clamp(5.5rem, 12vw, 8rem); height: clamp(5.5rem, 12vw, 8rem); border-radius: 1.4rem; }
+.business-logo--monogram { display: grid; place-items: center; background: var(--navy); color: #fff; font: 700 1.4rem/1 var(--serif); }
+.sample-tag { display: inline-block; padding: .05rem .45rem; border-radius: 999px; background: var(--mist); color: var(--muted); font-size: .8rem; font-weight: 700; letter-spacing: .03em; }
+.sample-tag--light { background: #ffffff26; color: #e7f6fa; }
+.business-hero__inner { display: flex; gap: clamp(1rem, 3vw, 2rem); align-items: center; }
+.business-hero__meta { margin: .6rem 0 0; color: #cfe6ee; }
+.business-products { display: flex; flex-wrap: wrap; gap: .5rem; padding: 0; list-style: none; }
+.business-products li { padding: .35rem .8rem; border-radius: 999px; background: var(--mist); color: var(--navy); font-weight: 700; font-size: .95rem; }
 .business-cta { margin-top: 2rem; padding-top: 1rem; border-top: 2px solid var(--navy); }

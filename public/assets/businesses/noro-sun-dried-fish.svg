@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Noro Sun-Dried Fish logo (sample)">
+  <rect width="120" height="120" rx="26" fill="#0b4f6c"/>
+  <circle cx="60" cy="44" r="20" fill="#ffb347"/>
+  <g stroke="#ffb347" stroke-width="4" stroke-linecap="round"><path d="M60 14v6M32 44h-6M94 44h-6M40 24l4 4M80 24l-4 4"/></g>
+  <path d="M30 74c10-12 30-14 46-4l12-8v24l-12-8c-16 10-36 8-46-4z" fill="#e8f4f8"/>
+  <circle cx="40" cy="73" r="2.5" fill="#0b4f6c"/>
+  <text x="60" y="108" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="700" font-size="13" fill="#ffb347" letter-spacing="2">NORO</text>
+</svg>

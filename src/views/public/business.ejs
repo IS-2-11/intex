@@ -5,7 +5,7 @@
   Only approved "Business metrics" field reports are used (src/services/publicImpact.js); workers'
   notes and reviewers' comments are never shown on the public site.
 -%>
-<link rel="stylesheet" href="/css/impact.css?v=impact-1">
+<link rel="stylesheet" href="/css/impact.css?v=impact-3">
 <%
   const fmtMonth = (d) => new Date(d).toLocaleDateString('en', { year: 'numeric', month: 'long', timeZone: 'UTC' });
   const fmtNum = (n) => Number(n).toLocaleString('en');
@@ -14,18 +14,27 @@
   const statusLabel = { planned: 'Planned', active: 'Active', completed: 'Completed' }[business.program_status] || null;
   const history = business.reports.slice(0, 6);
 %>
-<section class="page-hero">
-  <div class="page-hero__inner">
-    <p class="eyebrow"><a class="business-back" href="/businesses">Our businesses</a></p>
-    <h1><%= business.program_name %></h1>
-    <p class="page-hero__lead"><%= business.location_name %>, <%= business.province_name %><% if (business.start_date) { %> · started <%= fmtMonth(business.start_date) %><% } %><% if (statusLabel) { %> · <%= statusLabel %><% } %></p>
+<section class="page-hero business-hero">
+  <div class="page-hero__inner business-hero__inner">
+    <%- include('../partials/business-logo', { b: business, large: true }) %>
+    <div>
+      <h1><%= business.program_name %></h1>
+      <% if (business.tagline) { %><p class="page-hero__lead"><%= business.tagline %></p><% } %>
+      <p class="business-hero__meta"><%= business.location_name %>, <%= business.province_name %><% if (business.start_date) { %> · started <%= fmtMonth(business.start_date) %><% } %><% if (statusLabel) { %> · <%= statusLabel %><% } %><% if (business.isSample) { %> · <span class="sample-tag sample-tag--light">Sample business</span><% } %></p>
+    </div>
   </div>
   <%- include('../partials/hero-edge') %>
 </section>
 
 <section class="wrap wrap--narrow business-profile" aria-labelledby="business-about-heading">
   <h2 id="business-about-heading">What it does</h2>
-  <p><%= business.description %></p>
+  <% business.paragraphs.forEach((para) => { %><p><%= para %></p><% }) %>
+  <% if (business.products.length) { %>
+    <h3>What it sells</h3>
+    <ul class="business-products">
+      <% business.products.forEach((item) => { %><li><%= item %></li><% }) %>
+    </ul>
+  <% } %>
 
   <h2>How it is doing</h2>
   <% if (pr.reportCount) { %>
