@@ -11,6 +11,9 @@ const express = require("express");
 const { requireRole, requirePublish, requireCsrf } = require("../middleware/auth");
 const { createDataEditor } = require("../services/dataEditor");
 const { createRecordVersions, isVersioned } = require("../services/recordVersions");
+const { listPublishedBusinesses } = require("../services/publicImpact");
+
+const BUSINESS_PAGES_PATH = "/site-editor/business-pages";
 
 // Success messages are picked from a fixed code in the URL, never from free text.
 function noticeFor(query, label) {
@@ -28,6 +31,7 @@ function noticeFor(query, label) {
 
 function createDataEditorRouter({ db, csrf }) {
   const router = express.Router();
+  const admin = requireRole("admin");
   const read = requireRole("admin", "editor", "viewer");
   const write = requireRole("admin", "editor");
   const checkCsrf = requireCsrf(csrf);
@@ -37,8 +41,9 @@ function createDataEditorRouter({ db, csrf }) {
   const notFound = (res) => res.status(404).render("errors/404", { title: "Not found", pageClass: "page-error" });
   const singular = (table) => (table === "story" ? "story" : "program");
 
-  async function renderTable(res, req, tableName, { status = 200, notice = null, error = null, editId = null, formValues = null } = {}) {
-    const data = await editor.loadTableView(tableName, req.method === "GET" ? req.query : {});
+  async function renderTable(res, req, tableName, { status = 200, notice = null, error = null, editId = null, formValues = null, businessOnly = false } = {}) {
+    const query = req.method === "GET" ? req.query : {};
+    const data = await editor.loadTableView(tableName, businessOnly ? { ...query, f_program_type: "business" } : query);
     if (!data) return notFound(res);
     const versioned = isVersioned(tableName);
     let editRow = editId ? data.rows.find((r) => r[data.def.pk] === editId) || null : null;
@@ -50,16 +55,24 @@ function createDataEditorRouter({ db, csrf }) {
       statusById = await records.statusById(tableName, data.rows);
       if (editId) {
         // The record may be older than the 100 rows the list shows, so load it directly.
-        editView = await records.loadEditView(tableName, editId, data);
+        editView = await records.loadEditView(tableName, editId, data, { businessOnly });
         if (!editView) return notFound(res);
         editRow = editView.record;
         formValues = formValues || editView.form;
       }
     }
+    const label = businessOnly ? "Business pages" : def.label;
+    const publicBusiness = businessOnly && editView?.isLive
+      ? (await listPublishedBusinesses(db)).find((b) => b.program_id === editId)
+      : null;
     res.status(status).render("admin/data-table", {
-      title: def.label,
+      title: label,
       ...data,
-      def,
+      def: businessOnly ? { ...def, label, fields: def.fields.filter((f) => f.name !== "program_type") } : def,
+      businessOnly,
+      filterFields: businessOnly ? data.filterFields.filter((f) => f.name !== "program_type") : data.filterFields,
+      recordPath: businessOnly ? "/admin" + BUSINESS_PAGES_PATH : `/admin/data/${tableName}`,
+      publicBusinessUrl: publicBusiness ? `/businesses/${publicBusiness.slug}` : null,
       versioned,
       statusById,
       editView,
@@ -67,7 +80,7 @@ function createDataEditorRouter({ db, csrf }) {
       formValues,
       canWrite: ["admin", "editor"].includes(req.user.role_name),
       canPublish: req.user.can_publish === true,
-      notice: notice ?? (versioned ? noticeFor(req.query, singular(tableName)) : null),
+      notice: notice ?? (versioned ? noticeFor(req.query, businessOnly ? "business record" : singular(tableName)) : null),
       error,
     });
   }
@@ -98,6 +111,53 @@ function createDataEditorRouter({ db, csrf }) {
     }
   };
   const idOk = (req, res, next) => (/^\d{1,9}$/.test(req.params.id) ? next() : notFound(res));
+
+  // The Site editor uses the same program drafts and audit trail as Records & lists.
+  // This view is restricted to business records and uses unpublish to remove a public page.
+  const businessOnly = { businessOnly: true };
+  const renderBusinesses = (req, res, options = {}) => renderTable(res, req, "program", { ...options, ...businessOnly });
+  const businessRoute = (handler) => async (req, res) => {
+    const editId = req.params.id === undefined ? null : Number(req.params.id);
+    const body = { ...req.body, program_type: "business" };
+    try {
+      const result = await handler(req, editId, body);
+      if (result.notFound) return notFound(res);
+      if (!result.ok) return renderBusinesses(req, res, { status: 422, editId, error: result.error });
+      const query = new URLSearchParams({ edit: String(result.id ?? editId), ...result.query });
+      return res.redirect(303, `/admin${BUSINESS_PAGES_PATH}?${query}`);
+    } catch (err) {
+      if (!(err instanceof editor.ValidationError)) throw err;
+      return renderBusinesses(req, res, { status: 422, editId, error: err.message, formValues: body });
+    }
+  };
+
+  router.get(BUSINESS_PAGES_PATH, admin, (req, res) => {
+    const editId = /^\d{1,9}$/.test(String(req.query.edit || "")) ? Number(req.query.edit) : null;
+    return renderBusinesses(req, res, { editId });
+  });
+  router.post(BUSINESS_PAGES_PATH, admin, checkCsrf, businessRoute(async (req, id, body) => {
+    const out = await records.createDraftRecord(req.user.user_id, "program", body);
+    return { ...out, query: { done: "created", v: out.versionNum } };
+  }));
+  router.post(BUSINESS_PAGES_PATH + "/:id", admin, idOk, checkCsrf, businessRoute(async (req, id, body) => {
+    const out = await records.saveDraft(req.user.user_id, "program", id, body, businessOnly);
+    return { ...out, query: { done: "draft", v: out.versionNum } };
+  }));
+  router.post(BUSINESS_PAGES_PATH + "/:id/publish", admin, idOk, requirePublish, checkCsrf, businessRoute(async (req, id, body) => {
+    const out = await records.publish(req.user.user_id, "program", id, { body, ...businessOnly });
+    return { ...out, query: { done: "published", v: out.versionNum } };
+  }));
+  router.post(BUSINESS_PAGES_PATH + "/:id/unpublish", admin, idOk, requirePublish, checkCsrf, businessRoute(async (req, id) => {
+    const out = await records.unpublish(req.user.user_id, "program", id, businessOnly);
+    return { ...out, query: { done: "unpublished" } };
+  }));
+  router.post(BUSINESS_PAGES_PATH + "/:id/restore/:versionId", admin, idOk, checkCsrf, async (req, res) => {
+    if (!/^\d{1,9}$/.test(req.params.versionId)) return notFound(res);
+    return businessRoute(async (request, id) => {
+      const out = await records.restore(request.user.user_id, "program", id, Number(request.params.versionId), businessOnly);
+      return { ...out, query: { done: "restored", v: out.versionNum, from: out.restoredFrom } };
+    })(req, res);
+  });
 
   // Add a new story/program: saved as a hidden draft (version 1).
   router.post("/data/:table", versionedOnly, write, checkCsrf, versionedRoute(async (req, res, table) => {

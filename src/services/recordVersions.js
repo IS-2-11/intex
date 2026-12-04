@@ -49,6 +49,13 @@ function dateText(d) {
 }
 
 function createRecordVersions({ db }) {
+  // The Site editor may manage business programs only. Apply that scope when the row is locked
+  // as well as when it is displayed, so a concurrent Records & lists change can't expose a project.
+  function matchingRecord(q, table, id, businessOnly) {
+    const query = q(table).where({ [KEY[table]]: id });
+    return businessOnly ? query.where({ program_type: "business" }) : query;
+  }
+
   // Validates the form exactly like the old direct save did, and returns the snapshot to store.
   // Stories also keep their chosen consent records in the snapshot (they are part of the form).
   async function snapshotFromBody(table, body) {
@@ -128,10 +135,10 @@ function createRecordVersions({ db }) {
     }));
   }
 
-  async function saveDraft(actorId, table, id, body) {
+  async function saveDraft(actorId, table, id, body, { businessOnly = false } = {}) {
     const snap = await snapshotFromBody(table, body);
     return guard(() => db.transaction(async (trx) => {
-      const rec = await trx(table).where({ [TABLES[table].pk]: id }).forUpdate().first();
+      const rec = await matchingRecord(trx, table, id, businessOnly).forUpdate().first();
       if (!rec) return { ok: false, notFound: true };
       // Draft only: the live record is deliberately not touched.
       const ver = await insertDraft(trx, actorId, table, id, snap);
@@ -141,15 +148,15 @@ function createRecordVersions({ db }) {
   }
 
   // Publish the form's text (body) or one saved version (versionId).
-  async function publish(actorId, table, id, { body, versionId } = {}) {
+  async function publish(actorId, table, id, { body, versionId, businessOnly = false } = {}) {
     const formSnap = versionId ? null : await snapshotFromBody(table, body || {});
     return guard(() => db.transaction(async (trx) => {
-      const rec = await trx(table).where({ [TABLES[table].pk]: id }).forUpdate().first();
+      const rec = await matchingRecord(trx, table, id, businessOnly).forUpdate().first();
       if (!rec) return { ok: false, notFound: true };
       let ver;
       if (versionId) {
         ver = await trx("content_version").where({ version_id: versionId, [KEY[table]]: id }).first();
-        if (!ver) return { ok: false, notFound: true };
+        if (!ver || (businessOnly && parseSnap(ver.body_snapshot).program_type !== "business")) return { ok: false, notFound: true };
       } else {
         // If the form is identical to the newest draft, publish that draft instead of making a duplicate.
         const newest = await trx("content_version").where({ [KEY[table]]: id }).orderBy("version_num", "desc").first();
@@ -175,12 +182,12 @@ function createRecordVersions({ db }) {
   }
 
   // Restore = copy an old version into a NEW draft; the live record is not changed.
-  async function restore(actorId, table, id, versionId) {
+  async function restore(actorId, table, id, versionId, { businessOnly = false } = {}) {
     return db.transaction(async (trx) => {
-      const rec = await trx(table).where({ [TABLES[table].pk]: id }).forUpdate().first();
+      const rec = await matchingRecord(trx, table, id, businessOnly).forUpdate().first();
       if (!rec) return { ok: false, notFound: true };
       const ver = await trx("content_version").where({ version_id: versionId, [KEY[table]]: id }).first();
-      if (!ver) return { ok: false, notFound: true };
+      if (!ver || (businessOnly && parseSnap(ver.body_snapshot).program_type !== "business")) return { ok: false, notFound: true };
       const created = await insertDraft(trx, actorId, table, id, parseSnap(ver.body_snapshot));
       await audit(trx, { userId: actorId, action: "update", tableName: table, recordId: id, details: { event: `${table}_version_restored`, restored_from_version: ver.version_num, new_version_num: created.version_num } });
       return { ok: true, restoredFrom: ver.version_num, versionNum: created.version_num };
@@ -188,9 +195,9 @@ function createRecordVersions({ db }) {
   }
 
   // Take it off the public site (the record and its history stay).
-  async function unpublish(actorId, table, id) {
+  async function unpublish(actorId, table, id, { businessOnly = false } = {}) {
     return db.transaction(async (trx) => {
-      const rec = await trx(table).where({ [TABLES[table].pk]: id }).forUpdate().first();
+      const rec = await matchingRecord(trx, table, id, businessOnly).forUpdate().first();
       if (!rec) return { ok: false, notFound: true };
       if (!isLiveRecord(table, rec)) return { ok: false, error: "This is not live, so there is nothing to unpublish." };
       if (table === "story") await trx("story").where({ story_id: id }).update({ status: "withdrawn", withdrawn_at: new Date() });
@@ -216,14 +223,15 @@ function createRecordVersions({ db }) {
   }
 
   // Everything the edit screen needs; `view` is the result of dataEditor.loadTableView (labels for lookups).
-  async function loadEditView(table, id, view) {
-    const rec = await db(table).where({ [TABLES[table].pk]: id }).first();
+  async function loadEditView(table, id, view, { businessOnly = false } = {}) {
+    const rec = await matchingRecord(db, table, id, businessOnly).first();
     if (!rec) return null;
-    const versions = await db("content_version as cv")
+    const history = await db("content_version as cv")
       .join("staff_user as u", "u.user_id", "cv.saved_by_user_id")
       .where(`cv.${KEY[table]}`, id)
       .orderBy("cv.version_num", "desc")
       .select("cv.version_id", "cv.version_num", "cv.status", "cv.saved_at", "cv.body_snapshot", "u.first_name", "u.last_name");
+    const versions = businessOnly ? history.filter((v) => parseSnap(v.body_snapshot).program_type === "business") : history;
     const liveSnap = await snapshotOfRecord(table, rec);
     const newest = versions[0];
     const draftSnap = newest && newest.status === "draft" ? parseSnap(newest.body_snapshot) : null;

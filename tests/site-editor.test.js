@@ -34,6 +34,13 @@ test.before(async () => {
     await db("staff_user").where({ user_id: u.user_id }).update({ mfa_secret: mfa.encrypt(secret, u.user_id) });
     creds[name] = { email, password: "a long passphrase 123", secret, userId: u.user_id };
   }
+  const pillar = await db("pillar").where({ slug: "jobs" }).first("pillar_id");
+  const province = await db("province").first("province_id");
+  await db("program").insert({
+    program_name: "Editor Test Bakery", program_type: "business", program_status: "active",
+    pillar_id: pillar.pillar_id, province_id: province.province_id, location_name: "Auki",
+    latitude: -8.77, longitude: 160.70, description: "Bread for the market.", is_published: true,
+  });
 });
 
 test.after(async () => {
@@ -147,13 +154,6 @@ test("send back and discard keep the live text", async () => {
 
 test("all public page variants expose their own editable copy to admins", async () => {
   const a = await signIn(creds.adminA);
-  const pillar = await ctx.db("pillar").where({ slug: "jobs" }).first("pillar_id");
-  const province = await ctx.db("province").first("province_id");
-  await ctx.db("program").insert({
-    program_name: "Editor Test Bakery", program_type: "business", program_status: "active",
-    pillar_id: pillar.pillar_id, province_id: province.province_id, location_name: "Auki",
-    latitude: -8.77, longitude: 160.70, description: "Bread for the market.", is_published: true,
-  });
 
   const publicPages = [
     ["/contact", "contact.hero.title"],
@@ -212,6 +212,67 @@ test("a new page shows a saved draft only in the admin preview until a different
   const review = await b.get("/admin/site-editor/contact").expect(200);
   await b.post("/admin/site-editor/contact/approve").type("form").send({ _csrf: extractToken(review.text) }).expect(303);
   assert.match((await request(ctx.app).get("/contact")).text, /<h1>Get in touch with our team<\/h1>/);
+});
+
+test("the Site editor manages each business page and removes a page without deleting its record", async () => {
+  const admin = await signIn(creds.adminA);
+  const staff = await signIn(creds.editor);
+  const link = "/admin/site-editor/business-pages";
+  const publicPath = "/businesses/site-editor-market";
+  const otherPath = "/businesses/editor-test-bakery";
+  const visitor = request(ctx.app);
+  const pillar = await ctx.db("pillar").where({ slug: "jobs" }).first("pillar_id");
+  const province = await ctx.db("province").first("province_id");
+
+  const home = await admin.get("/admin/site-editor").expect(200);
+  assert.ok(home.text.includes(`href="${link}">Manage business pages`));
+  const listing = await admin.get(link).expect(200);
+  assert.match(listing.text, /Add business page/);
+  assert.doesNotMatch(listing.text, /name="program_type"|\/delete"/);
+  await staff.get(link).expect(403);
+  const form = {
+    _csrf: extractToken(listing.text), program_name: "Site Editor Market", program_type: "project",
+    pillar_id: pillar.pillar_id, province_id: province.province_id, location_name: "Auki",
+    description: "Fresh food for the market.", program_status: "active",
+  };
+  const saved = await admin.post(link).type("form").send(form).expect(303);
+  const editPath = new URL(saved.headers.location, "http://example.test");
+  const id = Number(editPath.searchParams.get("edit"));
+  const item = await ctx.db("program").where({ program_id: id }).first();
+  assert.equal(item.program_type, "business");
+  assert.equal(item.is_published, false);
+  await visitor.get(publicPath).expect(404);
+
+  const edit = await admin.get(saved.headers.location).expect(200);
+  assert.match(edit.text, /Fresh food for the market/);
+  assert.match(edit.text, /Saved as a hidden draft/);
+  await admin.post(`${link}/${id}/publish`).type("form").send(form).expect(303);
+  assert.match((await visitor.get(publicPath).expect(200)).text, /Fresh food for the market/);
+  assert.match((await admin.get(`${link}?edit=${id}`).expect(200)).text, /Remove from website/);
+
+  const changed = { ...form, description: "We now sell fresh fruit." };
+  await admin.post(`${link}/${id}`).type("form").send(changed).expect(303);
+  assert.doesNotMatch((await visitor.get(publicPath).expect(200)).text, /fresh fruit/);
+  await admin.post(`${link}/${id}/publish`).type("form").send(changed).expect(303);
+  assert.match((await visitor.get(publicPath).expect(200)).text, /fresh fruit/);
+
+  await admin.post(`${link}/${id}/unpublish`).type("form").send({ _csrf: form._csrf }).expect(303);
+  await visitor.get(publicPath).expect(404);
+  await visitor.get(otherPath).expect(200);
+  const kept = await ctx.db("program").where({ program_id: id }).first();
+  assert.equal(kept.is_published, false);
+  assert.equal(kept.description, changed.description);
+  const history = await ctx.db("content_version").where({ program_id: id });
+  assert.ok(history.length >= 2);
+
+  const [project] = await ctx.db("program").insert({
+    program_name: "Field test project", program_type: "project", pillar_id: pillar.pillar_id,
+    province_id: province.province_id, latitude: -8.77, longitude: 160.70,
+    location_name: "Auki", description: "A project.", is_published: true,
+  }).returning("program_id");
+  assert.doesNotMatch((await admin.get(link).expect(200)).text, /Field test project/);
+  await admin.get(`${link}?edit=${project.program_id}`).expect(404);
+  await admin.post(`${link}/${project.program_id}/unpublish`).type("form").send({ _csrf: form._csrf }).expect(404);
 });
 
 test("photo upload: admin only, WebP only, served from /site-images after approval", async () => {

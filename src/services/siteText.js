@@ -21,7 +21,7 @@ const GROUPS = {
   about: { label: "About page", path: "/about" },
   "get-involved": { label: "Get involved page", path: "/get-involved" },
   contact: { label: "Contact page", path: "/contact" },
-  businesses: { label: "Our businesses pages", path: "/businesses" },
+  businesses: { label: "Our businesses listing and profile layout", path: "/businesses" },
   impact: { label: "Impact map page", path: "/impact" },
   stories: { label: "Stories pages (education, basic needs, jobs)", path: "/stories/education" },
   "financial-reports": { label: "Yearly financial reports page", path: "/financial-reports" },
