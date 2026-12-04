@@ -14,6 +14,7 @@ const { createRecordVersions, isVersioned } = require("../services/recordVersion
 const { listPublishedBusinesses } = require("../services/publicImpact");
 const { createBusinessPageDeletion } = require("../services/businessPageDeletion");
 const { secondAdminRequired } = require("../services/siteText"); // deletion wording follows the second-admin switch
+const { createRecordPhotos } = require("../services/recordPhotos");
 
 const BUSINESS_PAGES_PATH = "/site-editor/business-pages";
 
@@ -43,6 +44,7 @@ function createDataEditorRouter({ db, csrf }) {
   const editor = createDataEditor({ db });
   const records = createRecordVersions({ db });
   const deletions = createBusinessPageDeletion({ db });
+  const recordPhotos = createRecordPhotos({ db });
 
   const notFound = (res) => res.status(404).render("errors/404", { title: "Not found", pageClass: "page-error" });
   const singular = (table) => (table === "story" ? "story" : "program");
@@ -72,6 +74,9 @@ function createDataEditorRouter({ db, csrf }) {
       ? (await listPublishedBusinesses(db)).find((b) => b.program_id === editId)
       : null;
     const deletionRequests = businessOnly ? await deletions.pendingRequests() : [];
+    // Photo box on the edit form (public/js/record-photo.js): stories, and programs that are businesses.
+    const photoKind = editRow && tableName === "story" ? "story" : editRow && editRow.program_type === "business" ? "business" : null;
+    const recordPhoto = photoKind ? { kind: photoKind, id: editRow[data.def.pk], current: await recordPhotos.get(photoKind, editRow[data.def.pk]) } : null;
     res.status(status).render("admin/data-table", {
       title: label,
       ...data,
@@ -90,6 +95,7 @@ function createDataEditorRouter({ db, csrf }) {
       formValues,
       canWrite: ["admin", "editor"].includes(req.user.role_name),
       canPublish: req.user.can_publish === true,
+      recordPhoto,
       notice: notice ?? (versioned ? noticeFor(req.query, businessOnly ? "business record" : singular(tableName)) : null),
       error,
     });
