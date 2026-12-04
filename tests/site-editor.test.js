@@ -249,18 +249,22 @@ test("inquiry form settings are reviewed, validated and keep historical answers 
   const voter = request.agent(ctx.app);
   const builder = "/admin/site-editor/inquiry-form";
   const area = "/admin/site-editor/inquire";
-  const editorPage = await author.get(builder).expect(200);
+  const editorPage = await author.get(builder + "/edit").expect(200);
   assert.match(editorPage.text, /Add field/);
+  assert.match(editorPage.text, /Back to <\/span>All forms/);
+  assert.doesNotMatch(editorPage.text, /aria-label="Visitor forms"/);
   await staff.get(builder).expect(403);
+  await staff.get(builder + "/edit").expect(403);
   const token = extractToken(editorPage.text);
   await author.post(builder).type("form").send({
     _csrf: token, action: "built-in", show_state_region: "1", show_giving_range: "1", show_newsletter: "1",
     label_message: "Tell us about your inquiry",
   }).expect(303);
   const label = "Can your team attend a call?";
-  await author.post(builder).type("form").send({
+  const savedField = await author.post(builder).type("form").send({
     _csrf: token, action: "save", label, type: "yes_no", required: "1",
   }).expect(303);
+  assert.equal(savedField.headers.location, builder + "/edit?saved=1");
   assert.doesNotMatch((await voter.get("/inquire").expect(200)).text, /attend a call/);
   const draft = await reviewer.get("/inquire?preview=1").expect(200);
   assert.match(draft.text, /Can your team attend a call/);
@@ -318,13 +322,22 @@ test("the Form editor lists shared and standalone forms, with new forms private 
   const listing = await author.get(builder).expect(200);
   assert.match(listing.text, /Inquiry and Contact pages share this form/);
   assert.match(listing.text, /Add form/);
+  assert.match(listing.text, /href="\/admin\/site-editor\/inquiry-form\/edit">Edit form/);
+  assert.doesNotMatch(listing.text, /data-layout-canvas|Save question draft/);
   assert.match(listing.text, /inquiry-form" aria-current="page">Form editor/);
   const csrf = extractToken(listing.text);
   const saved = await author.post(builder).type("form").send({ _csrf: csrf, action: "create-form", title }).expect(303);
-  assert.equal(saved.headers.location, builder + "?form=" + slug + "&saved=1");
+  assert.equal(saved.headers.location, builder + "/edit?form=" + slug + "&saved=1");
+  const bookmark = await author.get(builder + "?form=" + slug).expect(302);
+  assert.equal(bookmark.headers.location, builder + "/edit?form=" + slug);
   const managing = await author.get(saved.headers.location).expect(200);
   assert.match(managing.text, /Volunteer orientation/);
-  assert.match(managing.text, /Draft only/);
+  assert.match(managing.text, /Draft saved/);
+  assert.doesNotMatch(managing.text, /aria-label="Visitor forms"/);
+  const updatedListing = await author.get(builder).expect(200);
+  assert.match(updatedListing.text, /Draft only/);
+  const editLink = updatedListing.text.includes(builder + "/edit?form=" + slug);
+  assert.ok(editLink);
   await visitor.get(path).expect(404);
   await visitor.get(path + "?preview=1").expect(404);
   const preview = await reviewer.get(path + "?preview=1").expect(200);
@@ -370,7 +383,7 @@ test("form layout drafts reorder and resize fields, remove optional widgets, and
   await author.post(builder).type("form").send({ _csrf, action: "save", form_slug: formSlug,
     label: "Your preferences", type: "textarea" }).expect(303);
 
-  const form = await author.get(builder + "?form=" + formSlug).expect(200);
+  const form = await author.get(builder + "/edit?form=" + formSlug).expect(200);
   assert.match(form.text, /Save layout draft/);
   assert.match(form.text, /data-drag-handle draggable="true"/);
   const layoutToken = (html) => html.match(/name="layout_token" value="([^"]+)"/)[1];
@@ -392,7 +405,7 @@ test("form layout drafts reorder and resize fields, remove optional widgets, and
   assert.match(preview, /inquiry-widget--two-thirds" data-inquiry-field="message"/);
   assert.match(preview, /inquiry-textarea--tall/);
 
-  const after = (await author.get(builder + "?form=" + formSlug).expect(200)).text;
+  const after = (await author.get(builder + "/edit?form=" + formSlug).expect(200)).text;
   assert.match(after, /name="restore_widget" value="phone"/);
   await author.post(builder).type("form").send({ ...layout, layout_token: layoutToken(after), remove_widget: customKey }).expect(303);
   await visitor.get(path).expect(404);

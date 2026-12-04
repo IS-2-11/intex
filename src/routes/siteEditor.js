@@ -16,6 +16,12 @@ const {
   FIELD_WIDTHS, FORM_WIDTHS, TEXT_HEIGHTS, inquiryWidgets, updateInquiryLayout,
 } = require("../services/inquiryForm");
 const INQUIRY_FORM_PATH = "/site-editor/inquiry-form";
+const INQUIRY_FORM_EDIT_PATH = INQUIRY_FORM_PATH + "/edit";
+
+function inquiryFormEditorUrl(slug, saved = false) {
+  const query = new URLSearchParams({ ...(slug ? { form: slug } : {}), ...(saved ? { saved: "1" } : {}) });
+  return `/admin${INQUIRY_FORM_EDIT_PATH}${query.size ? "?" + query : ""}`;
+}
 const layoutToken = (value) => crypto.createHash("sha256").update(value ?? "").digest("base64url");
 
 const escapeAttr = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -40,6 +46,7 @@ function siteTextLocals({ db }) {
       const slug = slugFromPath(req.path.toLowerCase());
       res.locals.inquiryForm = inquiryFormView(readInquiryForm(map[formKey(slug)]));
       res.locals.inquiryFormAction = formPath(slug);
+      res.locals.inquiryFormEditorUrl = inquiryFormEditorUrl(slug);
     }
     const edit = mode === "edit" && Boolean(editGroup);
     const editable = (key) => edit && groupOf(key) === editGroup;
@@ -111,12 +118,18 @@ function createSiteEditorRouter({ db, csrf, storage }) {
     return { draft, forms: listInquiryForms(draft, live) };
   }
 
+  const renderInquiryForms = (res, directory, { error = null, titleInput = "" } = {}) =>
+    res.status(error ? 422 : 200).render("admin/inquiry-form-list", {
+      title: "Form editor", pageClass: "page-admin", forms: directory.forms,
+      editFormUrl: inquiryFormEditorUrl, labelLimit: LABEL_LIMIT, error, titleInput,
+    });
+
   const renderInquiryForm = (res, directory, slug, { error = null, saved = false } = {}) => {
     const selected = directory.forms.find((entry) => entry.slug === slug);
     if (!selected) return notFound(res);
     const form = readInquiryForm(directory.draft[formKey(slug)]);
     return res.status(error ? 422 : 200).render("admin/inquiry-form-editor", {
-      title: "Form editor", pageClass: "page-admin", form, forms: directory.forms, selected,
+      title: "Form editor", pageClass: "page-admin", form, selected,
       optional: OPTIONAL, prompts: PROMPTS, questionTypes: TYPES, labelLimit: LABEL_LIMIT,
       widgets: inquiryWidgets(form), fieldWidths: FIELD_WIDTHS, formWidths: FORM_WIDTHS, textHeights: TEXT_HEIGHTS,
       layoutToken: layoutToken(directory.draft[formKey(slug)]),
@@ -124,16 +137,26 @@ function createSiteEditorRouter({ db, csrf, storage }) {
     });
   };
   router.get(INQUIRY_FORM_PATH, admin, async (req, res) => {
+    // Keep bookmarks from when a selected form was opened below the list.
+    if (Object.hasOwn(req.query, "form") || req.query.saved === "1") {
+      return res.redirect(302, inquiryFormEditorUrl(String(req.query.form || ""), req.query.saved === "1"));
+    }
+    return renderInquiryForms(res, await loadInquiryForms());
+  });
+  router.get(INQUIRY_FORM_EDIT_PATH, admin, async (req, res) => {
     const directory = await loadInquiryForms();
     return renderInquiryForm(res, directory, String(req.query.form || ""), { saved: req.query.saved === "1" });
   });
   router.post(INQUIRY_FORM_PATH, admin, checkCsrf, async (req, res) => {
     const directory = await loadInquiryForms();
     let slug = String(req.body.form_slug || "");
-    const error = (message) => renderInquiryForm(res, directory, slug, { error: message });
     if (!directory.forms.some((entry) => entry.slug === slug)) return notFound(res);
     const creating = req.body.action === "create-form";
     const title = String(req.body.title ?? "").trim();
+    const renderError = (current, message) => creating
+      ? renderInquiryForms(res, current, { error: message, titleInput: title })
+      : renderInquiryForm(res, current, slug, { error: message });
+    const error = (message) => renderError(directory, message);
     if (creating) {
       const requestedSlug = newFormSlug(title);
       if (!requestedSlug || title.length > LABEL_LIMIT) return error("Enter a form name with at least one letter or number.");
@@ -184,9 +207,8 @@ function createSiteEditorRouter({ db, csrf, storage }) {
       }
     }
     const saved = await siteText.saveChanges(req.user.user_id, { [key]: JSON.stringify(form) }, {}, { [key]: before });
-    if (!saved.ok) return renderInquiryForm(res, await loadInquiryForms(), creating ? "" : slug, { error: saved.error });
-    const query = new URLSearchParams({ ...(slug ? { form: slug } : {}), saved: "1" });
-    return res.redirect(303, `/admin${INQUIRY_FORM_PATH}?${query}`);
+    if (!saved.ok) return renderError(await loadInquiryForms(), saved.error);
+    return res.redirect(303, inquiryFormEditorUrl(slug, true));
   });
 
   router.get("/site-editor/:group", admin, async (req, res) => {
