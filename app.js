@@ -38,6 +38,7 @@ const { createConsentAdminRouter, createPublicPhotoRouter } = require("./src/rou
 const { createDataEditorRouter } = require("./src/routes/dataEditor");
 const { siteTextLocals, createSiteEditorRouter, createSiteImageRouter } = require("./src/routes/siteEditor");
 const { renderMarkup } = require("./src/services/siteText");
+const { inquiryFormView } = require("./src/services/inquiryForm");
 
 // Field app access: signed-in staff with the field, admin or editor role. requireRole sends pages to
 // /login?next=... and answers 401/403 JSON under /field/api (the phone shows "sign in again" on 401).
@@ -128,6 +129,9 @@ function createApp({
     res.locals.t = (key, fallback) => renderMarkup(fallback);
     res.locals.siteImg = (key, fallback) => fallback;
     res.locals.siteImgCustom = () => false;
+    res.locals.siteExtraText = () => null;
+    res.locals.inquiryForm = inquiryFormView();
+    res.locals.inquiryFormAction = "/inquire";
     res.locals.seImg = () => "";
     res.locals.siteEditMode = null;
     next();
@@ -136,6 +140,8 @@ function createApp({
   app.use(parseCookies);
   app.use(readPreferences);
   // Small body limit: the form is a few KB. A bigger POST is rejected (413) before it is parsed.
+  // Inquiry responses can include custom questions. Keep the larger allowance scoped to that form.
+  app.use("/inquire", express.urlencoded({ extended: false, limit: "96kb", parameterLimit: 100 }));
   app.use(express.urlencoded({ extended: false, limit: "32kb", parameterLimit: 100 }));
   app.use("/preferences", createPreferencesRouter({ isProduction: config.isProduction }));
 

@@ -116,7 +116,7 @@ function createCrm({ db, now = () => Date.now() }) {
       .leftJoin("staff_user as u", "u.user_id", "c.owner_user_id")
       .where("i.inquiry_id", id)
       .first(
-        "i.inquiry_id", "i.submitted_at", "i.message", "i.is_spam", "i.source_page", "i.university_program", "i.first_response_at",
+        "i.inquiry_id", "i.submitted_at", "i.message", db.raw("to_jsonb(i)->'custom_answers' as custom_answers"), "i.is_spam", "i.source_page", "i.university_program", "i.first_response_at",
         "it.type_name", "c.contact_id", "c.first_name", "c.last_name", "c.email", "c.phone", "c.job_title", "c.state_region",
         "c.newsletter_opt_in", "c.status_id", "s.status_name", "o.org_name", "co.country_name", "g.range_label",
         "c.owner_user_id", "u.first_name as owner_first_name", "u.last_name as owner_last_name"

@@ -7,6 +7,7 @@ tabs *Schema Summary*, *Field List*, *Lookups* and the notes on *3NF w IDs*).
 |---|---|
 | `schema.sql` | 54 tables, constraints, indexes, the `photo_publishable` view and the `session` table |
 | `seed.sql` | Lookup values (pillars, inquiry types, statuses, countries, provinces, roles...). No people. |
+| `migrations/002-inquiry-custom-answers.sql` | Adds JSONB answer snapshots to inquiry records. |
 | `migrations/001-financial-disclosures.sql` | Upgrades existing document tables to support annual filings and standing public records. |
 | `certs/rds-us-east-2-bundle.pem` | Public AWS RDS certificate bundle. The app uses it to verify the database. Not a secret. |
 
@@ -24,7 +25,7 @@ tabs *Schema Summary*, *Field List*, *Lookups* and the notes on *3NF w IDs*).
 2. `db/schema.sql` as `srac_admin`. Its first lines run `CREATE EXTENSION pg_trgm` (needs `srac_admin`),
    then it runs `SET ROLE srac_owner` for you, so every table is owned by `srac_owner` and `srac_app`
    automatically gets its rights from the default privileges in step 1.
-3. `db/seed.sql` as `srac_admin`.
+3. Apply `db/migrations/*.sql` in numeric order, then run `db/seed.sql` as `srac_admin`.
 
 ```bash
 psql "host=... dbname=srac user=srac_admin sslmode=verify-full sslrootcert=db/certs/rds-us-east-2-bundle.pem" -f db/schema.sql
@@ -49,6 +50,12 @@ every selected year. The dashboard serves only published links. It keeps all pub
 staff can retain the applicable filing history, including original and amended returns. Post the
 reviewed public copies, including schedules and supporting records required for disclosure. Use
 the inquiry inbox to handle requests for copies. The charts read only aggregate `spending` rows.
+
+## Inquiry form upgrade
+
+Run `db/migrations/002-inquiry-custom-answers.sql` as `srac_admin` before publishing any custom
+inquiry questions. The migration adds one column and keeps existing inquiries. Each answer stores
+the question wording at submission. The local setup and test scripts apply the migration automatically.
 
 ## Choices the workbook left open
 

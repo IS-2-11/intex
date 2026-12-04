@@ -23,7 +23,7 @@
     individual.closest(".field").hidden = orgRequired;
     if (orgRequired) individual.checked = false;
     orgFields.hidden = individual.checked;
-    orgLabel.textContent = slug === "university" ? "University" : "Organization";
+    if (orgLabel) orgLabel.textContent = slug === "university" ? "University" : "Organization";
 
     form.querySelectorAll("[data-only-for]").forEach(function (el) {
       var show = el.getAttribute("data-only-for").split(" ").indexOf(slug) !== -1;

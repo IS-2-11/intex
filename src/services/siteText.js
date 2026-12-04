@@ -140,9 +140,10 @@ function createSiteText({ db }) {
   async function lockOrCreate(trx, actorId, group) {
     let page = await trx("page").where({ slug: SLUG(group) }).forUpdate().first();
     if (!page) {
-      [page] = await trx("page").insert({
+      await trx("page").insert({
         slug: SLUG(group), title: GROUPS[group].label, body: "{}", status: "draft", updated_by_user_id: actorId,
-      }).returning("*");
+      }).onConflict("slug").ignore();
+      page = await trx("page").where({ slug: SLUG(group) }).forUpdate().first();
     }
     return page;
   }
@@ -167,7 +168,7 @@ function createSiteText({ db }) {
   // "editing", so nobody approves text that changed after it was submitted.
   // originals: the text each changed spot showed before (sent by the editor), so reviewers see
   // "before" even for built-in text that was never stored.
-  async function saveChanges(actorId, changes, originals = {}) {
+  async function saveChanges(actorId, changes, originals = {}, expected = {}) {
     const c = cleanBlocks(changes);
     if (c.error) return { ok: false, error: c.error };
     const byGroup = {};
@@ -179,7 +180,11 @@ function createSiteText({ db }) {
         const page = await lockOrCreate(trx, actorId, group);
         const live = page.status === "published" ? parseJson(page.body, {}) : {};
         const draft = await newestDraft(trx, page.page_id);
-        const merged = { ...live, ...(draft ? draft.blocks : {}), ...blocks };
+        const current = { ...live, ...(draft ? draft.blocks : {}) };
+        if (Object.keys(blocks).some((key) => Object.hasOwn(expected, key) && current[key] !== expected[key])) {
+          return { ok: false, error: "Another administrator changed this draft. Check the latest version and try again." };
+        }
+        const merged = { ...current, ...blocks };
         const before = { ...(draft ? draft.originals : {}) };
         for (const k of Object.keys(blocks)) {
           const o = originals && typeof originals[k] === "string" ? originals[k].slice(0, MAX_TEXT) : null;

@@ -9,6 +9,7 @@
         <button type="button" data-se-cmd="bold"><strong>B</strong> Bold</button>
         <button type="button" data-se-cmd="link">Link</button>
         <button type="button" data-se-cmd="unlink">Remove link</button>
+        <% if (canAddText) { %><button type="button" data-se-cmd="add-text">Add text</button><% } %>
         <button type="button" data-se-cmd="photos">Photos</button>
       </div>
       <form class="se-bar__actions" id="se-form" method="post" action="/admin/site-editor/save">

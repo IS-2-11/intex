@@ -52,7 +52,7 @@
     document.getElementById("se-save").disabled = n === 0;
   }
 
-  blocks.forEach(function (el) {
+  function prepareBlock(el) {
     el.setAttribute("contenteditable", "true");
     el.setAttribute("spellcheck", "true");
     el.setAttribute("role", "textbox");
@@ -67,7 +67,30 @@
       var text = (e.clipboardData || window.clipboardData).getData("text/plain");
       document.execCommand("insertText", false, text);
     });
-  });
+  }
+  blocks.forEach(prepareBlock);
+
+  // Each addition has its own key, so concurrent drafts don't overwrite someone else's paragraph.
+  var previousAddedAt = 0;
+  function addText() {
+    var area = document.querySelector("[data-se-extra]");
+    if (!area) return;
+    var paragraph = document.createElement("p");
+    var block = document.createElement("span");
+    var addedAt = Math.max(Date.now(), previousAddedAt + 1);
+    previousAddedAt = addedAt;
+    var unique = Array.from(crypto.getRandomValues(new Uint32Array(2)), function (v) { return v.toString(36); }).join("-");
+    block.className = "se-block se-block--new";
+    block.setAttribute("data-se-key", area.dataset.seExtra + "p-" + addedAt + "-" + unique);
+    block.setAttribute("data-se-original", "");
+    paragraph.appendChild(block);
+    area.hidden = false;
+    area.appendChild(paragraph);
+    blocks.push(block);
+    prepareBlock(block);
+    block.focus();
+    block.scrollIntoView({ block: "center" });
+  }
 
   // Only editor navigation links can leave edit mode or switch to another editable page.
   document.addEventListener("click", function (e) {
@@ -89,6 +112,7 @@
     var btn = e.target.closest("[data-se-cmd]");
     if (!btn) return;
     var cmd = btn.getAttribute("data-se-cmd");
+    if (cmd === "add-text") { addText(); return; }
     if (cmd === "photos") { togglePanel(); return; }
     if (!insideBlock()) { flash("First click into the text you want to change, then select the words."); return; }
     if (cmd === "bold") document.execCommand("bold");

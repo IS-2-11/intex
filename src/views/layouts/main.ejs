@@ -11,6 +11,7 @@
 <%
   const staffLayout = Boolean(user && (pageClass === 'page-admin' || currentPath === '/account/password'));
   const authLayout = pageClass === 'page-auth' && !staffLayout;
+  const extraText = !staffLayout && !authLayout ? siteExtraText(typeof business === 'undefined' ? null : business.program_id) : null;
 %>
 <!doctype html>
 <html lang="en">
@@ -29,8 +30,8 @@
     <script src="/js/site-menu.js?v=2" defer></script>
   <% } %>
   <% if (pageClass === 'page-home' || pageClass === 'page-about' || pageClass === 'page-involved' || pageClass === 'page-stories' || pageClass === 'page-contact' || pageClass === 'page-businesses') { %><script src="/js/home-effects.js?v=home-effects-3" defer></script><% } %>
-  <% if (siteEditMode && !staffLayout) { %><link rel="stylesheet" href="/css/site-editor.css?v=1"><% } %>
-  <% if (siteEditMode === 'edit' && !staffLayout) { %><script src="/js/site-editor.js?v=2" defer></script><% } %>
+  <% if (siteEditMode && !staffLayout) { %><link rel="stylesheet" href="/css/site-editor.css?v=2"><% } %>
+  <% if (siteEditMode === 'edit' && !staffLayout) { %><script src="/js/site-editor.js?v=3" defer></script><% } %>
   <% if (pageClass === 'page-financial-reports') { %><script src="/js/financial-reports.js?v=2" defer></script><% } %>
 </head>
 <body class="<%= pageClass %><%= staffLayout ? ' staff-layout' : '' %><%= siteEditMode && !staffLayout ? ' se-editing' : '' %>">
@@ -51,9 +52,16 @@
       </div>
     </main>
   <% } else { %>
-    <main id="main" tabindex="-1"><%- body %></main>
+    <main id="main" tabindex="-1">
+      <%- body %>
+      <% if (extraText && (extraText.keys.length || extraText.addPrefix)) { %>
+        <div class="wrap wrap--narrow prose"<% if (extraText.addPrefix) { %> data-se-extra="<%= extraText.addPrefix %>"<% } %><% if (!extraText.keys.length) { %> hidden<% } %>>
+          <% extraText.keys.forEach((key) => { %><p><%- t(key, '') %></p><% }) %>
+        </div>
+      <% } %>
+    </main>
   <% } %>
   <%- include('../partials/footer', { staffLayout }) %>
-  <% if (siteEditMode && !staffLayout) { %><%- include('../partials/site-editor-bar') %><% } %>
+  <% if (siteEditMode && !staffLayout) { %><%- include('../partials/site-editor-bar', { canAddText: Boolean(extraText?.addPrefix) }) %><% } %>
 </body>
 </html>

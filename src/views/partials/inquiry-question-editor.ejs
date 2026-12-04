@@ -1,0 +1,23 @@
+<%# Add and edit use the same form. Removal changes the draft config only. %>
+<form class="form crm-subform" method="post" action="/admin/site-editor/inquiry-form">
+  <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+  <input type="hidden" name="form_slug" value="<%= selected.slug %>">
+  <% if (question.id !== 'new') { %><input type="hidden" name="question_id" value="<%= question.id %>"><% } %>
+  <div class="field">
+    <label for="q-label-<%= question.id %>">Question</label>
+    <input id="q-label-<%= question.id %>" name="label" type="text" maxlength="<%= labelLimit %>" value="<%= question.label %>" required>
+  </div>
+  <div class="field">
+    <label for="q-type-<%= question.id %>">Answer format</label>
+    <select id="q-type-<%= question.id %>" name="type">
+      <% Object.entries(questionTypes).forEach(([key, label]) => { %>
+        <option value="<%= key %>"<% if (key === question.type) { %> selected<% } %>><%= label %></option>
+      <% }) %>
+    </select>
+  </div>
+  <label class="check-inline"><input name="required" type="checkbox" value="1"<% if (question.required) { %> checked<% } %>> Require an answer</label>
+  <div class="user-actions">
+    <button class="btn" type="submit" name="action" value="save">Save question draft</button>
+    <% if (question.id !== 'new') { %><button class="btn btn--outline" type="submit" name="action" value="remove" formnovalidate>Remove question</button><% } %>
+  </div>
+</form>

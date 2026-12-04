@@ -214,6 +214,148 @@ test("a new page shows a saved draft only in the admin preview until a different
   assert.match((await request(ctx.app).get("/contact")).text, /<h1>Get in touch with our team<\/h1>/);
 });
 
+test("new paragraphs are previewed privately and published only on their own page", async () => {
+  const author = await signIn(creds.adminA);
+  const reviewer = await signIn(creds.adminB);
+  const visitor = request(ctx.app);
+  const page = await author.get("/privacy?edit=privacy").expect(200);
+  assert.match(page.text, /data-se-cmd="add-text"/);
+  assert.match(page.text, /data-se-extra="privacy.extra.page."/);
+  const footer = await author.get("/privacy?edit=footer").expect(200);
+  assert.doesNotMatch(footer.text, /data-se-cmd="add-text"/);
+  const token = extractToken(page.text);
+  const paragraphs = {
+    "privacy.extra.page.p-123-first": "First **added** paragraph.",
+    "privacy.extra.page.p-124-second": "Second added paragraph.",
+  };
+  await author.post("/admin/site-editor/save").type("form").send({
+    _csrf: token, group: "privacy", return: "/privacy", changes: JSON.stringify(paragraphs),
+  }).expect(303);
+  assert.doesNotMatch((await visitor.get("/privacy")).text, /Second added paragraph/);
+  const preview = await reviewer.get("/privacy?preview=1").expect(200);
+  assert.match(preview.text, /<p>First <strong>added<\/strong> paragraph.<\/p><p>Second added paragraph.<\/p>/);
+
+  await author.post("/admin/site-editor/privacy/submit").type("form").send({ _csrf: token }).expect(303);
+  const review = await reviewer.get("/admin/site-editor/privacy").expect(200);
+  await reviewer.post("/admin/site-editor/privacy/approve").type("form").send({ _csrf: extractToken(review.text) }).expect(303);
+  assert.match((await visitor.get("/privacy")).text, /Second added paragraph/);
+  assert.doesNotMatch((await visitor.get("/accessibility")).text, /Second added paragraph/);
+});
+
+test("inquiry form settings are reviewed, validated and keep historical answers after question removal", async () => {
+  const author = await signIn(creds.adminA);
+  const reviewer = await signIn(creds.adminB);
+  const staff = await signIn(creds.editor);
+  const voter = request.agent(ctx.app);
+  const builder = "/admin/site-editor/inquiry-form";
+  const area = "/admin/site-editor/inquire";
+  const editorPage = await author.get(builder).expect(200);
+  assert.match(editorPage.text, /Add question/);
+  await staff.get(builder).expect(403);
+  const token = extractToken(editorPage.text);
+  await author.post(builder).type("form").send({
+    _csrf: token, action: "built-in", show_state_region: "1", show_giving_range: "1", show_newsletter: "1",
+    label_message: "Tell us about your inquiry",
+  }).expect(303);
+  const label = "Can your team attend a call?";
+  await author.post(builder).type("form").send({
+    _csrf: token, action: "save", label, type: "yes_no", required: "1",
+  }).expect(303);
+  assert.doesNotMatch((await voter.get("/inquire").expect(200)).text, /attend a call/);
+  const draft = await reviewer.get("/inquire?preview=1").expect(200);
+  assert.match(draft.text, /Can your team attend a call/);
+  assert.match(draft.text, /Tell us about your inquiry/);
+  assert.doesNotMatch(draft.text, /name="phone"/);
+  const field = draft.text.match(/name="(question_[0-9a-f]{12})"/)[1];
+
+  async function approveDraft() {
+    await author.post(area + "/submit").type("form").send({ _csrf: token }).expect(303);
+    const review = await reviewer.get(area).expect(200);
+    assert.match(review.text, /Inquiry form fields/);
+    await reviewer.post(area + "/approve").type("form").send({ _csrf: extractToken(review.text) }).expect(303);
+  }
+  await approveDraft();
+  assert.match((await voter.get("/contact").expect(200)).text, /Can your team attend a call/);
+  const publicForm = await voter.get("/inquire").expect(200);
+  assert.doesNotMatch(publicForm.text, /name="phone"/);
+  const record = async (table, column) => (await ctx.db(table).first(column))[column];
+  const form = {
+    _csrf: extractToken(publicForm.text), inquiry_type: (await ctx.db("inquiry_type").where({ type_name: "Other" }).first()).inquiry_type_id,
+    first_name: "Test", last_name: "Visitor", email: "inquiry-form-editor@example.test", individual: "on",
+    phone: "invalid hidden input", country: await record("country", "country_id"), pillar: await record("pillar", "pillar_id"),
+    support: await record("support_type", "support_type_id"), message: "I have an inquiry.", consent: "on",
+  };
+  ctx.clock.t += 5000;
+  const invalid = await voter.post("/inquire").type("form").send(form).expect(422);
+  assert.match(invalid.text, /Please answer this question/);
+  await voter.post("/inquire").type("form").send({ ...form, [field]: "Not an option" }).expect(422);
+  await voter.post("/inquire").type("form").send({ ...form, [field]: "Yes" }).expect(303);
+  const inquiry = await ctx.db("inquiry").join("contact", "inquiry.contact_id", "contact.contact_id")
+    .where("contact.email", form.email).first("inquiry.inquiry_id", "inquiry.custom_answers", "contact.phone");
+  assert.equal(inquiry.phone, null);
+  assert.deepEqual(inquiry.custom_answers, [{ label, answer: "Yes", questionId: field.slice("question_".length) }]);
+
+  await author.post(builder).type("form").send({
+    _csrf: token, action: "remove", question_id: field.slice("question_".length),
+  }).expect(303);
+  assert.match((await voter.get("/inquire").expect(200)).text, /Can your team attend a call/);
+  await approveDraft();
+  assert.doesNotMatch((await voter.get("/inquire").expect(200)).text, /Can your team attend a call/);
+  const crm = await staff.get(`/admin/inquiries/${inquiry.inquiry_id}`).expect(200);
+  assert.match(crm.text, /Can your team attend a call\?<\/strong>/);
+  assert.match(crm.text, />Yes<\/dd>/);
+});
+
+test("the Form editor lists shared and standalone forms, with new forms private until approved", async () => {
+  const author = await signIn(creds.adminA);
+  const reviewer = await signIn(creds.adminB);
+  const visitor = request.agent(ctx.app);
+  const builder = "/admin/site-editor/inquiry-form";
+  const area = "/admin/site-editor/inquire";
+  const title = "Volunteer orientation";
+  const path = "/inquire/forms/volunteer-orientation";
+  const slug = path.split("/").pop();
+  const listing = await author.get(builder).expect(200);
+  assert.match(listing.text, /Inquiry and Contact pages share this form/);
+  assert.match(listing.text, /Add form/);
+  assert.match(listing.text, /inquiry-form" aria-current="page">Form editor/);
+  const csrf = extractToken(listing.text);
+  const saved = await author.post(builder).type("form").send({ _csrf: csrf, action: "create-form", title }).expect(303);
+  assert.equal(saved.headers.location, builder + "?form=" + slug + "&saved=1");
+  const managing = await author.get(saved.headers.location).expect(200);
+  assert.match(managing.text, /Volunteer orientation/);
+  assert.match(managing.text, /Draft only/);
+  await visitor.get(path).expect(404);
+  await visitor.get(path + "?preview=1").expect(404);
+  const preview = await reviewer.get(path + "?preview=1").expect(200);
+  assert.match(preview.text, /<h1>Volunteer orientation<\/h1>/);
+  assert.match(preview.text, /type="submit" disabled>Send message/);
+
+  await author.post(builder).type("form").send({
+    _csrf: csrf, action: "save", form_slug: slug, label: "What days are you available?", type: "text", required: "1",
+  }).expect(303);
+  assert.doesNotMatch((await reviewer.get("/inquire?preview=1").expect(200)).text, /What days are you available/);
+  await author.post(area + "/submit").type("form").send({ _csrf: csrf }).expect(303);
+  const review = await reviewer.get(area).expect(200);
+  assert.match(review.text, /Form title: Volunteer orientation/);
+  await reviewer.post(area + "/approve").type("form").send({ _csrf: extractToken(review.text) }).expect(303);
+  const live = await visitor.get(path).expect(200);
+  assert.match(live.text, /What days are you available/);
+  assert.ok(live.text.includes(`method="post" action="${path}"`));
+  assert.doesNotMatch((await visitor.get("/contact").expect(200)).text, /What days are you available/);
+  const name = live.text.match(/name="(question_[0-9a-f]{12})"/)[1];
+  const fieldId = async (table, column) => (await ctx.db(table).first(column))[column];
+  ctx.clock.t += 5000;
+  await visitor.post(path).type("form").send({
+    _csrf: extractToken(live.text), inquiry_type: (await ctx.db("inquiry_type").where({ type_name: "Other" }).first()).inquiry_type_id,
+    first_name: "Test", last_name: "Volunteer", email: "standalone-form@example.test", individual: "on",
+    country: await fieldId("country", "country_id"), pillar: await fieldId("pillar", "pillar_id"),
+    support: await fieldId("support_type", "support_type_id"), message: "I am interested.", consent: "on", [name]: "Monday",
+  }).expect(303);
+  const row = await ctx.db("inquiry").where({ source_page: path }).first("custom_answers");
+  assert.equal(row.custom_answers[0].answer, "Monday");
+});
+
 test("business page deletion requires a different administrator and preserves the program record", async () => {
   const admin = await signIn(creds.adminA);
   const reviewer = await signIn(creds.adminB);
