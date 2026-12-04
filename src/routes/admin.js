@@ -138,12 +138,13 @@ function createAdminRouter({ db, csrf, users, mailer, now = () => Date.now() }) 
 
   // ---------- audit log (read only) ----------
   router.get("/audit", adminOnly, async (req, res) => {
-    const page = Math.max(1, Math.min(100000, parseInt(req.query.page, 10) || 1));
     const [{ n }] = await db("audit_log").count({ n: "*" });
+    const pages = Math.max(1, Math.ceil(Number(n) / PAGE_SIZE));
+    const page = Math.min(pages, Math.max(1, parseInt(req.query.page, 10) || 1)); // past the end -> last page
     const rows = await db("audit_log as a").leftJoin("staff_user as u", "u.user_id", "a.user_id")
       .select("a.audit_id", "a.occurred_at", "a.action", "a.table_name", "a.record_id", "a.details", "u.first_name", "u.last_name")
       .orderBy("a.audit_id", "desc").limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE);
-    res.render("admin/audit", { title: "Audit log", rows, page, pages: Math.max(1, Math.ceil(Number(n) / PAGE_SIZE)), total: Number(n) });
+    res.render("admin/audit", { title: "Audit log", rows, page, pages, total: Number(n) });
   });
 
   return router;

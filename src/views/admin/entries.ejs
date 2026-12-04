@@ -18,10 +18,5 @@
     <button class="btn btn--small" type="submit">Filter</button>
   </form>
   <%- include('../partials/entry-table', { rows, empty: 'No entries match.' }) %>
-  <nav class="pager" aria-label="Pages">
-    <% const q = query ? '&' + query : ''; %>
-    <% if (page > 1) { %><a href="/admin/entries?page=<%= page - 1 %><%= q %>">Newer</a><% } %>
-    <span>Page <%= page %> of <%= pages %></span>
-    <% if (page < pages) { %><a href="/admin/entries?page=<%= page + 1 %><%= q %>">Older</a><% } %>
-  </nav>
+  <%- include('../partials/pager', { page, pages, href: (n) => `/admin/entries?page=${n}${query ? '&' + query : ''}` }) %>
 </section>

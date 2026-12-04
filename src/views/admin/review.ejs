@@ -12,9 +12,5 @@
   <% if (saved) { %><div class="notice" role="status"><p>Saved as <%= saved.toLowerCase() %>.</p></div><% } %>
   <%- include('../partials/field-report-tabs', { tabs, counts, current: tab }) %>
   <%- include('../partials/entry-table', { rows, empty: tab === 'pending' ? 'Nothing is waiting for review.' : 'Nothing to show.' }) %>
-  <nav class="pager" aria-label="Pages">
-    <% if (page > 1) { %><a href="/admin/review?tab=<%= tab %>&page=<%= page - 1 %>">Previous</a><% } %>
-    <span>Page <%= page %> of <%= pages %></span>
-    <% if (page < pages) { %><a href="/admin/review?tab=<%= tab %>&page=<%= page + 1 %>">Next</a><% } %>
-  </nav>
+  <%- include('../partials/pager', { page, pages, href: (n) => `/admin/review?tab=${tab}&page=${n}` }) %>
 </section>

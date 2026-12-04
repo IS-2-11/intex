@@ -22,9 +22,5 @@
     </tbody>
   </table>
   </div>
-  <nav class="pager" aria-label="Pages">
-    <% if (page > 1) { %><a href="/admin/audit?page=<%= page - 1 %>">Newer</a><% } %>
-    <span>Page <%= page %> of <%= pages %></span>
-    <% if (page < pages) { %><a href="/admin/audit?page=<%= page + 1 %>">Older</a><% } %>
-  </nav>
+  <%- include('../partials/pager', { page, pages, href: (n) => `/admin/audit?page=${n}` }) %>
 </section>
