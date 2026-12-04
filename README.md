@@ -133,7 +133,12 @@ Run this once against production before submitting (same DB_* settings, plus the
 node scripts/create-grader-accounts.js   # asks for one password (hidden) for all four accounts
 ```
 
-It creates or resets `grader-admin@srca.example`, `grader-editor@…`, `grader-viewer@…` and `grader-field@…` with
+**Without two-step sign in (what we use for the TAs, D-069):** `node scripts/create-grader-accounts.js --no-mfa`
+makes the same 4 logins password-only. Only these 4 addresses on the reserved `srca.example` domain can skip the code
+step (`src/routes/auth.js`), login rate limits still apply, and each sign-in is audited as `login_success_mfa_exempt`.
+After grading: `node scripts/create-grader-accounts.js --disable`.
+
+Without `--no-mfa`, it creates or resets `grader-admin@srca.example`, `grader-editor@…`, `grader-viewer@…` and `grader-field@…` with
 two-step sign in already on, and prints each account's MFA key once. Put the emails, password and keys in the
 submission (never in the repo). Each TA adds the keys to their own authenticator app, so any number of TAs can
 sign in and nobody is locked out by whoever scanned first. Running it again replaces the password and keys.

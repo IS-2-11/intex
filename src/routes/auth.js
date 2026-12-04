@@ -6,6 +6,14 @@
 //   2. /mfa/verify (MFA already on) or /mfa/setup (first time) checks the 6-digit code. Only then
 //      is the session id replaced AGAIN and `userId` + `mfaOk` stored: fully signed in.
 // Failures give one generic message so the page doesn't reveal which emails have accounts.
+//
+// ONE EXCEPTION (team decision 12-03, D-069): the four INTEX grader logins
+// (grader-admin|editor|viewer|field@<GRADER_EMAIL_DOMAIN>, made by scripts/create-grader-accounts.js --no-mfa)
+// sign in with the password only, so TAs and judges can grade without an authenticator app
+// (Prof Anderson allowed a simple grader login). WHY this is limited: only those exact 4 addresses on a
+// reserved domain that can never receive mail, only while the account has MFA switched off, the same
+// login rate limits apply, every such sign-in is audited as "login_success_mfa_exempt", and
+// `create-grader-accounts.js --disable` switches the accounts off after grading.
 "use strict";
 
 const express = require("express");
@@ -25,6 +33,12 @@ const save = (req) => new Promise((resolve, reject) => req.session.save((e) => (
 // worker who follows an old /admin link still ends up in the field app instead of on a 403 page.
 const defaultHome = (user) => (user.role_name === "field" ? "/field" : "/admin");
 const isUnder = (path, base) => path === base || path.startsWith(base + "/") || path.startsWith(base + "?");
+const GRADER_ROLES = ["admin", "editor", "viewer", "field"];
+function isGraderMfaExempt(user, domain) {
+  if (!user || user.mfa_enabled || !domain) return false;
+  const email = String(user.email || "").toLowerCase();
+  return GRADER_ROLES.some((role) => email === `grader-${role}@${domain}`);
+}
 function landingFor(user, next) {
   if (!next) return defaultHome(user);
   if (user.role_name === "field") return isUnder(next, "/field") || isUnder(next, "/account") ? next : "/field";
@@ -59,7 +73,7 @@ function createAuthRouter({ db, config, csrf, users, passwords, mfa, mailer }) {
   }
 
   // Second step done: swap in a fresh session id and mark the session fully signed in.
-  async function completeLogin(req, res, user) {
+  async function completeLogin(req, res, user, event = "login_success") {
     const next = landingFor(user, safeNext(req.session.pending?.next, ""));
     await regenerate(req);
     req.session.userId = user.user_id;
@@ -67,7 +81,7 @@ function createAuthRouter({ db, config, csrf, users, passwords, mfa, mailer }) {
     req.session.createdAt = Date.now(); // basis of the 12 hour absolute limit
     await db.transaction(async (trx) => {
       await trx("staff_user").where({ user_id: user.user_id }).update({ last_login_at: new Date() });
-      await audit(trx, { userId: user.user_id, action: "login", recordId: user.user_id, details: { event: "login_success" } });
+      await audit(trx, { userId: user.user_id, action: "login", recordId: user.user_id, details: { event } });
     });
     await save(req);
     res.redirect(303, next);
@@ -102,6 +116,8 @@ function createAuthRouter({ db, config, csrf, users, passwords, mfa, mailer }) {
 
     await regenerate(req); // new session id: an id planted before sign-in is useless afterwards
     req.session.pending = { userId: user.user_id, at: Date.now(), next };
+    // Grader logins skip the code step (see the note at the top of this file).
+    if (isGraderMfaExempt(user, config.graderEmailDomain)) return completeLogin(req, res, user, "login_success_mfa_exempt");
     await save(req);
     res.redirect(303, user.mfa_enabled ? "/mfa/verify" : "/mfa/setup");
   });

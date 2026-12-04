@@ -23,7 +23,11 @@ Use the grader script. It makes one login per role with two-step sign in already
 node scripts/create-grader-accounts.js
 ```
 
-It creates or resets `grader-admin@srca.example`, `grader-editor@srca.example`,
+For the TAs and judges we run it with `--no-mfa` (team decision D-069): the same 4 logins, password only,
+no authenticator app needed. Only these 4 addresses can skip two-step sign in. Switch them off after grading with
+`node scripts/create-grader-accounts.js --disable`.
+
+Without `--no-mfa`, it creates or resets `grader-admin@srca.example`, `grader-editor@srca.example`,
 `grader-viewer@srca.example` and `grader-field@srca.example`, and prints each MFA key **once**.
 Add the keys to the presenters' authenticator apps before the presentation. Keep the password and
 keys out of the repo, the slides and the chat; share them privately. Running the script again gives every
