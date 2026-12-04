@@ -36,7 +36,7 @@ effect on the person's next click.
 Field staff record visits on their phones. The app works without signal and sends reports when a
 connection returns. Each report arrives as **Pending**.
 
-1. Open **Reports**. The **Pending** tab lists the oldest report first.
+1. Open **Reports → Field reports**. The **Pending** tab lists the oldest report first.
 
    ![Review queue with the Pending tab open](images/admin-guide/review-queue.jpg)
 
@@ -58,7 +58,7 @@ Things to know:
   consent on record. The report page warns you when consent is missing or withdrawn.
 - If someone else reviewed or changed the report while you had it open, the site asks you to look again
   rather than overwriting their decision.
-- **All field entries** lists every report, with filters for status, pillar, project and date.
+- **Field reports → All** lists every report, with filters for status, pillar, project and date.
 - Admins can correct a report with **Edit** at the top of the report page. The old values are kept, and the report goes back
   to **Pending** so a changed number is reviewed again.
 

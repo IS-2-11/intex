@@ -1,5 +1,5 @@
 <%#
-  Impact reports (GET /admin/reports). Totals, a by-pillar table and a 6-month trend, all built
+  Program results (GET /admin/reports), formerly "Impact reports". Totals, a by-pillar table and a 6-month trend, all built
   from APPROVED field reports by src/services/metrics.js. Tables are wrapped in a focusable
   scroll region so keyboard users can scroll them on small screens.
   Drill-down: every card, pillar and month links to the records behind it (filtered entry list,
@@ -15,7 +15,7 @@
 %>
 <section class="wrap">
   <div class="staff-heading">
-    <h1>Impact reports</h1>
+    <h1>Program results</h1>
     <p>
       Aggregated from <strong>Approved</strong> field reports.
       <% if (metrics.asOfDate) { %>
@@ -26,17 +26,15 @@
     </p>
   </div>
 
-  <p class="form__hint">Click a number, pillar or month to see the reports behind it.</p>
   <dl class="metrics">
-    <%- include('../partials/metric-card', { label: 'Overdue inquiries', value: metrics.overdueInquiries, href: '/admin/inquiries?overdue=1' }) %>
-    <%- include('../partials/metric-card', { label: 'Pending review', value: metrics.pendingEntries, href: '/admin/review?tab=pending' }) %>
-    <%- include('../partials/metric-card', { label: 'Needs update', value: metrics.needsUpdateEntries, href: '/admin/review?tab=needs-update' }) %>
+    <%- include('../partials/metric-card', { label: 'People served', value: metrics.peopleServed, href: '/admin/reports/people-served' }) %>
+    <%- include('../partials/metric-card', { label: 'Jobs reported', value: metrics.employees, href: '/admin/reports/employees' }) %>
     <%- include('../partials/metric-card', { label: 'Approved reports', value: metrics.approvedEntries, href: '/admin/review?tab=approved' }) %>
-    <%- include('../partials/metric-card', { label: 'Employees reported', value: metrics.employees, href: '/admin/reports/employees' }) %>
+    <%- include('../partials/metric-card', { label: 'Active programs', value: metrics.activePrograms, href: '/admin/data/program' }) %>
   </dl>
 
-  <h2>Impact by pillar</h2>
-  <div class="table-wrap" role="region" aria-label="Impact by pillar" tabindex="0">
+  <h2>Results by pillar</h2>
+  <div class="table-wrap" role="region" aria-label="Results by pillar" tabindex="0">
     <table class="table">
       <thead><tr><th scope="col">Pillar</th><th scope="col">Approved reports</th><th scope="col">People served</th></tr></thead>
       <tbody>
@@ -52,7 +50,7 @@
   </div>
 
   <h2>Last 6 months (approved reports)</h2>
-  <div class="table-wrap" role="region" aria-label="Monthly impact trend" tabindex="0">
+  <div class="table-wrap" role="region" aria-label="Monthly results" tabindex="0">
     <table class="table">
       <thead><tr><th scope="col">Month</th><th scope="col">Approved reports</th><th scope="col">People served</th></tr></thead>
       <tbody>

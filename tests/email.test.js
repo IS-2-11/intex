@@ -361,16 +361,15 @@ test("signed-in staff can use the public donor inquiry form and sign out", async
   assert.equal(signedOut.status, 303);
 });
 
-test("staff overview counts inquiries and first replies without counting spam", async () => {
+test("Home and Inquiries count inquiries and first replies without counting spam", async () => {
   hold();
   const viewer = await staffAgent("viewer");
   const readCounts = async () => {
+    // Home to-do row for "awaiting a first reply"; the total is the Inquiries list count.
     const overview = await viewer.agent.get("/admin");
     assert.equal(overview.status, 200);
-    // Each number is a clickable card (partials/metric-card.ejs): label link in <dt>, value in <dd>.
-    const card = (label) => overview.text.match(new RegExp(`>${label}</a>[\\s\\S]*?</dt>\\s*<dd>([\\d,]+)</dd>`));
-    const total = card("Inquiries received");
-    const awaiting = card("Awaiting a first reply");
+    const awaiting = overview.text.match(/todo__count">([\d,]+)<\/span>\s*<span class="todo__text">awaiting a first reply/);
+    const total = (await viewer.agent.get("/admin/inquiries")).text.match(/<p>([\d,]+) inquir(?:y|ies), newest first/);
     assert.ok(total && awaiting);
     return [Number(total[1].replace(/,/g, "")), Number(awaiting[1].replace(/,/g, ""))];
   };

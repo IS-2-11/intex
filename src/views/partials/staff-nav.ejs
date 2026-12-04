@@ -22,42 +22,52 @@
       ]
     : [
         {
-          heading: 'Daily work',
+          heading: null, // the main places: no heading, always at the top
           links: [
             ['/admin', 'Home'],
-            ['/admin/review', 'Reports'],
             ['/admin/inquiries', 'Inquiries'],
-            ['/admin/reports', 'Impact reports'],
+            ...(['admin', 'editor'].includes(role) ? [['/field', 'Field app', { newTab: true }]] : []),
           ],
         },
         {
-          heading: 'Website & programs',
+          heading: 'Reports',
           links: [
-            ['/admin/data/program', 'Programs'],
-            ['/admin/data/story', 'Stories'],
+            ['/admin/review', 'Field reports', { also: ['/admin/entries', '/admin/conflicts'] }],
+            ['/admin/reports', 'Program results'],
+            ['/admin/financial', 'Financial reports'],
+          ],
+        },
+        {
+          heading: 'Website',
+          links: [
             ['/admin/content', 'Website pages'],
+            ['/admin/data/story', 'Stories'],
+            ['/admin/data/program', 'Programs & businesses'],
             ['/admin/consent', 'Photo consent'],
-            ...(['admin', 'editor'].includes(role) ? [['/field', 'Field app', { newTab: true }]] : []),
           ],
         },
         {
           heading: 'Settings & help',
           links: [
-            ['/admin/entries', 'All field entries'],
             ['/admin/data', 'Records & lists'],
-            ['/admin/help', 'Help & backups'],
             ...(role === 'admin' ? [['/admin/users', 'Staff & access'], ['/admin/audit', 'Activity log']] : []),
+            ['/admin/help', 'Help & backups'],
             ['/account/password', 'Change password'],
           ],
         },
       ];
+  // opts.also: other paths that belong to the same menu item (e.g. one field report's page).
+  const linkOpts = Object.fromEntries(groups.flatMap((g) => g.links).map(([href, , opts = {}]) => [href, opts]));
+  const under = (base) => currentPath === base || currentPath.startsWith(base + '/');
   const active = (href) => {
+    if ((linkOpts[href]?.also || []).some(under)) return true;
     if (href === '/admin/data') {
       return currentPath === '/admin/data' || (
         currentPath.startsWith('/admin/data/') &&
         !['program', 'story'].some((t) => currentPath === `/admin/data/${t}` || currentPath.startsWith(`/admin/data/${t}/`))
       );
     }
+    if (href === '/admin/review') return under(href);
     return currentPath === href || (href !== '/admin' && currentPath.startsWith(href + '/'));
   };
 %>
@@ -76,7 +86,7 @@
     <nav aria-label="Staff navigation">
       <% groups.forEach((group) => { %>
         <div class="staff-nav__group">
-          <p class="staff-nav__heading"><%= group.heading %></p>
+          <% if (group.heading) { %><p class="staff-nav__heading"><%= group.heading %></p><% } %>
           <ul>
             <% group.links.forEach(([href, label, opts = {}]) => { %>
               <li><a href="<%= href %>"<%- active(href) ? ' aria-current="page"' : '' %><%- opts.newTab ? ' target="_blank" rel="noopener"' : '' %>><%= label %><% if (opts.newTab) { %><span class="sr-only"> (opens in a new tab)</span><% } %></a></li>

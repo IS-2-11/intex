@@ -1,0 +1,71 @@
+<%#
+  Financial reports for staff (GET /admin/financial in src/routes/admin.js, data from
+  getStaffFinancialOverview() in src/services/financialReports.js). A year picker, the year's
+  spending by category next to the year before, and a checklist of that year's annual documents.
+  Money arrives as BigInt cents and is formatted here so totals are exact. Editing still happens in
+  Records & lists (Annual spending / Accountability documents), linked from the buttons.
+-%>
+<%
+  const usd = (cents) => {
+    const c = BigInt(cents);
+    const sign = c < 0n ? '-' : '';
+    const abs = c < 0n ? -c : c;
+    return `${sign}$${(abs / 100n).toLocaleString('en')}`;
+  };
+  const statusText = { published: 'Published', saved: 'Saved, not published', missing: 'Missing' };
+%>
+<section class="wrap">
+  <div class="staff-heading">
+    <h1>Financial reports</h1>
+  </div>
+
+  <form class="staff-filter" method="get" action="/admin/financial">
+    <div class="field">
+      <label for="f-year">Year</label>
+      <select id="f-year" name="year">
+        <% finance.years.forEach((y) => { %><option value="<%= y %>"<%- y === finance.year ? ' selected' : '' %>><%= y %></option><% }) %>
+      </select>
+    </div>
+    <button class="btn btn--small" type="submit">Show</button>
+    <% if (canWrite) { %>
+      <a class="btn btn--small btn--outline" href="/admin/data/spending">Add spending</a>
+      <a class="btn btn--small btn--outline" href="/admin/data/document">Add document</a>
+    <% } %>
+    <a class="btn btn--small btn--outline" href="/financial-reports?year=<%= finance.year %>" target="_blank" rel="noopener">Public page<span class="sr-only"> (opens in a new tab)</span></a>
+  </form>
+
+  <h2>Documents for <%= finance.year %></h2>
+  <ul class="todo__list doc-checklist">
+    <% finance.checklist.forEach((c) => { %>
+      <li class="todo__row doc-checklist__row doc-checklist__row--<%= c.status %>">
+        <span class="doc-checklist__mark" aria-hidden="true"><%= c.status === 'published' ? '✓' : c.status === 'saved' ? '…' : '!' %></span>
+        <span class="todo__text">
+          <strong><%= c.title %></strong>
+          <span class="table-meta"><%= statusText[c.status] %><% if (c.documents.length) { %>: <% c.documents.forEach((d, i) => { %><%= i ? ', ' : '' %><% if (d.href) { %><a href="<%= d.href %>" target="_blank" rel="noopener"><%= d.title %></a><% } else { %><%= d.title %><% } %><% }) %><% } %></span>
+        </span>
+        <% if (canWrite && c.status !== 'published') { %><a class="btn btn--small" href="/admin/data/document"><%= c.status === 'saved' ? 'Publish' : 'Upload' %><span class="sr-only">: <%= c.title %></span></a><% } else { %><span></span><% } %>
+      </li>
+    <% }) %>
+  </ul>
+  <% if (finance.standing.total) { %><p class="table-meta">Standing records (registration, board, policies): <%= finance.standing.published %> of <%= finance.standing.total %> published.</p><% } %>
+
+  <h2>Spending in <%= finance.year %>: <%= usd(finance.totalCents) %></h2>
+  <% if (finance.hasLastYear) { %><p class="table-meta"><%= finance.year - 1 %>: <%= usd(finance.lastTotalCents) %></p><% } %>
+  <div class="table-wrap" role="region" aria-label="Spending by category" tabindex="0">
+    <table class="table">
+      <thead><tr><th scope="col">Category</th><th scope="col">Area</th><th scope="col"><%= finance.year %></th><th scope="col"><%= finance.year - 1 %></th><th scope="col">Change</th></tr></thead>
+      <tbody>
+        <% finance.spendingRows.forEach((r) => { %>
+          <tr>
+            <td><%= r.category %></td>
+            <td><%= r.area %></td>
+            <td><%= usd(r.cents) %></td>
+            <td><%= r.lastCents ? usd(r.lastCents) : '—' %></td>
+            <td><%= r.lastCents ? (r.cents >= r.lastCents ? '+' : '') + usd(r.cents - r.lastCents) : 'new' %></td>
+          </tr>
+        <% }) %>
+        <% if (!finance.spendingRows.length) { %><tr><td colspan="5">No spending recorded for <%= finance.year %> or <%= finance.year - 1 %>.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</section>

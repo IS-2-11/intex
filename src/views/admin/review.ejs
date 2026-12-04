@@ -1,18 +1,16 @@
 <%#
-  Field report review queue (GET /admin/review, src/routes/reviews.js). Tabs filter by review
+  Field reports: review queue (GET /admin/review, src/routes/reviews.js). Tabs filter by review
   status (pending / needs update / approved ...) with counts. Only APPROVED entries count toward
   the public numbers, which is why staff review every report from the field app.
 -%>
 <section class="wrap">
   <div class="staff-heading">
-    <h1>Reports</h1>
+    <h1>Field reports</h1>
     <p>Only approved entries count toward public results.</p>
   </div>
   <% if (conflictCount) { %><div class="notice"><p><%= conflictCount %> entr<%= conflictCount === 1 ? 'y has' : 'ies have' %> a sync conflict waiting for a decision. <a href="/admin/conflicts">Compare versions</a>.</p></div><% } %>
   <% if (saved) { %><div class="notice" role="status"><p>Saved as <%= saved.toLowerCase() %>.</p></div><% } %>
-  <nav class="status-tabs" aria-label="Review status">
-    <% Object.entries(tabs).forEach(([key, label]) => { %><a class="status-tab status-tab--<%= key %>" href="/admin/review?tab=<%= key %>"<%- key === tab ? ' aria-current="page"' : '' %>><span class="status-dot" aria-hidden="true"></span><%= label %> <span class="status-tab__count"><span class="sr-only">(</span><%= counts[key] %><span class="sr-only">)</span></span></a><% }) %>
-  </nav>
+  <%- include('../partials/field-report-tabs', { tabs, counts, current: tab }) %>
   <%- include('../partials/entry-table', { rows, empty: tab === 'pending' ? 'Nothing is waiting for review.' : 'Nothing to show.' }) %>
   <nav class="pager" aria-label="Pages">
     <% if (page > 1) { %><a href="/admin/review?tab=<%= tab %>&page=<%= page - 1 %>">Previous</a><% } %>
