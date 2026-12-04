@@ -1,12 +1,16 @@
 <%#
   Staff how-to guide and backup notes (GET /admin/help in src/routes/content.js). Static
-  help text so non-technical SR&C staff can publish content, work inquiries, withdraw consent and
-  understand how the database is backed up on AWS RDS.
+  help text so non-technical SR&C staff can do the everyday jobs (the brief's handoff test:
+  publish an update, approve a field entry, export the CRM) and understand how the database is
+  backed up on AWS RDS. Kept short on purpose: the step-by-step versions live in
+  docs/admin-guide.md and docs/runbook.md (linked below). Updated 12-03 for the Site editor,
+  Business manager, Form editor, the second-admin switch and staff accounts.
+  Button names here match the screens; if a screen or rule changes in code, update its card.
 -%>
 <section class="wrap wrap--narrow">
   <div class="staff-heading">
     <h1>Staff how-to guide &amp; backups</h1>
-    <p>Quick instructions for publishing content, reviewing entries, managing inquiries, withdrawing consent, and verifying backups.</p>
+    <p>Quick instructions for publishing content, reviewing field reports, managing inquiries, staff accounts, consent, and backups.</p>
     <p>Step-by-step versions: the <a href="https://github.com/IS-2-11/intex/blob/main/docs/admin-guide.md">admin guide</a> for staff, and the <a href="https://github.com/IS-2-11/intex/blob/main/docs/runbook.md">runbook</a> for whoever runs the site.</p>
   </div>
 
@@ -14,27 +18,46 @@
 
   <article class="card help-card">
     <h2>1. Publishing public content</h2>
-    <p>Only <strong>Admin</strong> and <strong>Staff</strong> accounts have publishing rights. Administrators change page text and photos in the <a href="/admin/site-editor">Site editor</a>: edit on the page, save a draft, submit it, and a second administrator approves it before it goes live. Public numbers on the home page only include <strong>Approved</strong> field reports.</p>
-    <p>To update the <a href="/financial-reports">yearly financial reports</a>, use <a href="/admin/data/spending">Annual Spending</a> for public yearly figures in USD. In <a href="/admin/data/document">Accountability Documents</a>, link to a reviewed public copy and check Published when it is ready. Enter the reporting year for annual filings and statements. Leave the year blank for standing records such as registration, exemption records, and policies.</p>
-  </article>
-
-  <article class="card help-card">
-    <h2>2. Managing inquiries &amp; CSV export</h2>
-    <p>Open <a href="/admin/inquiries">Inquiries</a> to filter by status, type, pillar, owner, or 5-business-day overdue flags. Assign an owner to notify them by email, log internal notes, add additional contacts, or send replies. <strong>Admins</strong> can export the filtered list to CSV (every export is logged in the audit trail).</p>
-  </article>
-
-  <article class="card help-card">
-    <h2>3. Consent withdrawal</h2>
-    <p>If a person or guardian asks to withdraw photo or story consent, open <a href="/admin/consent">Consent</a>, search their name, and click <strong>Withdraw</strong>. Linked photos (via <code>photo_publishable</code>) and linked stories disappear from public routes immediately.</p>
-  </article>
-
-  <article class="card help-card">
-    <h2>4. Database backups &amp; restore policy (A-06 / I-06)</h2>
+    <p>Only <strong>Administrator</strong> and <strong>Staff</strong> accounts can publish. A saved draft never changes the live site until it is published, and every change is written to the activity log.</p>
     <ul>
-      <li><strong>Automated daily backups:</strong> Amazon RDS PostgreSQL 18 takes automated daily snapshots with point-in-time recovery (PITR) enabled in <code>us-east-2</code>.</li>
-      <li><strong>Photos:</strong> Field photos are stored in a private, AES-256 encrypted Amazon S3 bucket (<code>srac-prod-photos-*</code>).</li>
-      <li><strong>Verified restore test:</strong> Point-in-time recovery was tested on <code>2026-12-02</code> (<code>srac-restore-test</code>), confirming all 55 tables, lookup seeds, and live inquiries restored cleanly over TLSv1.3 before deleting the temporary instance.</li>
-      <li><strong>If a restore is needed:</strong> Contact an administrator with AWS access to restore a point-in-time snapshot, verify row counts, and swap <code>DB_HOST</code> if needed.</li>
+      <li><strong>Page text and photos (administrators):</strong> open the <a href="/admin/site-editor">Site editor</a>, click the text or photo to change, then <strong>Save draft</strong>, <strong>Submit for review</strong>, and <strong>Review and approve</strong> to publish. For now one administrator can submit and approve their own change; the two-administrator rule comes back on with the server setting <code>SITE_REQUIRE_SECOND_ADMIN=1</code>.</li>
+      <li><strong>Stories and programs:</strong> open <a href="/admin/data/story">Stories</a> or <a href="/admin/data/program">Programs</a>, use <strong>Add story</strong> or <strong>Add program</strong>, <strong>Save draft</strong>, then <strong>Publish live</strong>. Each record keeps its history, so you can <strong>Restore</strong> an older version or <strong>Unpublish</strong>. A story only appears publicly when it is linked to at least one active consent record.</li>
+      <li><strong>Business pages (administrators):</strong> the <a href="/admin/site-editor/business-pages">Business manager</a> lists every social business page. Deleting a page is a request that an administrator approves; the program and its reports are kept. The same server setting decides whether a second administrator must approve it (off for now).</li>
+      <li><strong>Inquiry form (administrators):</strong> change the questions on the public inquiry form in the <a href="/admin/site-editor/inquiry-form">Form editor</a>. Answers to extra questions are saved with each inquiry.</li>
+      <li><strong>Financial reports:</strong> use <a href="/admin/data/spending">Annual Spending</a> for the public yearly figures (USD) on the <a href="/financial-reports">financial reports</a> page. In <a href="/admin/data/document">Accountability Documents</a>, upload a reviewed public PDF (or paste a public link), enter the reporting year for annual filings and statements (leave it blank for registration, exemption records and policies), and check Published when it is ready.</li>
+    </ul>
+    <p>Public numbers on the home page, the impact map and the business pages only count <strong>Approved</strong> field reports.</p>
+  </article>
+
+  <article class="card help-card">
+    <h2>2. Reviewing field reports</h2>
+    <p>Open <a href="/admin/review">Field reports</a>. Check each report's numbers, photos and consent, then choose <strong>Approve</strong> (it now counts on the public site) or <strong>Send back</strong> with a note saying what to fix. The field worker sees the note in the field app, fixes the report and sends it again. If two phones changed the same report, it is listed as a conflict so you can compare both versions and keep the right one.</p>
+  </article>
+
+  <article class="card help-card">
+    <h2>3. Managing inquiries &amp; CSV export</h2>
+    <p>Open <a href="/admin/inquiries">Inquiries</a> to search and filter by status, type, pillar, owner, or the 5-business-day overdue flag. Assign an owner to notify them by email, log internal notes, add contacts, or send a reply. AI suggests a type, pillar and draft reply, but a person always decides and sends; nothing is sent automatically. <strong>Administrators</strong> can export the filtered list to CSV (every export is logged in the activity log).</p>
+  </article>
+
+  <article class="card help-card">
+    <h2>4. Staff accounts</h2>
+    <p>Open <a href="/admin/users">Staff &amp; access</a> to add a staff member and choose their role. At their first sign in they set up two-step sign in with an authenticator app. Administrators can change a role, reset a password or two-step sign in, and deactivate an account (it stops working at the person's next click). Never share one sign in between people.</p>
+  </article>
+
+  <article class="card help-card">
+    <h2>5. Consent withdrawal</h2>
+    <p>If a person or guardian asks to withdraw photo or story consent, open <a href="/admin/consent">Photo consent</a>, search their name, and click <strong>Withdraw</strong>. Their linked photos and stories disappear from the public site immediately. Photos that show a child are never placed on the public impact map, even with a guardian's consent.</p>
+  </article>
+
+  <article class="card help-card">
+    <h2>6. Database backups &amp; restore policy (A-06 / I-06)</h2>
+    <ul>
+      <li><strong>Automated daily backups:</strong> the Amazon RDS PostgreSQL 18 database (<code>us-east-2</code>) is backed up every day between 08:00 and 08:30 UTC (1:00 AM Mountain, 7:00 PM Solomon Islands time). Backups are kept for <strong>7 days</strong>, and point-in-time restore can go back to any moment in that window.</li>
+      <li><strong>Protected from accidents:</strong> deletion protection is on, so the database cannot be deleted by mistake, and every connection is encrypted (TLS, with the RDS certificate checked).</li>
+      <li><strong>Photos and documents:</strong> field photos, site photos and uploaded PDFs are stored in a private, AES-256 encrypted Amazon S3 bucket (<code>srac-prod-photos-*</code>) that only the app server can reach. They are not versioned yet, so a deleted file cannot be recovered.</li>
+      <li><strong>Verified restore test:</strong> a point-in-time restore was tested on <code>2026-12-02</code> into a temporary database (<code>srac-restore-test</code>). All 55 tables, the lookup lists and live inquiries matched production; the temporary database was then deleted so it costs nothing.</li>
+      <li><strong>If a restore is needed:</strong> the administrator with AWS access follows the restore steps in the <a href="https://github.com/IS-2-11/intex/blob/main/docs/runbook.md">runbook</a>: restore to a new database, check the row counts, then point the app at it (<code>DB_HOST</code>).</li>
+      <li><strong>Sample data:</strong> each set of sample data (labelled "sample") can be removed with one command; see the runbook.</li>
     </ul>
   </article>
 </section>
