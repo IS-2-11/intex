@@ -250,7 +250,7 @@ test("inquiry form settings are reviewed, validated and keep historical answers 
   const builder = "/admin/site-editor/inquiry-form";
   const area = "/admin/site-editor/inquire";
   const editorPage = await author.get(builder).expect(200);
-  assert.match(editorPage.text, /Add question/);
+  assert.match(editorPage.text, /Add field/);
   await staff.get(builder).expect(403);
   const token = extractToken(editorPage.text);
   await author.post(builder).type("form").send({
@@ -354,6 +354,57 @@ test("the Form editor lists shared and standalone forms, with new forms private 
   }).expect(303);
   const row = await ctx.db("inquiry").where({ source_page: path }).first("custom_answers");
   assert.equal(row.custom_answers[0].answer, "Monday");
+});
+
+test("form layout drafts reorder and resize fields, remove optional widgets, and keep core fields", async () => {
+  const author = await signIn(creds.adminA);
+  const reviewer = await signIn(creds.adminB);
+  const visitor = request(ctx.app);
+  const builder = "/admin/site-editor/inquiry-form";
+  const area = "/admin/site-editor/inquire";
+  const formSlug = "layout-test";
+  const path = "/inquire/forms/" + formSlug;
+  const index = await author.get(builder).expect(200);
+  const _csrf = extractToken(index.text);
+  await author.post(builder).type("form").send({ _csrf, action: "create-form", title: "Layout test" }).expect(303);
+  await author.post(builder).type("form").send({ _csrf, action: "save", form_slug: formSlug,
+    label: "Your preferences", type: "textarea" }).expect(303);
+
+  const form = await author.get(builder + "?form=" + formSlug).expect(200);
+  assert.match(form.text, /Save layout draft/);
+  assert.match(form.text, /data-drag-handle draggable="true"/);
+  const layoutToken = (html) => html.match(/name="layout_token" value="([^"]+)"/)[1];
+  const widgetKeys = [...form.text.matchAll(/name="field_order" value="([^"]+)"/g)].map((match) => match[1]);
+  const customKey = widgetKeys.find((key) => key.startsWith("question_"));
+  const layout = { _csrf, action: "layout", form_slug: formSlug, layout_token: layoutToken(form.text),
+    form_width: "wide", width_message: "two-thirds", height_message: "tall", width_email: "third",
+    field_order: ["message", "email", "message", "unknown", ...widgetKeys.filter((key) => !["message", "email"].includes(key))] };
+  await author.post(builder).type("form").send({ ...layout, remove_widget: "consent" }).expect(422);
+  await author.post(builder).type("form").send({ ...layout, remove_widget: "phone" }).expect(303);
+  await author.post(builder).type("form").send(layout).expect(422);
+
+  const preview = (await reviewer.get(path + "?preview=1").expect(200)).text;
+  const fieldNames = (html) => [...html.matchAll(/data-inquiry-field="([^"]+)"/g)].map((match) => match[1]);
+  assert.deepEqual(fieldNames(preview).slice(0, 2), ["message", "email"]);
+  assert.ok(fieldNames(preview).includes("consent") && fieldNames(preview).includes(customKey));
+  assert.ok(!fieldNames(preview).includes("phone") && !fieldNames(preview).includes("unknown"));
+  assert.match(preview, /inquiry-form-width--wide/);
+  assert.match(preview, /inquiry-widget--two-thirds" data-inquiry-field="message"/);
+  assert.match(preview, /inquiry-textarea--tall/);
+
+  const after = (await author.get(builder + "?form=" + formSlug).expect(200)).text;
+  assert.match(after, /name="restore_widget" value="phone"/);
+  await author.post(builder).type("form").send({ ...layout, layout_token: layoutToken(after), remove_widget: customKey }).expect(303);
+  await visitor.get(path).expect(404);
+  await author.post(area + "/submit").type("form").send({ _csrf }).expect(303);
+  const review = await reviewer.get(area).expect(200);
+  assert.match(review.text, /Form width: Wide/);
+  assert.match(review.text, /Message \(Two thirds, Tall height\)/);
+  await reviewer.post(area + "/approve").type("form").send({ _csrf: extractToken(review.text) }).expect(303);
+  const live = (await visitor.get(path).expect(200)).text;
+  assert.deepEqual(fieldNames(live).slice(0, 2), ["message", "email"]);
+  assert.ok(!fieldNames(live).includes(customKey) && !fieldNames(live).includes("phone"));
+  assert.ok(fieldNames((await visitor.get("/inquire").expect(200)).text).includes("message"));
 });
 
 test("business page deletion requires a different administrator and preserves the program record", async () => {

@@ -58,10 +58,12 @@
   <% }) %>
   <% if (canAdd) { %>
     <details class="card">
-      <summary>Add question</summary>
+      <summary>Add field</summary>
       <%- include('../partials/inquiry-question-editor', { question: { id: 'new', label: '', type: 'text', required: false } }) %>
     </details>
   <% } %>
+
+  <%- include('../partials/inquiry-layout-editor') %>
 
   <h2>Built-in fields</h2>
   <p>Change question wording or hide optional fields. Contact details, routing fields, the message, and consent support the CRM workflow.</p>

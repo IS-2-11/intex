@@ -15,6 +15,7 @@
 "use strict";
 
 const { audit } = require("./audit");
+const { isFormKey } = require("./inquiryForm");
 
 const GROUPS = {
   home: { label: "Home page", path: "/" },
@@ -92,7 +93,8 @@ function cleanBlocks(input) {
     } else {
       const text = String(value ?? "").replace(/\r\n?/g, "\n").replace(/ /g, " ").trim();
       if (!text) return { error: "A text spot can't be empty. Undo the change or type some text." };
-      if (text.length > MAX_TEXT) return { error: `Each text spot can hold up to ${MAX_TEXT} characters.` };
+      const maxLength = isFormKey(key) ? 12000 : MAX_TEXT;
+      if (text.length > maxLength) return { error: `Each text spot can hold up to ${maxLength} characters.` };
       out[key] = text;
     }
   }

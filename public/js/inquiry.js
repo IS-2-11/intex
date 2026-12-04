@@ -9,7 +9,7 @@
 
   var typeSelect = form.querySelector("#f-inquiry_type");
   var individual = form.querySelector("#f-individual");
-  var orgFields = form.querySelector(".org-fields");
+  var orgFields = form.querySelectorAll("[data-for-organization]");
   var orgLabel = form.querySelector("[data-org-label]");
 
   function currentSlug() {
@@ -20,9 +20,9 @@
     var slug = currentSlug();
     var orgRequired = slug === "university" || slug === "business";
     // Universities and businesses are always organizations, so the "individual" box is not offered.
-    individual.closest(".field").hidden = orgRequired;
+    individual.closest("[data-inquiry-field]").hidden = orgRequired;
     if (orgRequired) individual.checked = false;
-    orgFields.hidden = individual.checked;
+    orgFields.forEach(function (field) { field.hidden = individual.checked; });
     if (orgLabel) orgLabel.textContent = slug === "university" ? "University" : "Organization";
 
     form.querySelectorAll("[data-only-for]").forEach(function (el) {

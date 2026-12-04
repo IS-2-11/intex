@@ -13,8 +13,10 @@ const { createSiteText, renderMarkup, GROUPS, KEY_RE, groupOf, groupForPath } = 
 const {
   MAX_QUESTIONS, LABEL_LIMIT, OPTIONAL, PROMPTS, TYPES, readInquiryForm, describeInquiryForm, inquiryFormView,
   newFormSlug, formKey, formPath, slugFromPath, isFormKey, listInquiryForms,
+  FIELD_WIDTHS, FORM_WIDTHS, TEXT_HEIGHTS, inquiryWidgets, updateInquiryLayout,
 } = require("../services/inquiryForm");
 const INQUIRY_FORM_PATH = "/site-editor/inquiry-form";
+const layoutToken = (value) => crypto.createHash("sha256").update(value ?? "").digest("base64url");
 
 const escapeAttr = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const isAdmin = (req) => req.user && req.user.role_name === "admin";
@@ -116,6 +118,8 @@ function createSiteEditorRouter({ db, csrf, storage }) {
     return res.status(error ? 422 : 200).render("admin/inquiry-form-editor", {
       title: "Form editor", pageClass: "page-admin", form, forms: directory.forms, selected,
       optional: OPTIONAL, prompts: PROMPTS, questionTypes: TYPES, labelLimit: LABEL_LIMIT,
+      widgets: inquiryWidgets(form), fieldWidths: FIELD_WIDTHS, formWidths: FORM_WIDTHS, textHeights: TEXT_HEIGHTS,
+      layoutToken: layoutToken(directory.draft[formKey(slug)]),
       canAdd: form.questions.length < MAX_QUESTIONS, error, saved,
     });
   };
@@ -141,6 +145,12 @@ function createSiteEditorRouter({ db, csrf, storage }) {
     const form = readInquiryForm(before);
     if (creating) {
       form.title = title;
+    } else if (req.body.action === "layout") {
+      if (req.body.layout_token !== layoutToken(before)) {
+        return error("This form changed while you were editing. Check the latest layout and try again.");
+      }
+      const failure = updateInquiryLayout(form, req.body);
+      if (failure) return error(failure);
     } else if (req.body.action === "built-in") {
       if (slug && (!title || title.length > LABEL_LIMIT)) return error("Enter a valid title for this form.");
       if (slug) form.title = title;

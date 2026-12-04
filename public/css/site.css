@@ -423,9 +423,24 @@ html.has-scroll-reveal [data-reveal].is-visible { opacity: 1; transform: transla
 
 /* The same form controls keep their labels, errors and server-side validations across layouts. */
 .form { display: grid; gap: 1rem; }
+/* Layout widgets follow document order. Narrow screens always show one field per row. */
+.inquiry-form-width--compact { max-width: 36rem; }
+.inquiry-form-width--wide { max-width: 65rem; }
+.inquiry-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.inquiry-widget { min-width: 0; }
+.inquiry-widget[hidden] { display: none; }
+textarea.inquiry-textarea--compact { min-height: 5rem; height: 5rem; }
+textarea.inquiry-textarea--tall { min-height: 14rem; height: 14rem; }
+@media (min-width: 680px) {
+  .inquiry-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .inquiry-widget { grid-column: span 12; }
+  .inquiry-widget--half { grid-column: span 6; }
+  .inquiry-widget--third { grid-column: span 4; }
+  .inquiry-widget--two-thirds { grid-column: span 8; }
+}
 .form__hint { margin: 0; color: var(--muted); font-size: .96rem; }
 .field { display: grid; gap: .28rem; min-width: 0; }
-.field[hidden], .org-fields[hidden] { display: none; }
+.field[hidden] { display: none; }
 .field-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .field > label, legend { font-weight: 700; }
 input[type="text"], input[type="email"], input[type="tel"], input[type="date"], input[type="password"], select, textarea {

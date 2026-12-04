@@ -986,3 +986,35 @@
 @media (max-width: 700px) {
   .staff-user-tools .field-row { grid-template-columns: 1fr; }
 }
+
+/* Form editor canvas uses the public form's grid widths with controls on each widget. */
+.form-layout-width { max-width: 14rem; }
+.form-layout-canvas {
+  width: 100%;
+  padding: clamp(0.5rem, 2vw, 1.25rem);
+  background: #e8f0f4;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+}
+.form-layout-canvas.inquiry-form-width--standard { max-width: 47rem; }
+.staff-layout .form-layout-widget {
+  display: grid;
+  align-content: start;
+  gap: 0.65rem;
+  padding: 0.75rem;
+}
+.form-layout-widget__title { display: flex; align-items: flex-start; gap: 0.45rem; overflow-wrap: anywhere; }
+.form-layout-widget__handle { cursor: grab; color: var(--muted); font-weight: 700; letter-spacing: -0.14em; padding-inline: 0.25rem; }
+.form-layout-widget__settings { display: grid; gap: 0.25rem; font-size: 0.88rem; }
+.form-layout-widget__settings select { padding-block: 0.35rem; min-height: 2.5rem; }
+.form-layout-widget [data-move][hidden] { display: none; }
+.form-layout-widget[data-dragging] { opacity: 0.55; }
+.form-layout-widget[data-drag-target] { outline: 2px solid var(--teal); }
+
+.site-editor-tools { display: grid; gap: 1.25rem 2rem; margin-top: 1.5rem; }
+.site-editor-tools > section { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }
+.staff-layout .site-editor-tools h2, .site-editor-tools p { margin: 0; }
+.site-editor-tools .btn { margin-top: auto; }
+@media (min-width: 620px) {
+  .site-editor-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
