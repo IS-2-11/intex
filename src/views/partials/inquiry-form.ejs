@@ -1,0 +1,174 @@
+<%#
+  The inquiry form, shared by /inquire (public/inquire.ejs) and the Contact page (public/contact.ejs).
+  Needs: lookups, values, errors, inquiryCsrfToken, formError. Everything the visitor typed is printed
+  with the escaping tag, never the raw one. The form always posts to /inquire, which re-shows it with
+  the visitor's answers on /inquire if something needs fixing.
+-%>
+<%
+  const err = (name) => errors[name];
+  const selected = (list, id) => list.includes(id);
+  const typeSlugs = Object.fromEntries(lookups.inquiryTypes.map((t) => [t.id, t.slug]));
+  const errorFields = Object.keys(errors);
+  const fieldLabels = {
+    inquiry_type: 'Inquiry type', first_name: 'First name', last_name: 'Last name', email: 'Email', phone: 'Phone',
+    individual: 'Individual', organization: 'Organization', job_title: 'Role', country: 'Country', state_region: 'State or region',
+    pillar: 'Areas of interest', support: 'Ways to help', giving_range: 'Giving range', university_program: 'University program',
+    message: 'Message', consent: 'Consent'
+  };
+%>
+<% if (formError) { %>
+  <div class="alert" role="alert"><p><%= formError %></p></div>
+<% } %>
+<% if (errorFields.length) { %>
+  <div class="alert" role="alert" tabindex="-1" id="error-summary">
+    <h2 class="h3">Please fix <%= errorFields.length === 1 ? 'this' : 'these' %>:</h2>
+    <ul>
+      <% errorFields.forEach((f) => { %>
+        <li><a href="#f-<%= f %>"><%= fieldLabels[f] || f %>: <%= errors[f] %></a></li>
+      <% }) %>
+    </ul>
+  </div>
+<% } %>
+
+<form class="<%= locals.formClass || 'card form' %>" method="post" action="/inquire" novalidate data-types="<%= JSON.stringify(typeSlugs) %>">
+  <input type="hidden" name="_csrf" value="<%= inquiryCsrfToken %>">
+  <input type="hidden" name="from" value="<%= values.from %>">
+
+  <p class="form__hint"><span class="req" aria-hidden="true">*</span> marks a required field.</p>
+
+  <div class="field">
+    <label for="f-inquiry_type">What would you like to talk about? <span class="req" aria-hidden="true">*</span></label>
+    <select id="f-inquiry_type" name="inquiry_type" required<%- err('inquiry_type') ? ' aria-invalid="true" aria-describedby="e-inquiry_type"' : '' %>>
+      <option value="">Choose one</option>
+      <% lookups.inquiryTypes.forEach((t) => { %>
+        <option value="<%= t.id %>"<%- values.inquiryTypeId === t.id ? ' selected' : '' %>><%= t.name %></option>
+      <% }) %>
+    </select>
+    <% if (err('inquiry_type')) { %><p class="field__error" id="e-inquiry_type"><%= err('inquiry_type') %></p><% } %>
+  </div>
+
+  <div class="field-row">
+    <div class="field">
+      <label for="f-first_name">First name <span class="req" aria-hidden="true">*</span></label>
+      <input id="f-first_name" name="first_name" type="text" autocomplete="given-name" maxlength="80" required value="<%= values.firstName %>"<%- err('first_name') ? ' aria-invalid="true" aria-describedby="e-first_name"' : '' %>>
+      <% if (err('first_name')) { %><p class="field__error" id="e-first_name"><%= err('first_name') %></p><% } %>
+    </div>
+    <div class="field">
+      <label for="f-last_name">Last name <span class="req" aria-hidden="true">*</span></label>
+      <input id="f-last_name" name="last_name" type="text" autocomplete="family-name" maxlength="80" required value="<%= values.lastName %>"<%- err('last_name') ? ' aria-invalid="true" aria-describedby="e-last_name"' : '' %>>
+      <% if (err('last_name')) { %><p class="field__error" id="e-last_name"><%= err('last_name') %></p><% } %>
+    </div>
+  </div>
+
+  <div class="field-row">
+    <div class="field">
+      <label for="f-email">Email <span class="req" aria-hidden="true">*</span></label>
+      <input id="f-email" name="email" type="email" autocomplete="email" maxlength="254" required value="<%= values.email %>"<%- err('email') ? ' aria-invalid="true" aria-describedby="e-email"' : '' %>>
+      <% if (err('email')) { %><p class="field__error" id="e-email"><%= err('email') %></p><% } %>
+    </div>
+    <div class="field">
+      <label for="f-phone">Phone <span class="optional">(optional)</span></label>
+      <input id="f-phone" name="phone" type="tel" autocomplete="tel" maxlength="30" value="<%= values.phone %>"<%- err('phone') ? ' aria-invalid="true" aria-describedby="e-phone"' : '' %>>
+      <% if (err('phone')) { %><p class="field__error" id="e-phone"><%= err('phone') %></p><% } %>
+    </div>
+  </div>
+
+  <div class="field field--check">
+    <input id="f-individual" name="individual" type="checkbox"<%- values.individual ? ' checked' : '' %><%- err('individual') ? ' aria-invalid="true" aria-describedby="e-individual"' : '' %>>
+    <label for="f-individual">I'm writing as an individual, not for an organization</label>
+    <% if (err('individual')) { %><p class="field__error" id="e-individual"><%= err('individual') %></p><% } %>
+  </div>
+
+  <div class="org-fields">
+    <div class="field-row">
+      <div class="field">
+        <label for="f-organization"><span data-org-label>Organization</span> <span class="req" aria-hidden="true">*</span></label>
+        <input id="f-organization" name="organization" type="text" autocomplete="organization" maxlength="150" value="<%= values.organization %>"<%- err('organization') ? ' aria-invalid="true" aria-describedby="e-organization"' : '' %>>
+        <% if (err('organization')) { %><p class="field__error" id="e-organization"><%= err('organization') %></p><% } %>
+      </div>
+      <div class="field">
+        <label for="f-job_title">Your role <span class="req" aria-hidden="true">*</span></label>
+        <input id="f-job_title" name="job_title" type="text" autocomplete="organization-title" maxlength="100" value="<%= values.jobTitle %>"<%- err('job_title') ? ' aria-invalid="true" aria-describedby="e-job_title"' : '' %>>
+        <% if (err('job_title')) { %><p class="field__error" id="e-job_title"><%= err('job_title') %></p><% } %>
+      </div>
+    </div>
+  </div>
+
+  <div class="field-row">
+    <div class="field">
+      <label for="f-country">Country <span class="req" aria-hidden="true">*</span></label>
+      <select id="f-country" name="country" autocomplete="country-name" required<%- err('country') ? ' aria-invalid="true" aria-describedby="e-country"' : '' %>>
+        <option value="">Choose your country</option>
+        <% lookups.countries.forEach((c) => { %>
+          <option value="<%= c.id %>"<%- values.countryId === c.id ? ' selected' : '' %>><%= c.name %></option>
+        <% }) %>
+      </select>
+      <% if (err('country')) { %><p class="field__error" id="e-country"><%= err('country') %></p><% } %>
+    </div>
+    <div class="field">
+      <label for="f-state_region">State or region <span class="optional">(optional)</span></label>
+      <input id="f-state_region" name="state_region" type="text" autocomplete="address-level1" maxlength="60" value="<%= values.stateRegion %>"<%- err('state_region') ? ' aria-invalid="true" aria-describedby="e-state_region"' : '' %>>
+      <% if (err('state_region')) { %><p class="field__error" id="e-state_region"><%= err('state_region') %></p><% } %>
+    </div>
+  </div>
+
+  <fieldset class="field fieldset"<%- err('pillar') ? ' aria-describedby="e-pillar"' : '' %> id="f-pillar" tabindex="-1">
+    <legend>Which areas interest you? <span class="req" aria-hidden="true">*</span> <span class="optional">Choose at least one.</span></legend>
+    <% lookups.pillars.forEach((p) => { %>
+      <div class="check"><input id="pillar-<%= p.id %>" type="checkbox" name="pillar" value="<%= p.id %>"<%- selected(values.pillarIds, p.id) ? ' checked' : '' %>><label for="pillar-<%= p.id %>"><%= p.name %></label></div>
+    <% }) %>
+    <% if (err('pillar')) { %><p class="field__error" id="e-pillar"><%= err('pillar') %></p><% } %>
+  </fieldset>
+
+  <fieldset class="field fieldset"<%- err('support') ? ' aria-describedby="e-support"' : '' %> id="f-support" tabindex="-1">
+    <legend>How would you like to help? <span class="req" aria-hidden="true">*</span> <span class="optional">Choose at least one.</span></legend>
+    <% lookups.supportTypes.forEach((s) => { %>
+      <div class="check"><input id="support-<%= s.id %>" type="checkbox" name="support" value="<%= s.id %>"<%- selected(values.supportTypeIds, s.id) ? ' checked' : '' %>><label for="support-<%= s.id %>"><%= s.name %></label></div>
+    <% }) %>
+    <% if (err('support')) { %><p class="field__error" id="e-support"><%= err('support') %></p><% } %>
+  </fieldset>
+
+  <div class="field" data-only-for="donor funder">
+    <label for="f-giving_range">Giving range <span class="optional">(optional, donors and funders)</span></label>
+    <select id="f-giving_range" name="giving_range"<%- err('giving_range') ? ' aria-invalid="true" aria-describedby="e-giving_range"' : '' %>>
+      <option value="">Prefer not to say</option>
+      <% lookups.givingRanges.forEach((g) => { %>
+        <option value="<%= g.id %>"<%- values.givingRangeId === g.id ? ' selected' : '' %>><%= g.name %></option>
+      <% }) %>
+    </select>
+    <% if (err('giving_range')) { %><p class="field__error" id="e-giving_range"><%= err('giving_range') %></p><% } %>
+  </div>
+
+  <div class="field" data-only-for="university">
+    <label for="f-university_program">University program or department <span class="req" aria-hidden="true">*</span></label>
+    <input id="f-university_program" name="university_program" type="text" maxlength="150" value="<%= values.universityProgram %>"<%- err('university_program') ? ' aria-invalid="true" aria-describedby="e-university_program"' : '' %>>
+    <% if (err('university_program')) { %><p class="field__error" id="e-university_program"><%= err('university_program') %></p><% } %>
+  </div>
+
+  <div class="field">
+    <label for="f-message">Message <span class="req" aria-hidden="true">*</span></label>
+    <textarea id="f-message" name="message" rows="6" maxlength="5000" required<%- err('message') ? ' aria-invalid="true" aria-describedby="e-message"' : '' %>><%= values.message %></textarea>
+    <% if (err('message')) { %><p class="field__error" id="e-message"><%= err('message') %></p><% } %>
+  </div>
+
+  <%# Honeypot: invisible to people (moved off-screen, skipped by Tab and screen readers); bots fill every field they see. %>
+  <div class="hp" aria-hidden="true">
+    <label for="hp-website">Leave this field empty</label>
+    <input id="hp-website" name="hp_website" type="text" tabindex="-1" autocomplete="off" value="">
+  </div>
+
+  <div class="field field--check">
+    <input id="f-newsletter" name="newsletter" type="checkbox"<%- values.newsletter ? ' checked' : '' %>>
+    <label for="f-newsletter">Send me occasional news and updates from Solomon Rise <span class="optional">(optional)</span></label>
+  </div>
+
+  <div class="field field--check">
+    <input id="f-consent" name="consent" type="checkbox" required<%- values.consent ? ' checked' : '' %><%- err('consent') ? ' aria-invalid="true" aria-describedby="e-consent"' : '' %>>
+    <label for="f-consent">I agree that Solomon Rise &amp; Care Association may contact me about this inquiry, and I have read the <a href="/privacy">privacy policy</a>. <span class="req" aria-hidden="true">*</span></label>
+    <% if (err('consent')) { %><p class="field__error" id="e-consent"><%= err('consent') %></p><% } %>
+  </div>
+
+  <button class="btn btn--wide" type="submit">Send message</button>
+</form>
+
+<script src="/js/inquiry.js" defer></script>

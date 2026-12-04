@@ -10,7 +10,10 @@
   const fmtMonth = (d) => new Date(d).toLocaleDateString('en', { year: 'numeric', month: 'long', timeZone: 'UTC' });
   const fmtNum = (n) => Number(n).toLocaleString('en');
 %>
-<section class="page-hero">
+<section class="page-hero page-hero--shore page-hero--compact businesses-hero">
+  <picture class="shore-photo" aria-hidden="true">
+    <img src="/assets/jobs.webp" alt="" width="900" height="675" fetchpriority="high">
+  </picture>
   <div class="page-hero__inner">
     <h1>Our businesses</h1>
     <p class="page-hero__lead">A job first, then a business: local enterprises working toward paying their own costs.</p>
@@ -20,7 +23,6 @@
 
 <section class="wrap" aria-labelledby="businesses-heading">
   <div class="section-intro">
-    <p class="eyebrow eyebrow--dark">Jobs pillar</p>
     <h2 id="businesses-heading">Businesses we support</h2>
     <p>Each business aims to cover its own monthly costs within three years of starting. The figures below come only from monthly reports that our staff have reviewed and approved.</p>
   </div>

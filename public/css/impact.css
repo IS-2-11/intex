@@ -29,6 +29,11 @@
 .impact-place__photo { display: block; width: 100%; max-height: 12rem; object-fit: cover; margin: .2rem 0 .6rem; border-radius: .5rem; }
 .impact-popup article { padding: 0; border: 0; }
 
+/* ---- Home page map preview ---- */
+.home-map { padding-block: clamp(2.6rem, 6vw, 4.2rem); background: var(--paper, #fff); }
+.home-map__map { height: clamp(18rem, 52vh, 30rem); margin: 1.2rem 0 1.4rem; }
+.home-map__more { display: inline-flex; gap: .4rem; }
+
 /* ---- Our businesses ---- */
 .business-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 1.25rem; padding: 0; list-style: none; }
 .business-card { display: flex; flex-direction: column; gap: .2rem; padding: 1.25rem; border-radius: var(--radius); background: var(--paper); border: 1px solid var(--line); }

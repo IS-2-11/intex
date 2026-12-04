@@ -7,6 +7,8 @@ const { getPublicMetrics } = require("../services/metrics");
 const { listBoardProjects } = require("../services/projectBoard");
 const { getFinancialReport } = require("../services/financialReports");
 const { getImpactPlaces, summarizePlaces, getBusinessesWithProgress, getBusinessBySlug } = require("../services/publicImpact");
+const { getFormLookups } = require("../services/inquiries");
+const { typeSlug } = require("../validation/inquiry");
 
 // Content for the three Get Involved paths. Kept in code (not the DB) because it rarely changes;
 // `type` matches an inquiry_type so the inquiry form can pre-select it.
@@ -75,7 +77,8 @@ const STORY_PILLARS = [
 ];
 
 // Factory: app.js passes in the Knex database connection, which keeps the router easy to test.
-function createPublicRouter({ db }) {
+// `csrf` is the inquiry form's token issuer, so the Contact page can show the form itself.
+function createPublicRouter({ db, csrf = null }) {
   const router = express.Router();
 
   // Editable page text from the CMS. Only PUBLISHED versions are ever shown to the public.
@@ -84,9 +87,11 @@ function createPublicRouter({ db }) {
 
   // Home: impact numbers and the home intro run in parallel (Promise.all) to keep the page fast.
   router.get("/", async (req, res) => {
-    const [metrics, publishedHome] = await Promise.all([
+    // The home page also shows the impact map (markers only; the full list lives on /impact).
+    const [metrics, publishedHome, places] = await Promise.all([
       getPublicMetrics(db),
       publishedPage("home"),
+      getImpactPlaces(db),
     ]);
     res.render("public/home", {
       title: "Solomon Rise & Care Association",
@@ -94,6 +99,7 @@ function createPublicRouter({ db }) {
       pageClass: "page-home",
       metrics,
       publishedHome,
+      places,
     });
   });
 
@@ -119,18 +125,39 @@ function createPublicRouter({ db }) {
     });
   });
 
-  // Contact: only team members that staff flagged as public contacts.
+  // Contact: the inquiry form first, then the team members that staff flagged as public contacts.
+  // The form posts to /inquire (src/routes/inquiry.js), which does all the checking and saving.
   router.get("/contact", async (req, res) => {
-    const contacts = await db("team_member")
-      .where({ is_public_contact: true })
-      .orderBy("sort_order")
-      .orderBy("member_id")
-      .select("first_name", "last_name", "role_title", "contact_topics", "public_email", "photo_path");
+    const [contacts, lookups] = await Promise.all([
+      db("team_member")
+        .where({ is_public_contact: true })
+        .orderBy("sort_order")
+        .orderBy("member_id")
+        .select("first_name", "last_name", "role_title", "contact_topics", "public_email", "photo_path"),
+      csrf ? getFormLookups(db) : null,
+    ]);
+    let form = null;
+    if (lookups) {
+      lookups.inquiryTypes = lookups.inquiryTypes.map((t) => ({ ...t, slug: typeSlug(t.name) }));
+      form = {
+        lookups,
+        errors: {},
+        formError: null,
+        inquiryCsrfToken: csrf.issue(res), // fresh token (and "form opened at" time) on every visit
+        values: {
+          inquiryTypeId: null, firstName: "", lastName: "", email: "", phone: "", individual: false, organization: "",
+          jobTitle: "", countryId: null, stateRegion: "", pillarIds: [], supportTypeIds: [], givingRangeId: null,
+          universityProgram: "", message: "", newsletter: false, consent: false, from: "/contact",
+        },
+      };
+      res.set("Cache-Control", "no-store"); // the page now carries a one-time form token
+    }
     res.render("public/contact", {
       title: "Contact us",
-      description: "Named Solomon Rise & Care Association contacts and our online inquiry form.",
+      description: "Send Solomon Rise & Care Association an inquiry, or reach a named contact.",
       pageClass: "page-contact",
       contacts,
+      form,
     });
   });
 
