@@ -246,7 +246,12 @@ ul { padding-left: 1.2rem; }
 .story-entry__photo { margin: 0; }
 .story-entry__photo img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; border-radius: var(--radius); }
 .story-entry__photo figcaption { margin-top: .4rem; color: var(--muted); font-size: .85rem; }
-@media (min-width: 760px) { .story-entry--photo { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } }
+@media (min-width: 760px) {
+  .story-entry--photo { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  /* Every second story puts its photo on the right, so the page alternates left / right. */
+  .story-list > li:nth-child(even) .story-entry--photo { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .story-list > li:nth-child(even) .story-entry__photo { order: 2; }
+}
 .story-empty { max-width: 60ch; padding: 1rem 0 1rem 1rem; border-left: .25rem solid var(--teal); color: var(--muted); }
 .story-switcher { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1.2rem; margin-top: 2.5rem; padding-top: 1.1rem; border-top: 2px solid var(--navy); }
 .story-switcher span { flex-basis: 100%; color: var(--muted); font-weight: 700; }
