@@ -6,7 +6,7 @@
 //
 // What it does: starts an embedded PostgreSQL 18 in var/devdb/ (kept between runs, port LOCAL_DB_PORT,
 // default 54329), applies roles + db/schema.sql + db/seed.sql every start (all safe to repeat), loads
-// db/demo-seed.sql the first time (FAKE data), gives the demo logins a password and pre-enrolled
+// db/demo-seed.sql and scripts/presentation-sample.js the first time (FAKE data), gives the demo logins a password and pre-enrolled
 // two-step secret, then starts the app with the same command as `npm run dev`. Ctrl+C stops both.
 //
 // SAFETY: refuses to run if NODE_ENV=production or DB_HOST points anywhere but this computer. The
@@ -23,6 +23,8 @@ const { createDb } = require("../src/db/knex");
 const { assertLocalOnly } = require("./lib/safety");
 const { applyRoles, applySchemaAndLookups, applyDemoSeed, ROOT } = require("./lib/dbsetup");
 const { provisionDemoUsers } = require("./lib/demoUsers");
+const presentationSample = require("./presentation-sample");
+const { createLocalStorage } = require("../src/services/photoStorage");
 const { VAR_DIR, LOGINS_FILE, DB_DIR, DEMO_USERS, hex, loadState, saveState } = require("./lib/localstate");
 
 const log = (m) => console.log(`[dev:local] ${m}`);
@@ -68,6 +70,7 @@ async function main() {
     log("--reset: deleting the local database in var/devdb/ ...");
     fs.rmSync(DB_DIR, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
     delete state.demoSeeded;
+    delete state.presentationSeeded;
   }
   saveState(state);
 
@@ -164,6 +167,17 @@ async function main() {
     const adminDb = createDb({ db: { host: "127.0.0.1", port: dbPort, database: "srac", user: "srac_admin", password: state.adminPassword, ssl: false } });
     try {
       await provisionDemoUsers({ db: adminDb, password: demoPassword, mfaKey: Buffer.from(mfaKeyHex, "hex"), state });
+      // The presentation sample (branded businesses, stories with photos, yearly spending), once.
+      if (!state.presentationSeeded) {
+        log("loading the FAKE presentation sample (scripts/presentation-sample.js) ...");
+        const storage = createLocalStorage({ dir: process.env.PHOTOS_LOCAL_DIR || path.join(ROOT, "var", "photos") });
+        try {
+          await presentationSample.load(adminDb, { storage });
+        } catch (err) {
+          log(`presentation sample skipped: ${err.message}`);
+        }
+        state.presentationSeeded = new Date().toISOString();
+      }
     } finally {
       await adminDb.destroy();
     }

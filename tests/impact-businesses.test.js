@@ -191,7 +191,13 @@ test("impact page loads Leaflet from our own server and the CSP allows OpenStree
   const js = await request(ctx.app).get("/vendor/leaflet-1.9.4/leaflet.js");
   assert.equal(js.status, 200);
   const home = await request(ctx.app).get("/");
-  assert.doesNotMatch(home.text, /leaflet/i); // other pages don't pay for the map
+  // The home page now shows the map too (markers only, with a link to the full page)...
+  assert.match(home.text, /<div id="impact-map" class="impact-map home-map__map"/);
+  assert.match(home.text, /href="\/impact">See more on the impact map/);
+  // ...and the Our businesses dropdown lists each business page (not the overview, which is the tab itself).
+  assert.match(home.text, /id="nav-businesses-menu"/);
+  const about = await request(ctx.app).get("/about");
+  assert.doesNotMatch(about.text, /leaflet/i); // other pages don't pay for the map
   assert.match(home.text, /href="\/impact"/);
   assert.match(home.text, /href="\/businesses"/);
 });

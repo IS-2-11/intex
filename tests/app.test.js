@@ -142,7 +142,9 @@ test("the public project board shows current listings and sends project interest
   assert.match(board.text, /Education · Ongoing<\/p>\s*<h3[^>]*>Ongoing field project/);
   assert.match(board.text, /Education · Planned<\/p>\s*<h3[^>]*>Planned field project/);
   assert.match(board.text, /Education · Status pending<\/p>\s*<h3[^>]*>Early field project/);
-  assert.doesNotMatch(board.text, /Completed field project|Unpublished field project|Business field record/);
+  // Only the page body: the header's "Our businesses" menu lists published businesses on every page.
+  const boardMain = board.text.slice(board.text.indexOf('<main id="main"'));
+  assert.doesNotMatch(boardMain, /Completed field project|Unpublished field project|Business field record/);
   assert.match(board.text, /Reading &amp; learning activities/);
   assert.match(board.text, /Funding \(USD\)[\s\S]*?\$750\.00/);
   assert.match(board.text, /<time datetime="\d{4}-\d{2}-\d{2}">/);

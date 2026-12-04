@@ -61,6 +61,8 @@
     <div class="site-footer__bottom">
       <p>© <%= new Date().getFullYear() %> Solomon Rise &amp; Care Association</p>
       <% if (pageClass === 'page-home') { %><p class="site-footer__photo-credit">Hero photo: <a href="https://flic.kr/p/dWNaH4">Sunrise at Nusa Tupe, by Kirsten Abernethy</a> · <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/">CC BY-NC-ND 4.0</a></p><% } %>
+      <% if (pageClass === 'page-businesses' && currentPath === '/businesses') { %><p class="site-footer__photo-credit">Hero photo: <a href="https://unsplash.com/photos/boats-on-a-calm-lake-with-a-village-and-mountains-pP53dsS46zw">sample stock photo by @wietsej on Unsplash</a> · <a href="https://unsplash.com/license">Unsplash License</a></p><% } %>
+      <% if (pageClass === 'page-stories') { %><p class="site-footer__photo-credit">Story photos are sample stock photos from <a href="https://unsplash.com/license">Unsplash</a>, credited under each photo.</p><% } %>
       <% if (['page-home', 'page-involved', 'page-stories'].includes(pageClass)) { %><p class="site-footer__photo-credit">Program photos courtesy of Solomon Rise &amp; Care Association.</p><% } %>
     </div>
   <% } %>
