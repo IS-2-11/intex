@@ -367,8 +367,10 @@ test("staff overview counts inquiries and first replies without counting spam", 
   const readCounts = async () => {
     const overview = await viewer.agent.get("/admin");
     assert.equal(overview.status, 200);
-    const total = overview.text.match(/<dt>Inquiries received<\/dt><dd>([\d,]+)<\/dd>/);
-    const awaiting = overview.text.match(/<dt>Awaiting a first reply<\/dt><dd>([\d,]+)<\/dd>/);
+    // Each number is a clickable card (partials/metric-card.ejs): label link in <dt>, value in <dd>.
+    const card = (label) => overview.text.match(new RegExp(`>${label}</a>[\\s\\S]*?</dt>\\s*<dd>([\\d,]+)</dd>`));
+    const total = card("Inquiries received");
+    const awaiting = card("Awaiting a first reply");
     assert.ok(total && awaiting);
     return [Number(total[1].replace(/,/g, "")), Number(awaiting[1].replace(/,/g, ""))];
   };

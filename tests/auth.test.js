@@ -298,9 +298,13 @@ test("requireRole: viewers and editors get 403 on admin pages, admins get in, an
   const anon = await request(ctx.app).get("/admin/users");
   assert.equal(anon.status, 303);
   assert.equal(anon.headers.location, "/login?next=%2Fadmin%2Fusers");
-  // field role has no access to the admin area
+  // field role has no access to the admin area: the workspace home sends them to the field app,
+  // every other admin page answers 403
   const field = await signIn((await addUser("field")).email);
-  assert.equal((await field.get("/admin")).status, 403);
+  const fieldHome = await field.get("/admin");
+  assert.equal(fieldHome.status, 303);
+  assert.equal(fieldHome.headers.location, "/field");
+  assert.equal((await field.get("/admin/reports")).status, 403);
 });
 
 test("requireLogin / requireRole answer JSON for /api and /field/api paths", () => {
@@ -563,7 +567,7 @@ test("create-grader-accounts: one login per role with its own pre-enrolled MFA k
   assert.equal((await viewer.agent.get("/admin")).status, 200);
   assert.equal((await viewer.agent.get("/admin/users")).status, 403);
   const field = await ta("field");
-  assert.equal((await field.agent.get("/admin")).status, 403);
+  assert.equal((await field.agent.get("/admin/users")).status, 403);
   // One account's key doesn't open another account.
   assert.equal((await ta("editor", byRole.viewer.secret)).done.status, 401);
 

@@ -1,9 +1,9 @@
-// Staff home, impact dashboard (P-05), user management (admin only), and audit log (admin only).
+// Staff home, impact dashboard (P-05) with drill-down pages, user management (admin only), and audit log (admin only).
 "use strict";
 
 const express = require("express");
 const { requireRole, requireCsrf } = require("../middleware/auth");
-const { getStaffDashboard } = require("../services/metrics");
+const { getStaffDashboard, getMetricBreakdown } = require("../services/metrics");
 
 const PAGE_SIZE = 50;
 
@@ -18,6 +18,10 @@ function createAdminRouter({ db, csrf, users, mailer, now = () => Date.now() }) 
     res.locals.pageClass = "page-admin";
     next();
   });
+
+  // Field staff have no CRM workspace: send them to the field app instead of a 403 page
+  // (e.g. when they click the logo or an old bookmark). Other /admin pages still answer 403.
+  router.get("/", (req, res, next) => (req.user?.role_name === "field" ? res.redirect(303, "/field") : next()));
 
   // Workspace home: dashboard numbers and the admin-count warning.
   router.get("/", staff, async (req, res) => {
@@ -41,6 +45,14 @@ function createAdminRouter({ db, csrf, users, mailer, now = () => Date.now() }) 
       title: "Impact reports",
       metrics,
     });
+  });
+
+  // Drill-down behind a report card: what the number is made of (per program) and the most
+  // recent approved reports that add to it. Unknown metric names get the normal 404 page.
+  router.get("/reports/:metric", staff, async (req, res) => {
+    const breakdown = await getMetricBreakdown(db, req.params.metric);
+    if (!breakdown) return res.status(404).render("errors/404", { title: "Not found", pageClass: "page-error" });
+    res.render("admin/report-metric", { title: breakdown.label, breakdown });
   });
 
   // ---------- users ----------

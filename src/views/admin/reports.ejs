@@ -2,7 +2,17 @@
   Impact reports (GET /admin/reports). Totals, a by-pillar table and a 6-month trend, all built
   from APPROVED field reports by src/services/metrics.js. Tables are wrapped in a focusable
   scroll region so keyboard users can scroll them on small screens.
+  Drill-down: every card, pillar and month links to the records behind it (filtered entry list,
+  review queue, inquiries, or /admin/reports/:metric for the summed numbers).
 -%>
+<%
+  // First and last day of a 'YYYY-MM' month, for the entries list date filter.
+  const monthRange = (ym) => {
+    const [y, m] = ym.split('-').map(Number);
+    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    return `from=${ym}-01&to=${ym}-${String(last).padStart(2, '0')}`;
+  };
+%>
 <section class="wrap">
   <div class="staff-heading">
     <h1>Impact reports</h1>
@@ -16,13 +26,14 @@
     </p>
   </div>
 
+  <p class="form__hint">Click any card, pillar or month to see the reports it is counted from.</p>
   <dl class="metrics">
-    <div class="card metric"><dt>People served</dt><dd><%= metrics.peopleServed.toLocaleString('en') %></dd></div>
-    <div class="card metric"><dt>Approved reports</dt><dd><%= metrics.approvedEntries.toLocaleString('en') %></dd></div>
-    <div class="card metric"><dt>Pending review</dt><dd><%= metrics.pendingEntries.toLocaleString('en') %></dd></div>
-    <div class="card metric"><dt>Needs update</dt><dd><%= metrics.needsUpdateEntries.toLocaleString('en') %></dd></div>
-    <div class="card metric"><dt>Employees reported</dt><dd><%= metrics.employees.toLocaleString('en') %></dd></div>
-    <div class="card metric"><dt>Overdue inquiries</dt><dd><%= metrics.overdueInquiries.toLocaleString('en') %></dd></div>
+    <%- include('../partials/metric-card', { label: 'People served', value: metrics.peopleServed, href: '/admin/reports/people-served', hint: 'People reached, from approved reports. See it by program.' }) %>
+    <%- include('../partials/metric-card', { label: 'Approved reports', value: metrics.approvedEntries, href: '/admin/entries?status=approved', hint: 'Field reports checked and approved by the office.' }) %>
+    <%- include('../partials/metric-card', { label: 'Pending review', value: metrics.pendingEntries, href: '/admin/review?tab=pending', hint: 'Reports waiting for someone to approve them.' }) %>
+    <%- include('../partials/metric-card', { label: 'Needs update', value: metrics.needsUpdateEntries, href: '/admin/review?tab=needs-update', hint: 'Reports sent back to the field worker for changes.' }) %>
+    <%- include('../partials/metric-card', { label: 'Employees reported', value: metrics.employees, href: '/admin/reports/employees', hint: 'Jobs reported by social businesses. See it by business.' }) %>
+    <%- include('../partials/metric-card', { label: 'Overdue inquiries', value: metrics.overdueInquiries, href: '/admin/inquiries?overdue=1', hint: 'No reply after 5 business days.' }) %>
   </dl>
 
   <h2>Impact by pillar</h2>
@@ -32,7 +43,7 @@
       <tbody>
         <% metrics.byPillar.forEach((p) => { %>
           <tr>
-            <td><%= p.name %></td>
+            <td><a href="/admin/entries?status=approved&pillar=<%= p.pillarId %>"><%= p.name %></a></td>
             <td><%= p.approvedEntries.toLocaleString('en') %></td>
             <td><%= p.peopleServed.toLocaleString('en') %></td>
           </tr>
@@ -48,7 +59,7 @@
       <tbody>
         <% metrics.monthlyTrend.forEach((m) => { %>
           <tr>
-            <td><%= m.month %></td>
+            <td><a href="/admin/entries?status=approved&<%= monthRange(m.month) %>"><%= m.month %></a></td>
             <td><%= m.approvedEntries.toLocaleString('en') %></td>
             <td><%= m.peopleServed.toLocaleString('en') %></td>
           </tr>

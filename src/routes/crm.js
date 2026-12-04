@@ -1,5 +1,5 @@
 // Staff CRM pages for inquiries (C-01..C-04, E-01):
-//   GET  /admin/inquiries                  list with status/type/pillar/owner/overdue filters
+//   GET  /admin/inquiries                  list with status/type/pillar/owner/overdue/awaiting filters
 //   GET  /admin/inquiries/export.csv       admin-only audited CSV export
 //   GET  /admin/inquiries/:id              detail + owner + notes + additional contacts + emails
 //   POST /admin/inquiries/:id/status       change CRM status (admin, editor)
@@ -36,6 +36,7 @@ function readFilters(query) {
     pillar: typeof query.pillar === "string" ? query.pillar : "",
     owner: typeof query.owner === "string" ? query.owner : "",
     overdue: query.overdue === "1" || query.overdue === "true",
+    awaiting: query.awaiting === "1" || query.awaiting === "true", // no staff reply yet (any age)
   };
 }
 
