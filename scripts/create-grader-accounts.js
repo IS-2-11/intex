@@ -17,6 +17,15 @@
 // The password and keys are printed to this terminal only. They are never written to a file, the
 // repo or the logs; audit_log records that the accounts were reset, never the values. Running it
 // again gives every grader account a new password and new keys (old ones stop working).
+//
+// --no-mfa (team decision 12-03, D-069): makes the same 4 logins WITHOUT two-step sign in, password only,
+// so TAs/judges (or a grading AI agent) can sign in with no authenticator app. src/routes/auth.js lets ONLY
+// these 4 addresses on GRADER_EMAIL_DOMAIN skip the code step, and only while their MFA is off.
+// Use a long, unique password and send it privately (email to the TAs), never in the repo or slides.
+// --disable switches all 4 accounts off (is_active=false, sessions ended) after grading.
+//
+//   GRADER_PASSWORD='a long passphrase' node scripts/create-grader-accounts.js --no-mfa
+//   node scripts/create-grader-accounts.js --disable
 "use strict";
 
 const readline = require("node:readline");
@@ -41,8 +50,8 @@ function graderAccounts(domain = "srca.example") {
 
 // Creates each account, or resets it if it already exists. Returns
 // [{ role, email, userId, secret, otpauthUri }] so the caller can show the keys once.
-async function createGraderAccounts({ db, mfaKey, password, domain = "srca.example", cost = 12 }) {
-  if (!mfaKey || mfaKey.length !== 32) throw new Error("The MFA key is missing. Set the same MFA_ENCRYPTION_KEY (or SESSION_SECRET) the app uses.");
+async function createGraderAccounts({ db, mfaKey, password, domain = "srca.example", cost = 12, withMfa = true }) {
+  if (withMfa && (!mfaKey || mfaKey.length !== 32)) throw new Error("The MFA key is missing. Set the same MFA_ENCRYPTION_KEY (or SESSION_SECRET) the app uses.");
   const accounts = graderAccounts(domain);
   if (!accounts.every((a) => EMAIL_RE.test(a.email))) throw new Error("GRADER_EMAIL_DOMAIN doesn't make valid email addresses.");
   for (const a of accounts) {
@@ -50,7 +59,7 @@ async function createGraderAccounts({ db, mfaKey, password, domain = "srca.examp
     if (problem) throw new Error(problem);
   }
   const passwords = createPasswords({ cost });
-  const mfa = createMfa({ key: mfaKey, db: null }); // only encrypt/otpauthUri are used here
+  const mfa = withMfa ? createMfa({ key: mfaKey, db: null }) : null; // only encrypt/otpauthUri are used here
   const hash = await passwords.hash(password);
   const roles = Object.fromEntries((await db("role").select("role_id", "role_name")).map((r) => [r.role_name, r.role_id]));
   for (const role of ROLES) if (!roles[role]) throw new Error(`The ${role} role is missing. Has db/seed.sql been applied?`);
@@ -71,14 +80,29 @@ async function createGraderAccounts({ db, mfaKey, password, domain = "srca.examp
           .insert({ email: a.email, first_name: a.firstName, last_name: a.lastName, role_id: roles[a.role], password_hash: hash, is_active: true })
           .returning("user_id");
       }
-      const secret = generateSecret();
-      await trx("staff_user").where({ user_id: userId }).update({ mfa_secret: mfa.encrypt(secret, userId), mfa_enabled: true });
+      // --no-mfa: clear any old key so the account is password only (auth.js only exempts these 4 addresses).
+      const secret = withMfa ? generateSecret() : null;
+      await trx("staff_user").where({ user_id: userId }).update(withMfa ? { mfa_secret: mfa.encrypt(secret, userId), mfa_enabled: true } : { mfa_secret: null, mfa_enabled: false });
       // Old sessions end, so a reset really locks out anyone using the previous password.
       await trx("session").whereRaw("sess->>'userId' = ?", [String(userId)]).del();
-      await audit(trx, { userId: null, action: existing ? "update" : "create", recordId: userId, details: { event: "grader_account_reset", role: a.role } });
-      out.push({ role: a.role, email: a.email, userId, secret, otpauthUri: mfa.otpauthUri(secret, a.email) });
+      await audit(trx, { userId: null, action: existing ? "update" : "create", recordId: userId, details: { event: "grader_account_reset", role: a.role, mfa: withMfa } });
+      out.push({ role: a.role, email: a.email, userId, secret, otpauthUri: withMfa ? mfa.otpauthUri(secret, a.email) : null });
     }
     return out;
+  });
+}
+
+// Switches all 4 grader logins off after grading and ends their sessions. Returns how many were changed.
+async function disableGraderAccounts({ db, domain = "srca.example" }) {
+  const emails = graderAccounts(domain).map((a) => a.email);
+  return db.transaction(async (trx) => {
+    const users = await trx("staff_user").whereIn(trx.raw("lower(email)"), emails).select("user_id");
+    for (const u of users) {
+      await trx("staff_user").where({ user_id: u.user_id }).update({ is_active: false });
+      await trx("session").whereRaw("sess->>'userId' = ?", [String(u.user_id)]).del();
+      await audit(trx, { userId: null, action: "update", recordId: u.user_id, details: { event: "grader_account_disabled" } });
+    }
+    return users.length;
   });
 }
 
@@ -98,7 +122,16 @@ function askHidden(question) {
 
 async function main() {
   const env = process.env;
-  if (!env.MFA_ENCRYPTION_KEY && !env.SESSION_SECRET) {
+  const args = process.argv.slice(2);
+  const withMfa = !args.includes("--no-mfa");
+  const domain = env.GRADER_EMAIL_DOMAIN || "srca.example";
+  if (args.includes("--disable")) {
+    const config = loadConfig({ ...env, SESSION_SECRET: env.SESSION_SECRET || "x".repeat(32) });
+    const db = createDb(config);
+    try { console.log(`Grader accounts switched off: ${await disableGraderAccounts({ db, domain })}`); } finally { await db.destroy(); }
+    return;
+  }
+  if (withMfa && !env.MFA_ENCRYPTION_KEY && !env.SESSION_SECRET) {
     throw new Error("Set MFA_ENCRYPTION_KEY (or SESSION_SECRET) to the SAME value the app uses, or the MFA codes won't work.");
   }
   // SESSION_SECRET is only needed here to derive the MFA key when MFA_ENCRYPTION_KEY is not set
@@ -129,4 +162,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createGraderAccounts, graderAccounts };
+module.exports = { createGraderAccounts, disableGraderAccounts, graderAccounts };

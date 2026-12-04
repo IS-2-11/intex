@@ -121,6 +121,8 @@ function loadConfig(env = process.env) {
     port,
     sessionSecret,
     mfaKey,
+    // Grader logins (scripts/create-grader-accounts.js) live on this reserved domain; see routes/auth.js.
+    graderEmailDomain: String(env.GRADER_EMAIL_DOMAIN || "srca.example").trim().toLowerCase(),
     bcryptCost: 12,
     email: {
       enabled: emailEnabled,
