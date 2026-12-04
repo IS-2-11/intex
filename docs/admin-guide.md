@@ -36,7 +36,7 @@ effect on the person's next click.
 Field staff record visits on their phones. The app works without signal and sends reports when a
 connection returns. Each report arrives as **Pending**.
 
-1. Open **Review reports**. The **Pending** tab lists the oldest report first.
+1. Open **Reports**. The **Pending** tab lists the oldest report first.
 
    ![Review queue with the Pending tab open](images/admin-guide/review-queue.jpg)
 

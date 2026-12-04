@@ -35,7 +35,7 @@ For local practice, `npm run dev:local` gives the same four demo logins against 
 ### Suggested demo order
 
 1. **Field staff**: sign in and land straight in the field app. Record a visit with GPS and a photo.
-2. **Editor**: sign in to the CRM. Approve that report in **Review reports**. Click **Field app** (it
+2. **Editor**: sign in to the CRM. Approve that report in **Reports**. Click **Field app** (it
    opens in a new tab). Use **Add program**, and post a story under **Stories**, then **Publish live**.
 3. **Viewer**: open **Impact reports** and click a card, for example *People served*, to drill down to
    the programs and reports behind it. Show that there are no edit buttons.

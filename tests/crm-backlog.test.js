@@ -122,14 +122,31 @@ test("the Field app link in the CRM opens in a new tab", async () => {
 test("impact report cards link to their drill-down, and the drill-down only counts approved reports", async () => {
   const { agent } = await signIn(creds.viewer);
   const reports = (await agent.get("/admin/reports")).text.replace(/&amp;/g, "&");
-  for (const href of ["/admin/reports/people-served", "/admin/reports/employees", "/admin/entries?status=approved", "/admin/review?tab=pending", "/admin/review?tab=needs-update", "/admin/inquiries?overdue=1"]) {
+  // Impact reports cards, left to right, and where each one leads.
+  const cardHrefs = [...reports.matchAll(/class="metric__link" href="([^"]+)">([^<]+)</g)].map((m) => [m[2], m[1]]);
+  assert.deepEqual(cardHrefs, [
+    ["Overdue inquiries", "/admin/inquiries?overdue=1"],
+    ["Pending review", "/admin/review?tab=pending"],
+    ["Needs update", "/admin/review?tab=needs-update"],
+    ["Approved reports", "/admin/review?tab=approved"],
+    ["Employees reported", "/admin/reports/employees"],
+  ]);
+  for (const href of cardHrefs.map(([, h]) => h)) {
     assert.ok(reports.includes(`href="${href}"`), `report card links to ${href}`);
   }
   assert.ok(reports.includes(`href="/admin/entries?status=approved&pillar=${pillarId}"`), "pillar row links to its entries");
   assert.match(reports, /href="\/admin\/entries\?status=approved&from=2026-11-01&to=2026-11-30"|No approved reports in the last 6 months/);
 
-  const home = (await agent.get("/admin")).text;
+  const home = (await agent.get("/admin")).text.replace(/&amp;/g, "&");
+  const homeCards = [...home.matchAll(/class="metric__link" href="([^"]+)">([^<]+)</g)].map((m) => m[2]);
+  assert.deepEqual(homeCards.slice(-3), ["Overdue inquiries", "Awaiting a first reply", "Inquiries received"], "inquiry cards order");
   assert.ok(home.includes('href="/admin/inquiries?awaiting=1"'), "dashboard inquiry card drills down");
+
+  // Each card's target page opens with its filter already selected.
+  assert.match((await agent.get("/admin/inquiries?overdue=1")).text, /name="overdue" value="1" checked/);
+  for (const tab of ["pending", "needs-update", "approved"]) {
+    assert.match((await agent.get(`/admin/review?tab=${tab}`)).text, new RegExp(`href="/admin/review\\?tab=${tab}" aria-current="page"`));
+  }
 
   const drill = await agent.get("/admin/reports/people-served");
   assert.equal(drill.status, 200);
@@ -161,6 +178,7 @@ test("Programs and Stories start with an Add button that opens the form; Stories
   assert.match(stories, /<summary class="btn">Add story<\/summary>/);
   assert.match(stories, /Post a new story to the website/);
   assert.match(stories, /<a href="\/admin\/data\/story" aria-current="page">Stories<\/a>/);
+  assert.match(stories, /<a href="\/admin\/review">Reports<\/a>/, "menu tab is named Reports");
 
   // A save that fails validation comes back with the form already open.
   const csrf = extractToken(stories);

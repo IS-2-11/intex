@@ -50,7 +50,7 @@
     <h2 id="impact-overview">Program impact</h2>
     <dl class="metrics">
       <%- include('../partials/metric-card', { label: 'People served', value: metrics.peopleServed, href: '/admin/reports/people-served' }) %>
-      <%- include('../partials/metric-card', { label: 'Approved reports', value: metrics.approvedEntries, href: '/admin/entries?status=approved' }) %>
+      <%- include('../partials/metric-card', { label: 'Approved reports', value: metrics.approvedEntries, href: '/admin/review?tab=approved' }) %>
       <%- include('../partials/metric-card', { label: 'Pending review', value: metrics.pendingEntries, href: '/admin/review?tab=pending' }) %>
       <%- include('../partials/metric-card', { label: 'Active programs', value: metrics.activePrograms, href: '/admin/data/program' }) %>
     </dl>
@@ -60,11 +60,11 @@
   <section aria-labelledby="inquiry-overview">
     <h2 id="inquiry-overview">Inquiry activity</h2>
     <dl class="metrics">
-      <%- include('../partials/metric-card', { label: 'Inquiries received', value: inquiryTotal, href: '/admin/inquiries' }) %>
+      <%- include('../partials/metric-card', { label: 'Overdue inquiries', value: metrics.overdueInquiries, href: '/admin/inquiries?overdue=1' }) %>
       <%- include('../partials/metric-card', { label: 'Awaiting a first reply', value: awaitingReply, href: '/admin/inquiries?awaiting=1' }) %>
-      <%- include('../partials/metric-card', { label: 'Overdue (5+ business days)', value: metrics.overdueInquiries, href: '/admin/inquiries?overdue=1' }) %>
+      <%- include('../partials/metric-card', { label: 'Inquiries received', value: inquiryTotal, href: '/admin/inquiries' }) %>
     </dl>
-    <p class="form__hint">Counts exclude inquiries marked as spam.</p>
+    <p class="form__hint">Overdue means no reply after 5 business days. Counts exclude inquiries marked as spam.</p>
   </section>
 
   <section aria-labelledby="actions-heading">

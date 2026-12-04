@@ -50,7 +50,7 @@ function createReviewRouter({ db, csrf, storage, now = () => Date.now() }) {
   router.get("/review", read, async (req, res) => {
     const tab = Object.hasOwn(TABS, str(req.query.tab)) ? req.query.tab : "pending";
     const [list, counts, conflictCount] = await Promise.all([reviews.listQueue(tab, pageOf(req)), reviews.tabCounts(), conflicts.countOpen()]);
-    res.render("admin/review", { title: "Review queue", ...list, counts, conflictCount, tab, tabs: TABS, saved: Object.hasOwn(TABS, str(req.query.saved)) ? TABS[req.query.saved] : null });
+    res.render("admin/review", { title: "Reports", ...list, counts, conflictCount, tab, tabs: TABS, saved: Object.hasOwn(TABS, str(req.query.saved)) ? TABS[req.query.saved] : null });
   });
 
   for (const decision of ["approve", "request-changes"]) {
