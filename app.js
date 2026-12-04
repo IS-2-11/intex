@@ -36,6 +36,9 @@ const { createGeocoder } = require("./src/services/geocode");
 const { createContentRouter } = require("./src/routes/content");
 const { createConsentAdminRouter, createPublicPhotoRouter } = require("./src/routes/consent");
 const { createDataEditorRouter } = require("./src/routes/dataEditor");
+const { siteTextLocals, createSiteEditorRouter, createSiteImageRouter } = require("./src/routes/siteEditor");
+const { renderMarkup } = require("./src/services/siteText");
+const { createDevLoginRouter } = require("./src/routes/devLogin");
 
 // Field app access: signed-in staff with the field, admin or editor role. requireRole sends pages to
 // /login?next=... and answers 401/403 JSON under /field/api (the phone shows "sign in again" on 401).
@@ -122,6 +125,12 @@ function createApp({
     res.locals.pageClass = "";
     res.locals.user = null; // set by loadUser when a staff member is signed in
     res.locals.navBusinesses = []; // filled for public pages just before the public router
+    // Editable site text (src/routes/siteEditor.js). Built-in text until siteTextLocals replaces these.
+    res.locals.t = (key, fallback) => renderMarkup(fallback);
+    res.locals.siteImg = (key, fallback) => fallback;
+    res.locals.siteImgCustom = () => false;
+    res.locals.seImg = () => "";
+    res.locals.siteEditMode = null;
     next();
   });
 
@@ -145,6 +154,17 @@ function createApp({
   app.use(sessionMiddleware);
   app.use(loadUser);
   app.use(staffCsrf({ csrf: staffCsrfInstance, now }));
+  // Local demo only: one-click sign in as a test account (refuses to load in production).
+  if (!config.isProduction && process.env.DEV_LOGIN_BYPASS === "1") {
+    app.use((req, res, next) => {
+      res.locals.devLoginEnabled = true;
+      next();
+    });
+    app.use("/dev", createDevLoginRouter({ db }));
+  }
+  // Live (or, for an admin in edit/preview mode, draft) site text for every page that renders a view.
+  const siteText = siteTextLocals({ db });
+  app.use((req, res, next) => (req.method === "GET" && !/^\/(field|photos|site-images|api|health)(\/|$)/.test(req.path) ? siteText(req, res, next) : next()));
   app.use("/", createAuthRouter({ db, config, csrf: staffCsrfInstance, users, passwords, mfa, mailer }));
   app.use("/admin", createAdminRouter({ db, csrf: staffCsrfInstance, users, mailer, now }));
   app.use("/admin", createCrmRouter({ db, csrf: staffCsrfInstance, mailer, triage, now }));
@@ -152,6 +172,8 @@ function createApp({
   app.use("/admin", createContentRouter({ db, csrf: staffCsrfInstance }));
   app.use("/admin", createConsentAdminRouter({ db, csrf: staffCsrfInstance }));
   app.use("/admin", createDataEditorRouter({ db, csrf: staffCsrfInstance }));
+  app.use("/admin", createSiteEditorRouter({ db, csrf: staffCsrfInstance, storage: photoStorage }));
+  app.use("/site-images", createSiteImageRouter({ storage: photoStorage }));
 
   // The public header's "Our businesses" dropdown lists every published business, so public pages
   // load that short list (names and slugs only). Staff, field and API requests skip the query.

@@ -1,0 +1,41 @@
+<%# On-page editor toolbar (admins, ?edit=<area>) and the read-only preview banner (?preview=1).
+    Behaviour: public/js/site-editor.js. Saving posts to /admin/site-editor/save (src/routes/siteEditor.js). -%>
+<% if (siteEditMode === 'edit') { %>
+  <div class="se-bar" id="se-bar" role="region" aria-label="Page editor">
+    <div class="se-bar__inner">
+      <p class="se-bar__title">Editing: <%= siteEditGroupLabel %></p>
+      <p class="se-bar__hint">Click any outlined text to change it. Changes stay a draft until another admin approves them.</p>
+      <div class="se-bar__tools">
+        <button type="button" data-se-cmd="bold"><strong>B</strong> Bold</button>
+        <button type="button" data-se-cmd="link">Link</button>
+        <button type="button" data-se-cmd="unlink">Remove link</button>
+        <button type="button" data-se-cmd="photos">Photos</button>
+      </div>
+      <form class="se-bar__actions" id="se-form" method="post" action="/admin/site-editor/save">
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+        <input type="hidden" name="return" value="<%= siteEditReturn %>">
+        <input type="hidden" name="group" value="<%= siteEditGroup %>">
+        <input type="hidden" name="changes" id="se-changes" value="">
+        <input type="hidden" name="originals" id="se-originals" value="">
+        <span class="se-bar__count" id="se-count" aria-live="polite"></span>
+        <button type="submit" class="se-primary" id="se-save">Save draft</button>
+        <a class="se-link-btn" href="/admin/site-editor">Submit for review / exit</a>
+      </form>
+      <% if (siteEditSaved) { %><p class="se-msg se-msg--ok" role="status">Draft saved. The public website has not changed. When you're done, use "Submit for review".</p><% } %>
+      <% if (siteEditError) { %><p class="se-msg se-msg--err" role="alert"><%= siteEditError %></p><% } %>
+      <p class="se-msg" id="se-msg" role="alert" hidden></p>
+    </div>
+  </div>
+  <div class="se-panel" id="se-panel" hidden role="dialog" aria-label="Photos on this page">
+    <h2>Photos on this page</h2>
+    <p>Choose a new photo. It is resized automatically and saved as a draft.</p>
+    <ul></ul>
+  </div>
+<% } else if (siteEditMode === 'preview') { %>
+  <div class="se-preview-bar" role="region" aria-label="Draft preview">
+    <div class="se-preview-bar__inner">
+      <p class="se-bar__title">Preview: this page shows drafts that are not live yet.</p>
+      <a href="/admin/site-editor">Back to Site editor</a>
+    </div>
+  </div>
+<% } %>

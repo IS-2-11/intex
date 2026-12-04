@@ -1,0 +1,41 @@
+<%# Site editor home (admins only, GET /admin/site-editor in src/routes/siteEditor.js).
+    Lists each editable area with its status, a button to edit it on the real page, and drafts that
+    are waiting for approval by another admin. %>
+<section class="wrap">
+  <div class="staff-heading">
+    <h1>Site editor</h1>
+    <p>Change the words and photos on the public website by editing the page itself. Every change is a draft until a <strong>different</strong> administrator approves it.</p>
+  </div>
+  <% if (notice) { %><div class="notice" role="status"><p><%= notice %></p></div><% } %>
+
+  <h2>How it works</h2>
+  <ol>
+    <li>Click <strong>Edit on the page</strong>. Outlined text can be changed by clicking it. Use <strong>Photos</strong> in the bottom bar to replace a photo.</li>
+    <li>Click <strong>Save draft</strong>. Visitors still see the old version.</li>
+    <li>Come back here, open the area and click <strong>Submit for review</strong>.</li>
+    <li>Another administrator opens it, checks the changes and clicks <strong>Approve and publish</strong> (or sends it back with a note).</li>
+  </ol>
+
+  <div class="table-wrap" role="region" aria-label="Editable areas" tabindex="0">
+    <table class="table">
+      <thead><tr><th scope="col">Area</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+      <tbody>
+        <% areas.forEach((a) => { %>
+          <tr>
+            <td><strong><%= a.label %></strong>
+              <% if (a.page && a.page.published_at) { %><span class="table-meta">Last published <%= new Date(a.page.published_at).toISOString().slice(0, 10) %><%= a.publishedByName ? ` by ${a.publishedByName}` : '' %></span><% } %>
+            </td>
+            <td><span class="status-label"><%= a.status.line %></span>
+              <% if (a.status.code === 'submitted') { %><span class="table-meta">Submitted by <%= a.submittedByName || 'an admin' %><%= Number(a.draft.review.by) === Number(me) ? ' (you)' : '' %></span><% } %>
+            </td>
+            <td class="user-actions">
+              <a class="btn btn--small" href="<%= a.path %>?edit=<%= a.group %>">Edit on the page</a>
+              <a class="btn btn--small btn--outline" href="/admin/site-editor/<%= a.group %>"><%= a.status.code === 'submitted' && Number(a.draft.review.by) !== Number(me) ? 'Review and approve' : 'Changes, submit and history' %></a>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <p class="form__hint">The footer appears on every page; its "Edit on the page" opens the Home page with only the footer editable. Stories, programs, businesses and team profiles are edited in <a href="/admin/data">Records &amp; lists</a>.</p>
+</section>

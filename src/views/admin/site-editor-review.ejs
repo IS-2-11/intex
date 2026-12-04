@@ -1,0 +1,99 @@
+<%# One editable area (GET /admin/site-editor/:group): what changed (live vs draft), the review
+    buttons and version history. Approve needs a different admin than the one who submitted. %>
+<%
+  const r = d.draft ? d.draft.review : null;
+  const mine = r && Number(r.by) === Number(me);
+  const imgUrl = (v) => v ? `/site-images/${String(v).slice(5)}` : null;
+  const prettyKey = (k) => k.replace(/^img:/, 'Photo: ').replace(/^[a-z-]+\./, '').replace(/[.-]/g, ' ');
+%>
+<section class="wrap">
+  <%- include('../partials/back-link', { href: '/admin/site-editor', label: 'Site editor' }) %>
+  <h1><%= d.label %></h1>
+  <% if (error) { %><div class="alert" role="alert"><p><%= error %></p></div><% } %>
+  <% if (notice) { %><div class="notice" role="status"><p><%= notice %></p></div><% } %>
+  <p>Status: <span class="status-label"><%= d.status.line %></span></p>
+  <% if (r && r.state === 'returned') { %>
+    <div class="alert" role="status"><p><strong>Sent back by <%= d.returnedByName || 'an admin' %>:</strong> <%= r.note || '(no note)' %></p></div>
+  <% } %>
+
+  <div class="user-actions">
+    <a class="btn" href="<%= d.path %>?edit=<%= d.group %>">Edit on the page</a>
+    <% if (d.draft) { %><a class="btn btn--outline" href="<%= d.path %>?preview=1">Preview the draft on the page</a><% } %>
+  </div>
+
+  <% if (d.draft) { %>
+    <h2>What will change</h2>
+    <div class="table-wrap" role="region" aria-label="Changes in this draft" tabindex="0">
+      <table class="table se-review-table">
+        <thead><tr><th scope="col">Spot</th><th scope="col">Live now</th><th scope="col">Draft</th></tr></thead>
+        <tbody>
+          <% d.changes.forEach((c) => { %>
+            <tr>
+              <td><%= prettyKey(c.key) %></td>
+              <% if (c.isImage) { %>
+                <td><% if (c.before) { %><img src="<%= imgUrl(c.before) %>" alt="Current photo" width="220"><% } else { %><span class="table-meta">Original photo</span><% } %></td>
+                <td><img src="<%= imgUrl(c.after) %>" alt="New photo" width="220"></td>
+              <% } else { %>
+                <td class="se-old"><% if (c.before !== null) { %><%- renderMarkup(c.before) %><% } else { %><span class="table-meta">Original text</span><% } %></td>
+                <td><%- renderMarkup(c.after) %></td>
+              <% } %>
+            </tr>
+          <% }) %>
+          <% if (!d.changes.length) { %><tr><td colspan="3">The draft is the same as the live page.</td></tr><% } %>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card form">
+      <% if (!r || r.state === 'editing' || r.state === 'returned') { %>
+        <p>When the draft is ready, submit it. Another administrator then has to approve it.</p>
+        <form class="inline-form" method="post" action="/admin/site-editor/<%= d.group %>/submit">
+          <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+          <button class="btn" type="submit">Submit for review</button>
+        </form>
+      <% } else if (r.state === 'submitted' && mine) { %>
+        <p>You submitted this draft<% if (r.at) { %> on <%= r.at.slice(0, 10) %><% } %>. Another administrator has to approve it. Editing it again takes it out of the approval queue.</p>
+      <% } else if (r.state === 'submitted') { %>
+        <p>Submitted by <strong><%= d.submittedByName || 'an admin' %></strong>. Check the changes above (or preview them on the page), then:</p>
+        <% if (canPublish) { %>
+          <form class="inline-form" method="post" action="/admin/site-editor/<%= d.group %>/approve">
+            <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+            <button class="btn" type="submit">Approve and publish</button>
+          </form>
+        <% } %>
+        <form class="form" method="post" action="/admin/site-editor/<%= d.group %>/send-back">
+          <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+          <div class="field">
+            <label for="se-note">Note for the author (what should change?)</label>
+            <textarea id="se-note" name="note" rows="3" maxlength="1000"></textarea>
+          </div>
+          <button class="btn btn--outline" type="submit">Send back</button>
+        </form>
+      <% } %>
+      <form class="inline-form" method="post" action="/admin/site-editor/<%= d.group %>/discard">
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+        <button class="btn btn--small btn--outline" type="submit">Throw away this draft</button>
+      </form>
+    </div>
+  <% } else { %>
+    <p>No draft waiting. Click <strong>Edit on the page</strong> to start one.</p>
+  <% } %>
+
+  <h2>History</h2>
+  <div class="table-wrap" role="region" aria-label="History" tabindex="0">
+    <table class="table">
+      <thead><tr><th scope="col">Version</th><th scope="col">Status</th><th scope="col">Saved by</th><th scope="col">Saved (UTC)</th></tr></thead>
+      <tbody>
+        <% d.versions.forEach((v) => { %>
+          <tr>
+            <td>v<%= v.version_num %></td>
+            <td><span class="status-label"><%= v.status === 'published' ? 'Published' : 'Draft' %></span></td>
+            <td><%= v.first_name %> <%= v.last_name %></td>
+            <td><%= new Date(v.saved_at).toISOString().slice(0, 16).replace('T', ' ') %></td>
+          </tr>
+        <% }) %>
+        <% if (!d.versions.length) { %><tr><td colspan="4">Nothing saved yet.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</section>

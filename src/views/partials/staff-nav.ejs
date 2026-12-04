@@ -10,7 +10,7 @@
 -%>
 <%
   const role = user.role_name;
-  const roleLabel = { admin: 'Administrator', editor: 'Editor', viewer: 'Viewer', field: 'Field staff' };
+  const roleLabel = { admin: 'Administrator', editor: 'Staff', viewer: 'Viewer', field: 'Field staff' };
   const groups = role === 'field'
     ? [
         {
@@ -41,7 +41,7 @@
         {
           heading: 'Website',
           links: [
-            ['/admin/content', 'Website pages'],
+            ...(role === 'admin' ? [['/admin/site-editor', 'Site editor']] : []),
             ['/admin/data/story', 'Stories'],
             ['/admin/data/program', 'Programs'],
             ['/admin/consent', 'Photo consent'],
@@ -51,7 +51,7 @@
           heading: 'Settings & help',
           links: [
             ['/admin/data', 'Records & lists'],
-            ...(role === 'admin' ? [['/admin/users', 'Staff & access'], ['/admin/audit', 'Activity log']] : []),
+            ...(role === 'admin' ? [['/admin/users', 'Staff & access'], ['/admin/audit', 'Activity log']] : role === 'editor' ? [['/admin/users', 'Staff & access']] : []),
             ['/admin/help', 'Help & backups'],
             ['/account/password', 'Change password'],
           ],

@@ -14,26 +14,23 @@
 %>
 
 <section class="page-hero page-hero--shore page-hero--compact about-hero" aria-labelledby="about-heading">
-  <%- include('../partials/shore-photo') %>
+  <%- include('../partials/shore-photo', { photoKey: 'about.hero' }) %>
   <div class="page-hero__inner">
-    <h1 id="about-heading">About us</h1>
-    <% if (publishedAbout) { %>
-      <p class="page-hero__lead"><%= publishedAbout.title %></p>
-    <% } else { %>
-      <p class="page-hero__lead">Solomon Rise &amp; Care Association partners with local communities to expand opportunities, strengthen families and build lasting self-reliance across the Solomon Islands.</p>
-    <% } %>
+    <h1 id="about-heading"><%- t('about.hero.title', 'About us') %></h1>
+    <%# Older "Website pages" text for the About intro is still honoured as the starting text. %>
+    <p class="page-hero__lead"><%- t('about.hero.lead', publishedAbout ? publishedAbout.title : 'Solomon Rise & Care Association partners with local communities to expand opportunities, strengthen families and build lasting self-reliance across the Solomon Islands.') %></p>
   </div>
   <%- include('../partials/hero-edge') %>
 </section>
 
 <section class="wrap about-purpose" id="mission" aria-labelledby="mission-heading" data-reveal>
   <div class="about-purpose__heading">
-    <p class="eyebrow eyebrow--dark">Why we exist</p>
-    <h2 id="mission-heading">Our purpose</h2>
+    <p class="eyebrow eyebrow--dark"><%- t('about.purpose.eyebrow', 'Why we exist') %></p>
+    <h2 id="mission-heading"><%- t('about.purpose.title', 'Our purpose') %></h2>
   </div>
   <div class="about-purpose__copy">
-    <p class="about-purpose__statement">Uplift families in the Solomon Islands by bridging the gap between need and opportunity, with dignity, faith and self-reliance.</p>
-    <p class="about-purpose__mission"><strong>Our mission</strong> To improve lives through education, essential resources and meaningful jobs.</p>
+    <p class="about-purpose__statement"><%- t('about.purpose.statement', 'Uplift families in the Solomon Islands by bridging the gap between need and opportunity, with dignity, faith and self-reliance.') %></p>
+    <p class="about-purpose__mission"><%- t('about.purpose.mission', '**Our mission** To improve lives through education, essential resources and meaningful jobs.') %></p>
     <% if (publishedAbout && publishedAbout.body) { %>
       <p class="about-purpose__detail"><%= publishedAbout.body %></p>
     <% } %>
@@ -42,18 +39,18 @@
 
 <section class="wrap about-founders" aria-labelledby="founders-heading">
   <div class="section-intro">
-    <p class="eyebrow eyebrow--dark">Where it began</p>
-    <h2 id="founders-heading">Our founders</h2>
+    <p class="eyebrow eyebrow--dark"><%- t('about.founders.eyebrow', 'Where it began') %></p>
+    <h2 id="founders-heading"><%- t('about.founders.title', 'Our founders') %></h2>
   </div>
   <article class="founder-feature" data-reveal>
     <figure class="founder-feature__image">
-      <img src="/assets/about-founders.webp" alt="Corey and Janis Lindley with community members on a Solomon Islands beach" width="1120" height="840" loading="lazy" decoding="async">
+      <img src="<%= siteImg('about.founders', '/assets/about-founders.webp') %>"<%- seImg('about.founders') %> data-se-label="About: founders photo" alt="Corey and Janis Lindley with community members on a Solomon Islands beach" width="1120" height="840" loading="lazy" decoding="async">
     </figure>
     <div class="founder-feature__copy">
-      <h3>Corey and Janis Lindley</h3>
-      <p class="table-meta">Founders</p>
-      <p>During an 18-month mission for The Church of Jesus Christ of Latter-day Saints in the Solomon Islands, Corey and Janis Lindley saw firsthand the challenges families faced. In 2025, they worked with Solomon Islanders to establish Solomon Rise &amp; Care Association. Their faith and commitment to helping families build self-reliance continue to guide their support for the association.</p>
-      <p>Corey brings experience in financial and organizational leadership. He served as chief financial officer at Nu Skin Enterprises and as chief financial officer and chief executive officer at doTERRA International. Janis has founded and supported charities, including Bridle Up Hope Mapleton, whose equine therapy program helps girls and women build confidence and practical life skills.</p>
+      <h3><%- t('about.founders.names', 'Corey and Janis Lindley') %></h3>
+      <p class="table-meta"><%- t('about.founders.role', 'Founders') %></p>
+      <p><%- t('about.founders.story', 'During an 18-month mission for The Church of Jesus Christ of Latter-day Saints in the Solomon Islands, Corey and Janis Lindley saw firsthand the challenges families faced. In 2025, they worked with Solomon Islanders to establish Solomon Rise & Care Association. Their faith and commitment to helping families build self-reliance continue to guide their support for the association.') %></p>
+      <p><%- t('about.founders.background', 'Corey brings experience in financial and organizational leadership. He served as chief financial officer at Nu Skin Enterprises and as chief financial officer and chief executive officer at doTERRA International. Janis has founded and supported charities, including Bridle Up Hope Mapleton, whose equine therapy program helps girls and women build confidence and practical life skills.') %></p>
     </div>
   </article>
 </section>
@@ -68,8 +65,8 @@
   <section class="people-band people-band--<%= section.group %>" aria-labelledby="<%= section.group %>-heading">
     <div class="wrap about-people">
       <div class="section-intro">
-        <p class="eyebrow eyebrow--dark"><%= section.eyebrow %></p>
-        <h2 id="<%= section.group %>-heading"><%= section.heading %></h2>
+        <p class="eyebrow eyebrow--dark"><%- t(`about.${section.group}.eyebrow`, section.eyebrow) %></p>
+        <h2 id="<%= section.group %>-heading"><%- t(`about.${section.group}.title`, section.heading) %></h2>
         <% if (showingSamples) { %>
           <p class="profile-note">Fictional names and portraits are placeholders for layout review.</p>
         <% } %>
@@ -105,48 +102,48 @@
 
 <section class="wrap about-history" aria-labelledby="history-heading" data-reveal>
   <div class="section-intro">
-    <p class="eyebrow eyebrow--dark">Rooted in the Solomon Islands</p>
-    <h2 id="history-heading">Our history</h2>
+    <p class="eyebrow eyebrow--dark"><%- t('about.history.eyebrow', 'Rooted in the Solomon Islands') %></p>
+    <h2 id="history-heading"><%- t('about.history.title', 'Our history') %></h2>
   </div>
-  <p class="about-history__body">Solomon Rise &amp; Care Association was established in the Solomon Islands in 2025. Its work includes school support, home repairs, clean water and sanitation, and humanitarian assistance.</p>
+  <p class="about-history__body"><%- t('about.history.text', 'Solomon Rise & Care Association was established in the Solomon Islands in 2025. Its work includes school support, home repairs, clean water and sanitation, and humanitarian assistance.') %></p>
   <div class="history-legal" id="legal-status">
-    <h3>Legal status</h3>
-    <p>Our organization’s profile lists Solomon Rise &amp; Care Association under the Charitable Trust Act (CT 134 of 2026).</p>
+    <h3><%- t('about.legal.title', 'Legal status') %></h3>
+    <p><%- t('about.legal.text', 'Our organization’s profile lists Solomon Rise & Care Association under the Charitable Trust Act (CT 134 of 2026).') %></p>
   </div>
 </section>
 
 <section class="wrap about-approach" aria-labelledby="approach-heading">
   <div class="section-intro">
-    <p class="eyebrow eyebrow--dark">How we work</p>
-    <h2 id="approach-heading">Our approach</h2>
+    <p class="eyebrow eyebrow--dark"><%- t('about.approach.eyebrow', 'How we work') %></p>
+    <h2 id="approach-heading"><%- t('about.approach.title', 'Our approach') %></h2>
   </div>
   <ol class="approach-list">
     <li class="approach-row" data-reveal>
       <span class="approach-row__number" aria-hidden="true">01</span>
-      <div><h3>Local partnerships</h3><p>Work alongside community members and local leaders.</p></div>
+      <div><h3><%- t('about.approach.one-title', 'Local partnerships') %></h3><p><%- t('about.approach.one-text', 'Work alongside community members and local leaders.') %></p></div>
     </li>
     <li class="approach-row" data-reveal>
       <span class="approach-row__number" aria-hidden="true">02</span>
-      <div><h3>Sustainable solutions</h3><p>Choose projects communities can maintain over time.</p></div>
+      <div><h3><%- t('about.approach.two-title', 'Sustainable solutions') %></h3><p><%- t('about.approach.two-text', 'Choose projects communities can maintain over time.') %></p></div>
     </li>
     <li class="approach-row" data-reveal>
       <span class="approach-row__number" aria-hidden="true">03</span>
-      <div><h3>Community-led change</h3><p>Start with the goals and priorities communities identify for themselves.</p></div>
+      <div><h3><%- t('about.approach.three-title', 'Community-led change') %></h3><p><%- t('about.approach.three-text', 'Start with the goals and priorities communities identify for themselves.') %></p></div>
     </li>
   </ol>
 </section>
 
 <section class="wrap about-partners" aria-labelledby="partners-heading">
   <div class="section-intro">
-    <p class="eyebrow eyebrow--dark">Working together</p>
-    <h2 id="partners-heading">Partners</h2>
+    <p class="eyebrow eyebrow--dark"><%- t('about.partners.eyebrow', 'Working together') %></p>
+    <h2 id="partners-heading"><%- t('about.partners.title', 'Partners') %></h2>
   </div>
   <% if (partners.length) { %>
     <ul class="partner-list">
       <% partners.forEach((name) => { %><li><%= name %></li><% }) %>
     </ul>
   <% } else { %>
-    <p>We work with local leaders and The Church of Jesus Christ of Latter-day Saints to identify urgent needs and deliver humanitarian assistance.</p>
+    <p><%- t('about.partners.text', 'We work with local leaders and The Church of Jesus Christ of Latter-day Saints to identify urgent needs and deliver humanitarian assistance.') %></p>
   <% } %>
-  <a class="btn btn--outline" href="/contact">Contact our team</a>
+  <a class="btn btn--outline" href="/contact"><%- t('about.partners.button', 'Contact our team') %></a>
 </section>

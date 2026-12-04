@@ -19,13 +19,13 @@
   <% } else { %>
     <div class="site-footer__inner">
       <div class="site-footer__brand">
-        <p class="site-footer__name">Solomon Rise &amp; Care Association</p>
-        <p>Working alongside Solomon Islands communities to grow opportunity in education, basic needs, and livelihoods.</p>
+        <p class="site-footer__name"><%- t('footer.brand.name', 'Solomon Rise & Care Association') %></p>
+        <p><%- t('footer.brand.text', 'Working alongside Solomon Islands communities to grow opportunity in education, basic needs, and livelihoods.') %></p>
       </div>
 
       <nav class="site-footer__nav" aria-label="Footer navigation">
         <section class="footer-group" aria-labelledby="footer-who">
-          <h2 id="footer-who">Who we are</h2>
+          <h2 id="footer-who"><%- t('footer.who.title', 'Who we are') %></h2>
           <ul>
             <li><a href="/about">About us</a></li>
             <li><a href="/financial-reports">Yearly financial reports</a></li>
@@ -36,7 +36,7 @@
         </section>
 
         <section class="footer-group" aria-labelledby="footer-help">
-          <h2 id="footer-help">How to help</h2>
+          <h2 id="footer-help"><%- t('footer.help.title', 'How to help') %></h2>
           <ul>
             <li><a href="/get-involved">Get involved</a></li>
             <li><a href="/get-involved/donors">For donors</a></li>
@@ -46,7 +46,7 @@
         </section>
 
         <section class="footer-group" aria-labelledby="footer-connect">
-          <h2 id="footer-connect">Stay connected</h2>
+          <h2 id="footer-connect"><%- t('footer.connect.title', 'Stay connected') %></h2>
           <ul>
             <li><a href="/stories/education">Education stories</a></li>
             <li><a href="/stories/basic-needs">Basic needs stories</a></li>
@@ -60,7 +60,7 @@
 
     <div class="site-footer__bottom">
       <p>© <%= new Date().getFullYear() %> Solomon Rise &amp; Care Association</p>
-      <% if (pageClass === 'page-home') { %><p class="site-footer__photo-credit">Hero photo: <a href="https://flic.kr/p/dWNaH4">Sunrise at Nusa Tupe, by Kirsten Abernethy</a> · <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/">CC BY-NC-ND 4.0</a></p><% } %>
+      <% if (pageClass === 'page-home' && !siteImgCustom('home.hero')) { %><p class="site-footer__photo-credit">Hero photo: <a href="https://flic.kr/p/dWNaH4">Sunrise at Nusa Tupe, by Kirsten Abernethy</a> · <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/">CC BY-NC-ND 4.0</a></p><% } %>
       <% if (pageClass === 'page-businesses' && currentPath === '/businesses') { %><p class="site-footer__photo-credit">Hero photo: <a href="https://unsplash.com/photos/boats-on-a-calm-lake-with-a-village-and-mountains-pP53dsS46zw">sample stock photo by @wietsej on Unsplash</a> · <a href="https://unsplash.com/license">Unsplash License</a></p><% } %>
       <% if (pageClass === 'page-stories') { %><p class="site-footer__photo-credit">Story photos are sample stock photos from <a href="https://unsplash.com/license">Unsplash</a>, credited under each photo.</p><% } %>
       <% if (['page-home', 'page-involved', 'page-stories'].includes(pageClass)) { %><p class="site-footer__photo-credit">Program photos courtesy of Solomon Rise &amp; Care Association.</p><% } %>

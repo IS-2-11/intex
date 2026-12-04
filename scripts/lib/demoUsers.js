@@ -13,7 +13,14 @@ async function provisionDemoUsers({ db, password, mfaKey, state }) {
   const mfa = createMfa({ key: mfaKey, db: null });
   state.mfaSecrets ||= {};
   for (const u of DEMO_USERS) {
-    const row = await db("staff_user").whereRaw("lower(email) = ?", [u.email]).first("user_id", "password_hash");
+    let row = await db("staff_user").whereRaw("lower(email) = ?", [u.email]).first("user_id", "password_hash");
+    if (!row && u.firstName) {
+      // Added after the demo seed first ran (for example the second admin), so create it here.
+      const role = await db("role").where({ role_name: u.role }).first("role_id");
+      [row] = await db("staff_user").insert({
+        email: u.email, first_name: u.firstName, last_name: u.lastName, role_id: role.role_id, password_hash: "!demo-no-login", is_active: false,
+      }).returning(["user_id", "password_hash"]);
+    }
     if (!row) throw new Error(`Demo user ${u.email} is missing. Has db/demo-seed.sql been applied?`);
     state.mfaSecrets[u.email] ||= generateSecret();
     // Re-hash only when the password changed (bcrypt is slow on purpose).
