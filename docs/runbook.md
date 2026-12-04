@@ -117,6 +117,13 @@ Secrets Manager holds four secrets: the app's database login, the RDS-managed ad
 
 ## 7. If email is down
 
+**How mail is sent:** if the Beanstalk environment properties `SMTP_USER` and `SMTP_PASS` are set
+(a Gmail address and its app password, never committed), mail goes through Gmail SMTP and reaches any
+address. If they are not set, mail goes through Amazon SES (stack `srac-prod-email`), which is still in
+test mode (verified addresses only). After any `srac-prod-app` stack update, set `SMTP_USER` and
+`SMTP_PASS` again on `srac-prod-app-web` as well as releasing the app (D-053, D-068). Long term, send
+from SR&C's own domain through SES with SPF, DKIM and DMARC.
+
 Email never blocks the site. Saving an inquiry or a reply only adds a row to an outbox
 (`email_log`, status `queued`). A background sender sends it and marks it `sent`, `failed` or
 `skipped`.
@@ -157,6 +164,7 @@ real use. **Get the AWS account owner's OK before loading or removing anything o
 | `scripts/field-sample.js` | 6 programs and 22 field entries | "(sample)", "[Sample]", ids starting `5a5a5a5a-0000-4000-8000-` |
 | `scripts/crm-sample.js` | Organizations, contacts, inquiries, notes | `name+sample@example.com` emails |
 | `scripts/sample-profiles.js` | 6 fictional About-page profiles | `/assets/sample-portrait-N.webp` photos |
+| `scripts/demo-extras.js` | 13 sample accountability PDFs (rows only; the PDFs are in `public/assets/sample-docs/`), logged staff replies on about 7 sample inquiries, one sync conflict, and AI triage on the sample inquiries (`triage` command) | document titles ending " (sample)" with a `/assets/sample-docs/` path; reply notes ending "(sample)"; the conflict's `data_snapshot.demo_extras` |
 | `scripts/presentation-sample.js` | 4 branded businesses, 6 stories with stock photos and consents, 2025-2026 spending (and the profiles above if missing) | "[Sample]" descriptions, ids starting `5b5b5b5b-0000-4000-8000-`, photo ids starting `presentation-sample-`, "(sample)" consent names |
 
 Each script takes `status`, `load` or `remove`, and `remove` only touches marked rows. Always run
@@ -166,6 +174,15 @@ Each script takes `status`, `load` or `remove`, and `remove` only touches marked
 
 The test inquiry from `i03-test@example.com` is grading evidence. Keep it until after grading (D-054),
 then delete it with the AWS account owner's OK.
+
+### Database changes (migrations)
+
+Table changes after the first load live in `db/migrations/` and are applied by hand on the live
+database **before** the deploy that needs them, with the AWS account owner's OK. Sign in as the RDS
+master user `srac_admin` (its password is in Secrets Manager, secret `rds!db-...`), over TLS through
+Session Manager, and run the file; each file switches to `srac_owner` itself so the tables keep the
+right owner. Applied on live: `001-financial-disclosures.sql` and `002-inquiry-custom-answers.sql`
+(both 12-03).
 
 ## 10. Photo upload limits
 
