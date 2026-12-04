@@ -14,7 +14,7 @@
   <h2>By program</h2>
   <div class="table-wrap" role="region" aria-label="<%= breakdown.label %> by program" tabindex="0">
     <table class="table">
-      <thead><tr><th scope="col">Program or business</th><th scope="col">Pillar</th><th scope="col">Approved reports</th><th scope="col"><%= breakdown.label %></th></tr></thead>
+      <thead><tr><th scope="col">Program</th><th scope="col">Pillar</th><th scope="col">Approved reports</th><th scope="col"><%= breakdown.label %></th></tr></thead>
       <tbody>
         <% breakdown.programs.forEach((p) => { %>
           <tr>
@@ -32,7 +32,7 @@
   <h2>Latest approved reports</h2>
   <div class="table-wrap" role="region" aria-label="Latest approved reports" tabindex="0">
     <table class="table">
-      <thead><tr><th scope="col">Entry</th><th scope="col">Date</th><th scope="col">Program or business</th><th scope="col"><%= breakdown.label %></th></tr></thead>
+      <thead><tr><th scope="col">Entry</th><th scope="col">Date</th><th scope="col">Program</th><th scope="col"><%= breakdown.label %></th></tr></thead>
       <tbody>
         <% breakdown.recent.forEach((r) => { %>
           <tr>

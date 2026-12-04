@@ -119,7 +119,7 @@ function createReviews({ db }) {
     const errors = [];
     const text = (v) => (typeof v === "string" ? v.trim() : "");
     const programId = /^\d{1,9}$/.test(text(body.program_id)) ? Number(body.program_id) : 0;
-    if (!await db("program").where({ program_id: programId }).first("program_id")) errors.push("Choose a project or business.");
+    if (!await db("program").where({ program_id: programId }).first("program_id")) errors.push("Choose a program.");
     const date = text(body.entry_date);
     if (!validDate(date) || date < "2020-01-01" || date > latestAllowedDate(nowMs)) errors.push("Enter a real date that is not in the future.");
     const note = text(body.note).replace(/\r\n?/g, "\n");
