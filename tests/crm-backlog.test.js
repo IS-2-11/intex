@@ -240,6 +240,18 @@ test("inquiries can be filtered to those awaiting a first reply", async () => {
   assert.match(res.text, /name="awaiting" value="1" checked/);
 });
 
+test("list filters apply as soon as a choice changes (Inquiries, Field reports, Financial reports)", async () => {
+  const { agent } = await signIn(creds.admin);
+  for (const [path, action] of [["/admin/inquiries", "/admin/inquiries"], ["/admin/entries", "/admin/entries"], ["/admin/financial", "/admin/financial"]]) {
+    const html = (await agent.get(path)).text;
+    assert.match(html, new RegExp(`<form[^>]*action="${action}"[^>]*data-auto-filter`), `${path} filter form opts in`);
+    assert.match(html, /<script src="\/js\/staff-filter\.js\?v=\d+" defer><\/script>/, `${path} loads the filter script`);
+  }
+  const js = await agent.get("/js/staff-filter.js");
+  assert.equal(js.status, 200);
+  assert.match(js.text, /requestSubmit/);
+});
+
 test("Programs and Stories start with an Add button that opens the form; Stories is in the menu", async () => {
   const { agent } = await signIn(creds.editor);
   const programs = (await agent.get("/admin/data/program")).text;

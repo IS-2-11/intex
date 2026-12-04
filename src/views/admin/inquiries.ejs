@@ -21,7 +21,7 @@
     <p><%= total %> inquir<%= total === 1 ? 'y' : 'ies' %>, newest first.</p>
   </div>
 
-  <form class="inline-form staff-filter" method="get" action="/admin/inquiries">
+  <form class="inline-form staff-filter" method="get" action="/admin/inquiries" data-auto-filter>
     <label for="f-status">Status</label>
     <select id="f-status" name="status">
       <option value="">All (not spam)</option>
