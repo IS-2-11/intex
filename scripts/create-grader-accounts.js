@@ -140,7 +140,13 @@ async function main() {
   const db = createDb(config);
   try {
     const password = env.GRADER_PASSWORD || (await askHidden("Password for all 4 grader accounts (12+ characters, hidden): "));
-    const rows = await createGraderAccounts({ db, mfaKey: config.mfaKey, password, domain: env.GRADER_EMAIL_DOMAIN || "srca.example" });
+    const rows = await createGraderAccounts({ db, mfaKey: config.mfaKey, password, domain, withMfa });
+    if (!withMfa) {
+      console.log("\nGrader accounts are ready WITHOUT two-step sign in (password only). Send them privately to the TAs:\n");
+      for (const r of rows) console.log(`${r.role.padEnd(6)}  ${r.email}`);
+      console.log("\nAll four use the password you just typed. After grading: node scripts/create-grader-accounts.js --disable");
+      return;
+    }
     console.log("\nGrader accounts are ready. Copy this into the submission now; it is not saved anywhere.");
     console.log("Each TA adds the key to their own authenticator app (\"enter a setup key\", time based).");
     console.log("If two TAs sign in to the same account within the same 30 seconds, the second waits for the next code.\n");
