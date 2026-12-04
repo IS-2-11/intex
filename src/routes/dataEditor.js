@@ -38,7 +38,7 @@ function createDataEditorRouter({ db, csrf }) {
   const singular = (table) => (table === "story" ? "story" : "program");
 
   async function renderTable(res, req, tableName, { status = 200, notice = null, error = null, editId = null, formValues = null } = {}) {
-    const data = await editor.loadTableView(tableName);
+    const data = await editor.loadTableView(tableName, req.method === "GET" ? req.query : {});
     if (!data) return notFound(res);
     const versioned = isVersioned(tableName);
     let editRow = editId ? data.rows.find((r) => r[data.def.pk] === editId) || null : null;

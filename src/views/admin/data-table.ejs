@@ -154,6 +154,27 @@
     </div>
   <% } %>
 
+  <%# Search and filters (GET, so the URL keeps them and Back works). The server applies them before
+      the 100-row cap (dataEditor.parseListFilters / applyListFilters). %>
+  <% const filtering = Boolean(filters && (filters.q || Object.keys(filters.fields).length)); %>
+  <h2 class="hp" id="list-filter-heading">Search and filter <%= def.label.toLowerCase() %></h2>
+  <form class="inline-form staff-filter" method="get" action="/admin/data/<%= tableName %>" aria-labelledby="list-filter-heading">
+    <label for="lf-q">Search</label>
+    <input id="lf-q" name="q" type="search" maxlength="100" value="<%= filters.q %>" placeholder="Name, place, description...">
+    <% filterFields.forEach((f) => { const cur = filters.fields[f.name]; %>
+      <label for="lf-<%= f.name %>"><%= f.label %></label>
+      <select id="lf-<%= f.name %>" name="f_<%= f.name %>">
+        <option value="">All</option>
+        <% if (f.type === 'select') { f.options.forEach((opt) => { %><option value="<%= opt %>"<%- cur === opt ? ' selected' : '' %>><%= opt %></option><% }) } %>
+        <% if (f.type === 'fk') { (fkLookups[f.name] || []).forEach((o) => { %><option value="<%= o[f.valueCol] %>"<%- Number(cur) === Number(o[f.valueCol]) ? ' selected' : '' %>><%= o[f.labelCol] %></option><% }) } %>
+        <% if (f.type === 'boolean') { %><option value="yes"<%- cur === 'yes' ? ' selected' : '' %>>Yes</option><option value="no"<%- cur === 'no' ? ' selected' : '' %>>No</option><% } %>
+      </select>
+    <% }) %>
+    <button class="btn btn--small" type="submit">Apply</button>
+    <% if (filtering) { %><a href="/admin/data/<%= tableName %>">Clear filters</a><% } %>
+  </form>
+  <% if (filtering) { %><p class="table-meta" role="status"><%= rows.length %><%= rows.length === 100 ? '+' : '' %> matching record<%= rows.length === 1 ? '' : 's' %><%= rows.length === 100 ? ' (showing the newest 100; narrow the search to see more)' : '' %>.</p><% } %>
+
   <div class="table-wrap" role="region" aria-label="<%= def.label %> records" tabindex="0">
     <table class="table">
       <thead>
@@ -188,7 +209,7 @@
             <% } %>
           </tr>
         <% }) %>
-        <% if (!rows.length) { %><tr><td colspan="<%= 2 + Math.min(5, def.fields.length) + (def.consentLinks ? 1 : 0) + (versioned ? 1 : 0) %>">No records yet.</td></tr><% } %>
+        <% if (!rows.length) { %><tr><td colspan="<%= 2 + Math.min(5, def.fields.length) + (def.consentLinks ? 1 : 0) + (versioned ? 1 : 0) %>"><%= filtering ? 'No records match these filters.' : 'No records yet.' %></td></tr><% } %>
       </tbody>
     </table>
   </div>
