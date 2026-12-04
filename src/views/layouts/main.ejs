@@ -30,7 +30,7 @@
   <% } %>
   <% if (pageClass === 'page-home' || pageClass === 'page-about' || pageClass === 'page-involved' || pageClass === 'page-stories' || pageClass === 'page-contact' || pageClass === 'page-businesses') { %><script src="/js/home-effects.js?v=home-effects-3" defer></script><% } %>
   <% if (siteEditMode && !staffLayout) { %><link rel="stylesheet" href="/css/site-editor.css?v=1"><% } %>
-  <% if (siteEditMode === 'edit' && !staffLayout) { %><script src="/js/site-editor.js?v=1" defer></script><% } %>
+  <% if (siteEditMode === 'edit' && !staffLayout) { %><script src="/js/site-editor.js?v=2" defer></script><% } %>
   <% if (pageClass === 'page-financial-reports') { %><script src="/js/financial-reports.js?v=2" defer></script><% } %>
 </head>
 <body class="<%= pageClass %><%= staffLayout ? ' staff-layout' : '' %><%= siteEditMode && !staffLayout ? ' se-editing' : '' %>">

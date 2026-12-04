@@ -9,22 +9,26 @@
 <%
   const fmtMonth = (d) => new Date(d).toLocaleDateString('en', { year: 'numeric', month: 'long', timeZone: 'UTC' });
   const fmtNum = (n) => Number(n).toLocaleString('en');
+  // Profile links keep the admin in the same edit or preview session.
+  const profileQuery = siteEditMode === 'edit' && siteEditGroup === 'businesses' ? '?edit=businesses'
+    : siteEditMode === 'preview' ? '?preview=1' : '';
+  const profileHref = (slug) => `/businesses/${slug}${profileQuery}`;
 %>
 <section class="page-hero page-hero--shore page-hero--compact businesses-hero">
   <picture class="shore-photo" aria-hidden="true">
-    <img src="/assets/businesses-hero.webp" alt="" width="1800" height="1157" fetchpriority="high">
+    <img src="<%= siteImg('businesses.hero', '/assets/businesses-hero.webp') %>"<%- seImg('businesses.hero') %> data-se-label="Top photo" alt="" width="1800" height="1157" fetchpriority="high">
   </picture>
   <div class="page-hero__inner">
-    <h1>Our businesses</h1>
-    <p class="page-hero__lead">A job first, then a business: local enterprises working toward paying their own costs.</p>
+    <h1><%- t('businesses.hero.title', "Our businesses") %></h1>
+    <p class="page-hero__lead"><%- t('businesses.hero.lead', "A job first, then a business: local enterprises working toward paying their own costs.") %></p>
   </div>
   <%- include('../partials/hero-edge') %>
 </section>
 
 <section class="wrap" aria-labelledby="businesses-heading">
   <div class="section-intro">
-    <h2 id="businesses-heading">Businesses we support</h2>
-    <p>Each business aims to cover its own monthly costs within three years of starting. The figures below come only from monthly reports that our staff have reviewed and approved.</p>
+    <h2 id="businesses-heading"><%- t('businesses.list.title', "Businesses we support") %></h2>
+    <p><%- t('businesses.list.lead', "Each business aims to cover its own monthly costs within three years of starting. The figures below come only from monthly reports that our staff have reviewed and approved.") %></p>
   </div>
 
   <% if (businesses.length) { %>
@@ -34,7 +38,7 @@
           <div class="business-card__head">
             <%- include('../partials/business-logo', { b }) %>
             <div>
-              <h3><a href="/businesses/<%= b.slug %>"><%= b.program_name %></a></h3>
+              <h3><a href="<%= profileHref(b.slug) %>"<% if (profileQuery) { %> data-se-navigation<% } %>><%= b.program_name %></a></h3>
               <% if (b.tagline) { %><p class="business-card__tagline"><%= b.tagline %></p><% } %>
             </div>
           </div>
@@ -50,13 +54,13 @@
           <% } else { %>
             <p class="business-card__asof">No reviewed monthly report yet.</p>
           <% } %>
-          <a class="btn btn--outline btn--small" href="/businesses/<%= b.slug %>">See the full profile<span class="sr-only"> for <%= b.program_name %></span></a>
+          <a class="btn btn--outline btn--small" href="<%= profileHref(b.slug) %>"<% if (profileQuery) { %> data-se-navigation<% } %>>See the full profile<span class="sr-only"> for <%= b.program_name %></span></a>
         </li>
       <% }) %>
     </ul>
   <% } else { %>
-    <p class="story-empty">There are no published business profiles yet. Please check back soon.</p>
+    <p class="story-empty"><%- t('businesses.list.empty', "There are no published business profiles yet. Please check back soon.") %></p>
   <% } %>
 
-  <p class="business-cta">Want to mentor a business owner or stock their products? <a href="/get-involved/businesses">Partner with us</a>. You can also see where all our work happens on the <a href="/impact">impact map</a>.</p>
+  <p class="business-cta"><%- t('businesses.list.cta', "Want to mentor a business owner or stock their products? [Partner with us](/get-involved/businesses). You can also see where all our work happens on the [impact map](/impact).") %></p>
 </section>

@@ -19,6 +19,11 @@
   <div class="user-actions">
     <a class="btn" href="<%= d.path %>?edit=<%= d.group %>">Edit on the page</a>
     <% if (d.draft) { %><a class="btn btn--outline" href="<%= d.path %>?preview=1">Preview the draft on the page</a><% } %>
+    <%# The confirmation URL is otherwise reached by submitting a real inquiry. %>
+    <% if (d.group === 'inquire') { %>
+      <a class="btn btn--outline" href="/inquire/thanks?edit=inquire">Edit the confirmation page</a>
+      <% if (d.draft) { %><a class="btn btn--outline" href="/inquire/thanks?preview=1">Preview the confirmation page</a><% } %>
+    <% } %>
   </div>
 
   <% if (d.draft) { %>

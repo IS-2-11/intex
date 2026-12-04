@@ -145,6 +145,75 @@ test("send back and discard keep the live text", async () => {
   assert.match((await a.get("/admin/site-editor")).text, /Original text/);
 });
 
+test("all public page variants expose their own editable copy to admins", async () => {
+  const a = await signIn(creds.adminA);
+  const pillar = await ctx.db("pillar").where({ slug: "jobs" }).first("pillar_id");
+  const province = await ctx.db("province").first("province_id");
+  await ctx.db("program").insert({
+    program_name: "Editor Test Bakery", program_type: "business", program_status: "active",
+    pillar_id: pillar.pillar_id, province_id: province.province_id, location_name: "Auki",
+    latitude: -8.77, longitude: 160.70, description: "Bread for the market.", is_published: true,
+  });
+
+  const publicPages = [
+    ["/contact", "contact.hero.title"],
+    ["/businesses", "businesses.hero.title"],
+    ["/businesses/editor-test-bakery", "businesses.profile.about"],
+    ["/impact", "impact.hero.title"],
+    ["/stories/education", "stories.education.hero.title"],
+    ["/stories/basic-needs", "stories.basic-needs.hero.title"],
+    ["/stories/jobs", "stories.jobs.hero.title"],
+    ["/financial-reports", "financial-reports.hero.title"],
+    ["/accountability", "financial-reports.hero.title"],
+    ["/project-board", "project-board.hero.title"],
+    ["/inquire", "inquire.hero.title"],
+    ["/inquire/thanks", "inquire.thanks.title"],
+    ["/privacy", "privacy.intro.title"],
+    ["/accessibility", "accessibility.intro.title"],
+  ];
+
+  for (const [path, key] of publicPages) {
+    const editing = await a.get(path + "?edit=1").expect(200);
+    assert.ok(editing.text.includes(`data-se-key="${key}"`), path);
+    assert.doesNotMatch(editing.text, /data-se-key="footer\./, path);
+    const publicPage = await request(ctx.app).get(path + "?edit=1").expect(200);
+    assert.doesNotMatch(publicPage.text, /data-se-key=|data-se-img=/, path);
+  }
+
+  const contact = await a.get("/contact?edit=contact");
+  assert.match(contact.text, /data-se-img="contact.hero"/);
+  const businesses = await a.get("/businesses?edit=businesses");
+  assert.match(businesses.text, /data-se-img="businesses.hero"/);
+  assert.ok(businesses.text.includes('href="/businesses/editor-test-bakery?edit=businesses" data-se-navigation'));
+  const stories = await a.get("/stories/education?edit=stories");
+  assert.ok(stories.text.includes('href="/stories/basic-needs?edit=stories" data-se-navigation'));
+  const inquiry = await a.get("/admin/site-editor/inquire");
+  assert.ok(inquiry.text.includes('href="/inquire/thanks?edit=inquire"'));
+
+  const footer = await a.get("/contact?edit=footer").expect(200);
+  assert.match(footer.text, /data-se-key="footer\./);
+  assert.doesNotMatch(footer.text, /data-se-key="contact\.|data-se-img="contact\./);
+});
+
+test("a new page shows a saved draft only in the admin preview until a different admin publishes it", async () => {
+  const a = await signIn(creds.adminA);
+  const b = await signIn(creds.adminB);
+  const edit = await a.get("/contact?edit=contact").expect(200);
+  const csrfA = extractToken(edit.text);
+  const saved = await a.post("/admin/site-editor/save").type("form").send({
+    _csrf: csrfA, group: "contact", return: "/contact",
+    changes: JSON.stringify({ "contact.hero.title": "Get in touch with our team" }),
+  }).expect(303);
+  assert.equal(saved.headers.location, "/contact?edit=contact&saved=1");
+  assert.match((await a.get("/contact?preview=1")).text, /<h1>Get in touch with our team<\/h1>/);
+  assert.match((await request(ctx.app).get("/contact?preview=1")).text, /<h1>Contact Solomon Rise<\/h1>/);
+
+  await a.post("/admin/site-editor/contact/submit").type("form").send({ _csrf: csrfA }).expect(303);
+  const review = await b.get("/admin/site-editor/contact").expect(200);
+  await b.post("/admin/site-editor/contact/approve").type("form").send({ _csrf: extractToken(review.text) }).expect(303);
+  assert.match((await request(ctx.app).get("/contact")).text, /<h1>Get in touch with our team<\/h1>/);
+});
+
 test("photo upload: admin only, WebP only, served from /site-images after approval", async () => {
   const a = await signIn(creds.adminA);
   const b = await signIn(creds.adminB);

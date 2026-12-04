@@ -69,10 +69,10 @@
     });
   });
 
-  // Links and buttons on the page must not navigate away while editing.
+  // Only editor navigation links can leave edit mode or switch to another editable page.
   document.addEventListener("click", function (e) {
     var a = e.target.closest && e.target.closest("a");
-    if (a && !bar.contains(a) && !a.closest(".se-panel")) e.preventDefault();
+    if (a && !bar.contains(a) && !a.closest(".se-panel") && !a.hasAttribute("data-se-navigation")) e.preventDefault();
   }, true);
 
   function insideBlock() {

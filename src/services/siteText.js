@@ -37,7 +37,7 @@ function groupForPath(path) {
   const p = String(path || "/");
   if (p === "/") return "home";
   const first = p.split("/")[1];
-  if (first === "get-involved") return "get-involved";
+  if (first === "accountability") return "financial-reports";
   return Object.hasOwn(GROUPS, first) && first !== "home" && first !== "footer" ? first : null;
 }
 

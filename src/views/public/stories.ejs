@@ -4,19 +4,24 @@
   program, and backed by consent that has NOT been withdrawn. That consent check is how we
   protect the dignity and privacy of the families in the stories.
 -%>
+<%
+  // Keep the draft visible when switching between pillar pages in the same area.
+  const pillarQuery = siteEditMode === 'edit' && siteEditGroup === 'stories' ? '?edit=stories'
+    : siteEditMode === 'preview' ? '?preview=1' : '';
+%>
 <section class="stories-hero stories-hero--<%= pillar.slug %>">
   <div class="page-hero__inner">
-    <h1><%= pillar.label %> stories</h1>
-    <p class="page-hero__lead"><%= pillar.description %></p>
+    <h1><%- t(`stories.${pillar.slug}.hero.title`, `${pillar.label} stories`) %></h1>
+    <p class="page-hero__lead"><%- t(`stories.${pillar.slug}.hero.lead`, pillar.description) %></p>
   </div>
   <%- include('../partials/hero-edge') %>
 </section>
 
 <section class="wrap story-archive" aria-labelledby="stories-heading">
   <div class="section-intro">
-    <p class="eyebrow eyebrow--dark">From the field</p>
-    <h2 id="stories-heading">Stories from <%= pillar.label %></h2>
-    <p>Published stories are shared after review. Stories linked to withdrawn consent are hidden from this page.</p>
+    <p class="eyebrow eyebrow--dark"><%- t(`stories.${pillar.slug}.intro.eyebrow`, "From the field") %></p>
+    <h2 id="stories-heading"><%- t(`stories.${pillar.slug}.intro.title`, `Stories from ${pillar.label}`) %></h2>
+    <p><%- t(`stories.${pillar.slug}.intro.body`, "Published stories are shared after review. Stories linked to withdrawn consent are hidden from this page.") %></p>
   </div>
 
   <% if (stories.length) { %>
@@ -40,11 +45,11 @@
       <% }) %>
     </ol>
   <% } else { %>
-    <p class="story-empty">There are no public stories in this focus area yet. Please check back as reviewed stories are shared.</p>
+    <p class="story-empty"><%- t(`stories.${pillar.slug}.archive.empty`, "There are no public stories in this focus area yet. Please check back as reviewed stories are shared.") %></p>
   <% } %>
 
   <nav class="story-switcher" aria-labelledby="story-switcher-heading">
-    <h2 id="story-switcher-heading" class="story-switcher__heading">Explore another focus area</h2>
+    <h2 id="story-switcher-heading" class="story-switcher__heading"><%- t(`stories.${pillar.slug}.switcher.title`, "Explore another focus area") %></h2>
     <ul class="story-switcher__list">
       <% [
         { slug: 'education', label: 'Education', blurb: 'Learning, reading and school support' },
@@ -52,7 +57,7 @@
         { slug: 'jobs', label: 'Jobs', blurb: 'Livelihoods, skills and small businesses' },
       ].filter((p) => p.slug !== pillar.slug).forEach((p) => { %>
         <li>
-          <a class="story-switcher__tile story-switcher__tile--<%= p.slug %>" href="/stories/<%= p.slug %>">
+          <a class="story-switcher__tile story-switcher__tile--<%= p.slug %>" href="/stories/<%= p.slug %><%= pillarQuery %>"<% if (pillarQuery) { %> data-se-navigation<% } %>>
             <span class="story-switcher__label"><%= p.label %> stories <span aria-hidden="true">→</span></span>
             <span class="story-switcher__blurb"><%= p.blurb %></span>
           </a>

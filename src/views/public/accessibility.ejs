@@ -3,16 +3,16 @@
   and how to report a problem. Linked from the footer on every page.
 -%>
 <section class="wrap wrap--narrow">
-  <h1>Accessibility statement</h1>
-  <p class="lead">Solomon Rise &amp; Care Association is committed to making our public website, inquiry form, staff workspace, and field reporting app accessible to everyone, aiming for WCAG 2.2 Level AA conformance.</p>
+  <h1><%- t('accessibility.intro.title', "Accessibility statement") %></h1>
+  <p class="lead"><%- t('accessibility.intro.lead', "Solomon Rise & Care Association is committed to making our public website, inquiry form, staff workspace, and field reporting app accessible to everyone, aiming for WCAG 2.2 Level AA conformance.") %></p>
 
-  <h2>Accessibility features</h2>
+  <h2><%- t('accessibility.features.title', "Accessibility features") %></h2>
   <ul>
-    <li>Skip-to-content links, semantic landmarks, and single-heading page hierarchy.</li>
-    <li>Keyboard-operable navigation, forms, and horizontally scrollable data tables.</li>
-    <li>High-contrast text and focus indicators across the Solomon Rise color palette.</li>
+    <li><%- t('accessibility.features.structure', "Skip-to-content links, semantic landmarks, and single-heading page hierarchy.") %></li>
+    <li><%- t('accessibility.features.keyboard', "Keyboard-operable navigation, forms, and horizontally scrollable data tables.") %></li>
+    <li><%- t('accessibility.features.contrast', "High-contrast text and focus indicators across the Solomon Rise color palette.") %></li>
   </ul>
 
-  <h2>Need help or found an issue?</h2>
-  <p>If any page or form is hard to use with assistive technology or on your device, please <a href="/contact">view our named contacts</a> or <a href="/inquire?from=/accessibility">send us a message</a> and our team will assist you.</p>
+  <h2><%- t('accessibility.help.title', "Need help or found an issue?") %></h2>
+  <p><%- t('accessibility.help.body', "If any page or form is hard to use with assistive technology or on your device, please [view our named contacts](/contact) or [send us a message](/inquire?from=/accessibility) and our team will assist you.") %></p>
 </section>

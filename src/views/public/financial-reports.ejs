@@ -20,8 +20,8 @@
 %>
 <section class="page-hero reports-hero">
   <div class="page-hero__inner">
-    <h1>Yearly financial reports</h1>
-    <p class="page-hero__lead">Find annual reports, financial statements, public filings, and governance records. See how we spend funds by year.</p>
+    <h1><%- t('financial-reports.hero.title', "Yearly financial reports") %></h1>
+    <p class="page-hero__lead"><%- t('financial-reports.hero.lead', "Find annual reports, financial statements, public filings, and governance records. See how we spend funds by year.") %></p>
   </div>
   <%- include('../partials/hero-edge') %>
 </section>
@@ -46,12 +46,12 @@
   <% } %>
 
   <section class="card report-card report-disclosures" aria-labelledby="documents-heading">
-    <h2 id="documents-heading">Annual reports and filings<% if (year) { %> for <%= year %><% } %></h2>
+    <h2 id="documents-heading"><%- t('financial-reports.documents.title', "Annual reports and filings") %><% if (year) { %> for <%= year %><% } %></h2>
     <%- include('../partials/report-document-groups', { groups: annualSections, emptyMessage: year ? `No public copy posted for ${year}.` : 'No public copy posted yet.' }) %>
   </section>
 
   <section class="card report-card report-disclosures" aria-labelledby="disclosures-heading">
-    <h2 id="disclosures-heading">Public disclosures and governance</h2>
+    <h2 id="disclosures-heading"><%- t('financial-reports.disclosures.title', "Public disclosures and governance") %></h2>
     <%- include('../partials/report-document-groups', { groups: disclosureSections, emptyMessage: 'No public copy posted yet.' }) %>
   </section>
 
@@ -60,7 +60,7 @@
       <% if (annualSpending.length) { %>
         <div class="reports-charts">
           <section class="card report-card" aria-labelledby="allocation-heading" data-spending-allocation>
-            <h2 id="allocation-heading">Spending by area</h2>
+            <h2 id="allocation-heading"><%- t('financial-reports.allocation.title', "Spending by area") %></h2>
             <% if (areas.length) { %>
               <p class="report-chart-caption">Share of <%= year %> spending (USD)</p>
               <div class="report-allocation">
@@ -84,8 +84,8 @@
           </section>
 
           <section class="card report-card" aria-labelledby="history-heading">
-            <h2 id="history-heading">Spending by year</h2>
-            <p class="report-chart-caption">Annual totals (USD)</p>
+            <h2 id="history-heading"><%- t('financial-reports.history.title', "Spending by year") %></h2>
+            <p class="report-chart-caption"><%- t('financial-reports.history.caption', "Annual totals (USD)") %></p>
             <ul class="report-history">
               <% for (const annual of annualSpending) { %>
                 <li<% if (annual.year === year) { %> class="report-history__selected"<% } %>>
@@ -100,7 +100,7 @@
       <% } %>
 
       <section class="card report-card" aria-labelledby="spending-heading">
-        <h2 id="spending-heading">Where the money goes</h2>
+        <h2 id="spending-heading"><%- t('financial-reports.spending.title', "Where the money goes") %></h2>
         <% if (categories.length) { %>
           <p class="report-total"><span>Reported spending in <%= year %> (USD)</span><strong><%= formatUsd(totalCents) %></strong></p>
           <dl class="spending-breakdown">
@@ -119,7 +119,7 @@
         <% } %>
       </section>
     <% } else { %>
-      <p class="story-empty">Financial figures and documents will appear here when they are available.</p>
+      <p class="story-empty"><%- t('financial-reports.spending.empty', "Financial figures and documents will appear here when they are available.") %></p>
     <% } %>
   </div>
 </div>
