@@ -282,7 +282,19 @@ test("public financial reports reflect staff records by year and only link publi
     file_path: "https://example.test/bylaws.pdf", is_published: "1",
   }, 201);
 
-  const latest = await visitor.get("/financial-reports").expect(200);
+  // The page opens on the last FINISHED year; an unfinished year is "year to date" (clock injected).
+  const { getFinancialReport } = require("../src/services/financialReports");
+  const inDecember2026 = await getFinancialReport(ctx.db, undefined, new Date("2026-12-03T00:00:00Z"));
+  assert.deepEqual([inDecember2026.years, inDecember2026.year, inDecember2026.yearToDate], [[2026, 2025, 2024], 2025, false]);
+  const asked2026 = await getFinancialReport(ctx.db, "2026", new Date("2026-12-03T00:00:00Z"));
+  assert.deepEqual([asked2026.year, asked2026.yearToDate], [2026, true]);
+  const nextYear = await getFinancialReport(ctx.db, undefined, new Date("2027-01-15T00:00:00Z"));
+  assert.deepEqual([nextYear.year, nextYear.yearToDate], [2026, false]);
+  const thisYear = new Date(ctx.clock.t).getUTCFullYear();
+  const opened = await visitor.get("/financial-reports").expect(200);
+  assert.match(opened.text, new RegExp(`value="${[2026, 2025, 2024].find((y) => y < thisYear) ?? 2026}" selected`));
+
+  const latest = await visitor.get("/financial-reports?year=2026").expect(200);
   assert.equal(latest.headers["cache-control"], "no-store");
   assert.match(latest.text, /value="2026" selected/);
   assert.match(latest.text, /No annual spending figures are available for 2026/);
@@ -291,7 +303,8 @@ test("public financial reports reflect staff records by year and only link publi
   assert.doesNotMatch(latest.text, /School fees/);
 
   const beforePublish = await visitor.get("/financial-reports?year=2025").expect(200);
-  assert.match(beforePublish.text, /\$1,235\.00/);
+  assert.match(beforePublish.text, /\$1,235</);
+  assert.doesNotMatch(beforePublish.text, /\$1,235\.00/);
   assert.match(beforePublish.text, /School fees<small>Education/);
   assert.match(beforePublish.text, /Office operations<small>Administration/);
   assert.match(beforePublish.text, /data-cents="123456">\s*<span class="report-legend__label">Education/);
@@ -347,12 +360,15 @@ test("standing disclosures appear year-round and annual filings stay in the corr
   await save("Conflict of interest policy", { title: "Private conflict policy draft", is_published: "0" });
 
   const report = await visitor.get("/financial-reports?year=2025").expect(200);
-  assert.match(report.text, /Annual reports and filings/);
-  assert.match(report.text, /Public disclosures and governance/);
-  for (const heading of ["Annual reports", "Financial statements", "Regulatory and tax filings", "Registration and tax status", "Board and affiliations", "Governance policies", "Donor reporting"]) {
-    assert.ok(report.text.includes(`<h3>${heading}</h3>`));
+  assert.match(report.text, /Reports and filings for 2025/);
+  assert.match(report.text, /Registration and governance/);
+  for (const heading of ["Annual reports", "Financial statements", "Registrar filings", "Registration", "Trustees and committee", "Trust deed and policies", "Donor reporting"]) {
+    assert.ok(report.text.includes(`<h3>${heading}</h3>`), heading);
   }
-  assert.ok(report.text.indexOf('id="disclosures-heading"') < report.text.indexOf('id="spending-data"'));
+  // Solomon Islands charitable trust wording, not US nonprofit wording; money first, documents after.
+  assert.doesNotMatch(report.text, /Form 990|\bIRS\b|Board of directors|Whistleblower|Executive compensation/);
+  assert.ok(report.text.indexOf('id="spending-data"') < report.text.indexOf('id="documents-heading"'));
+  assert.ok(report.text.indexOf('id="documents-heading"') < report.text.indexOf('id="disclosures-heading"'));
   assert.match(report.text, /Approved public application/);
   assert.match(report.text, /Determination letter and correspondence/);
   assert.match(report.text, /2025 original return/);

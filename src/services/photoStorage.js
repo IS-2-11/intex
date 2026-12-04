@@ -18,7 +18,11 @@ class StorageUnavailableError extends Error {
   }
 }
 
-const contentTypeForKey = (key) => (String(key).toLowerCase().endsWith(".webp") ? "image/webp" : "image/jpeg");
+const contentTypeForKey = (key) => {
+  const name = String(key).toLowerCase();
+  if (name.endsWith(".pdf")) return "application/pdf"; // accountability documents (docs/<uuid>.pdf)
+  return name.endsWith(".webp") ? "image/webp" : "image/jpeg";
+};
 
 function createS3Storage({ bucket, region }) {
   let client; // created on first use so tests and local runs never load the AWS SDK

@@ -177,6 +177,10 @@ ul { padding-left: 1.2rem; }
 .report-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; margin-bottom: 1rem; font-weight: 700; }
 .report-actions > a { min-height: 2.75rem; display: inline-flex; align-items: center; }
 .reports-year { display: grid; gap: .3rem; margin-bottom: 1rem; }
+.report-actions:has(.reports-year) { align-items: flex-end; }
+.report-actions .reports-year { margin-bottom: 0; margin-right: auto; }
+.report-sample-notice { margin-bottom: 1rem; }
+.report-ytd-note { margin: 0 0 .9rem; padding: .7rem .9rem; border-left: .27rem solid var(--teal); border-radius: .4rem; background: var(--mist); }
 .reports-year label { font-weight: 700; color: var(--navy); }
 .reports-year__controls { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
 .reports-year select { flex: 0 0 auto; min-width: 7rem; width: auto; }
@@ -683,3 +687,7 @@ textarea { resize: vertical; min-height: 9rem; }
 .check-inline[hidden] { display: none; }
 .consent-filter { display: block; font-weight: 600; margin-top: .25rem; }
 .consent-filter__input { display: block; width: 100%; max-width: 24rem; margin: .25rem 0 .25rem; }
+
+/* Financial reports: "Download" next to each document. */
+.reports-documents__row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .9rem; }
+.reports-documents a.reports-documents__download { font-weight: 400; font-size: .92rem; }
