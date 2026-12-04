@@ -1,0 +1,9 @@
+<%# LOCAL DEMO ONLY (src/routes/devLogin.js): one-click test sign in. Never available in production. %>
+<h1>Test sign in</h1>
+<p>Local demo only. Pick an account; no password or code needed.</p>
+<ul class="dev-login-list">
+  <% accounts.forEach((a) => { %>
+    <li><a class="btn" href="/dev/sign-in/<%= encodeURIComponent(a) %>"><%= a === 'admin2@example.com' ? 'Test Admin B (admin2@example.com)' : a === 'admin@example.com' ? 'Test Admin A (admin@example.com)' : a %></a></li>
+  <% }) %>
+</ul>
+<p>Picking an account replaces whoever is signed in now in this browser.</p>

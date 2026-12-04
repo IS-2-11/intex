@@ -79,9 +79,10 @@
             <td role="cell">
               <span class="inquiry-table__label" aria-hidden="true">Status</span>
               <div>
-                <span class="status-label"><%= r.status_name %></span>
-                <% if (r.isOverdue) { %><span class="status-label status-label--warn">Overdue (5+ business days)</span><% } %>
-                <% if (!r.first_response_at && !r.isOverdue) { %><span class="table-meta">No reply yet</span><% } %>
+                <%# Each status has its own colour (admin.css .crm-status--*); overdue is red so it stands out. %>
+                <span class="status-label crm-status--<%= String(r.status_name || '').toLowerCase().replace(/[^a-z]+/g, '-') %>"><%= r.status_name %></span>
+                <% if (r.isOverdue) { %><span class="status-label status-label--danger">Overdue (5+ business days)</span><% } %>
+                <% if (!r.first_response_at && !r.isOverdue) { %><span class="status-label status-label--warn">No reply yet</span><% } %>
               </div>
             </td>
           </tr>

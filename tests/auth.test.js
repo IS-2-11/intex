@@ -11,7 +11,7 @@ const { createAdmin } = require("../scripts/create-admin");
 const { createUsers } = require("../src/services/users");
 const { createPasswords } = require("../src/services/passwords");
 const { requireLogin, requireRole, requirePublish, safeNext } = require("../src/middleware/auth");
-const { createGraderAccounts } = require("../scripts/create-grader-accounts");
+const { createGraderAccounts, disableGraderAccounts } = require("../scripts/create-grader-accounts");
 const { loadConfig } = require("../src/config");
 const { createMfa } = require("../src/services/mfa");
 
@@ -281,12 +281,44 @@ test("session idle timeout and 12 hour absolute limit", async () => {
 });
 
 // ---------- roles ----------
+test("Staff (editor) see and manage only Viewer and Field staff users; admins manage everyone", async () => {
+  const editorUser = await addUser("editor");
+  const staff = await signIn(editorUser.email);
+  const otherAdmin = await addUser("admin");
+  const otherEditor = await addUser("editor");
+  const v = await addUser("viewer");
+  const roles = Object.fromEntries((await ctx.db("role").select("role_id", "role_name")).map((r) => [r.role_name, r.role_id]));
+  const page = await staff.get("/admin/users");
+  assert.equal(page.status, 200);
+  assert.ok(page.text.includes(v.email), "sees viewers");
+  assert.ok(!page.text.includes(otherAdmin.email) && !page.text.includes(otherEditor.email), "doesn't see admins or Staff");
+  assert.doesNotMatch(page.text, /<option value="\d+"[^>]*>Administrator</);
+  assert.doesNotMatch(page.text, /reset-password/);
+  const csrf = extractToken(page.text);
+  // Viewer -> Field staff: allowed.
+  assert.equal((await staff.post(`/admin/users/${v.userId}/role`).type("form").send({ _csrf: csrf, role_id: roles.field })).status, 200);
+  assert.equal((await ctx.db("staff_user").where({ user_id: v.userId }).first("role_id")).role_id, roles.field);
+  // Field -> Admin, and changing an admin: refused.
+  assert.equal((await staff.post(`/admin/users/${v.userId}/role`).type("form").send({ _csrf: csrf, role_id: roles.admin })).status, 422);
+  assert.equal((await staff.post(`/admin/users/${otherAdmin.userId}/role`).type("form").send({ _csrf: csrf, role_id: roles.viewer })).status, 422);
+  assert.equal((await ctx.db("staff_user").where({ user_id: otherAdmin.userId }).first("role_id")).role_id, roles.admin);
+  // Create: viewer ok, admin refused. Reset / deactivate stay admin-only.
+  assert.equal((await staff.post("/admin/users").type("form").send({ _csrf: csrf, email: uniq("newv"), first_name: "N", last_name: "V", role_id: roles.viewer })).status, 201);
+  assert.equal((await staff.post("/admin/users").type("form").send({ _csrf: csrf, email: uniq("newa"), first_name: "N", last_name: "A", role_id: roles.admin })).status, 422);
+  assert.equal((await staff.post(`/admin/users/${v.userId}/deactivate`).type("form").send({ _csrf: csrf })).status, 403);
+  // Admins see everyone.
+  const admin = await signIn(otherAdmin.email);
+  const all = (await admin.get("/admin/users")).text;
+  assert.ok(all.includes(otherEditor.email) && all.includes(v.email));
+});
+
+
 test("requireRole: viewers and editors get 403 on admin pages, admins get in, anonymous visitors go to login", async () => {
   const viewer = await signIn((await addUser("viewer")).email);
   const editor = await signIn((await addUser("editor")).email);
   for (const a of [viewer, editor]) {
     assert.equal((await a.get("/admin")).status, 200);
-    for (const p of ["/admin/users", "/admin/audit"]) {
+    for (const p of a === editor ? ["/admin/audit"] : ["/admin/users", "/admin/audit"]) {
       const r = await a.get(p);
       assert.equal(r.status, 403);
       assert.match(r.text, /don't have access/);
@@ -585,4 +617,43 @@ test("create-grader-accounts: one login per role with its own pre-enrolled MFA k
   // Refuses weak passwords and a missing key, and changes nothing when it does.
   await assert.rejects(createGraderAccounts({ ...opts, password: "short" }), /at least 12/);
   await assert.rejects(createGraderAccounts({ ...opts, mfaKey: undefined }), /MFA key is missing/);
+});
+
+// ---------- grader accounts without two-step sign in (D-069) ----------
+test("create-grader-accounts --no-mfa: the 4 grader logins sign in with the password only; nobody else skips MFA", async () => {
+  const domain = ctx.config.graderEmailDomain; // srca.example unless GRADER_EMAIL_DOMAIN is set
+  const rows = await createGraderAccounts({ db: ctx.db, password: PW, domain, cost: 4, withMfa: false });
+  for (const r of rows) {
+    const u = await ctx.db("staff_user").where({ user_id: r.userId }).first();
+    assert.equal(u.mfa_enabled, false);
+    assert.equal(u.mfa_secret, null);
+    assert.equal(r.secret, null);
+  }
+  const byRole = Object.fromEntries(rows.map((r) => [r.role, r]));
+
+  // Password alone signs in and lands where the role belongs.
+  const admin = request.agent(ctx.app);
+  const res = await postLogin(admin, byRole.admin.email, PW);
+  assert.equal(res.status, 303);
+  assert.equal(res.headers.location, "/admin");
+  assert.equal((await admin.get("/admin/users")).status, 200);
+  const field = request.agent(ctx.app);
+  assert.equal((await postLogin(field, byRole.field.email, PW)).headers.location, "/field");
+  assert.equal((await field.get("/admin/users")).status, 403, "roles still apply");
+
+  // A wrong password still fails, and the sign-in is audited as exempt.
+  assert.equal((await postLogin(request.agent(ctx.app), byRole.editor.email, "wrong password here")).status, 401);
+  const exempt = await ctx.db("audit_log").where({ record_id: byRole.admin.userId }).whereRaw("details->>'event' = 'login_success_mfa_exempt'");
+  assert.ok(exempt.length >= 1);
+
+  // Any other account with MFA off still goes to the setup step, even on the same domain.
+  const role = await ctx.db("role").where({ role_name: "admin" }).first("role_id");
+  const hash = await require("bcryptjs").hash(PW, 4);
+  await ctx.db("staff_user").insert({ email: `someone@${domain}`, first_name: "Not", last_name: "Grader", role_id: role.role_id, password_hash: hash, is_active: true });
+  assert.equal((await postLogin(request.agent(ctx.app), `someone@${domain}`, PW)).headers.location, "/mfa/setup");
+
+  // --disable switches them off and ends their sessions.
+  assert.equal(await disableGraderAccounts({ db: ctx.db, domain }), 4);
+  assert.equal((await admin.get("/admin/users")).status, 303, "session ended");
+  assert.equal((await postLogin(request.agent(ctx.app), byRole.admin.email, PW)).status, 401, "disabled account can't sign in");
 });

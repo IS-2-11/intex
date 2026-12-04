@@ -93,8 +93,15 @@
           <% if (!consentOptions.length) { %>
             <p class="table-meta">No consent records yet. <a href="/admin/consent">Record consent first</a>.</p>
           <% } %>
+          <% if (consentOptions.length > 1) { %>
+            <%# Name filter: public/js/consent-filter.js hides non-matching people as you type. Ticked boxes stay visible. %>
+            <label class="consent-filter" for="consent-filter-input">Search by name</label>
+            <input id="consent-filter-input" class="consent-filter__input" type="search" autocomplete="off" placeholder="Type a first or last name" data-consent-filter>
+            <p class="table-meta" id="consent-filter-status" aria-live="polite"></p>
+            <script src="/js/consent-filter.js?v=1" defer></script>
+          <% } %>
           <% consentOptions.forEach((c) => { %>
-            <label class="check-inline"><input type="checkbox" name="<%= def.consentLinks.name %>" value="<%= c.consent_id %>"<%- linked.includes(c.consent_id) ? ' checked' : '' %>> <%= c.person_first %> <%= c.person_last %> (<%= c.consent_method %>, <%= new Date(c.consented_at).toISOString().slice(0, 10) %>)<%= c.withdrawn_at ? ' (withdrawn)' : '' %></label>
+            <label class="check-inline" data-consent-name="<%= `${c.person_first} ${c.person_last}`.toLowerCase() %>"><input type="checkbox" name="<%= def.consentLinks.name %>" value="<%= c.consent_id %>"<%- linked.includes(c.consent_id) ? ' checked' : '' %>> <%= c.person_first %> <%= c.person_last %> (<%= c.consent_method %>, <%= new Date(c.consented_at).toISOString().slice(0, 10) %>)<%= c.withdrawn_at ? ' (withdrawn)' : '' %></label>
           <% }) %>
         </fieldset>
       <% } %>

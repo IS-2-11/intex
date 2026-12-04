@@ -679,3 +679,7 @@ textarea { resize: vertical; min-height: 9rem; }
 .project-list__details dt { color: var(--muted); font-weight: 700; font-size: .9rem; }
 .project-list__details dd { margin: 0; }
 .project-board__empty { max-width: 64ch; }
+/* Story editor consent name filter (public/js/consent-filter.js). */
+.check-inline[hidden] { display: none; }
+.consent-filter { display: block; font-weight: 600; margin-top: .25rem; }
+.consent-filter__input { display: block; width: 100%; max-width: 24rem; margin: .25rem 0 .25rem; }
