@@ -210,6 +210,7 @@ function need(value, what) {
 async function load(db, { storage, photoDir = PHOTO_DIR, now = Date.now() } = {}) {
   if (!storage) throw new Error("load needs the photo storage");
   const result = await db.transaction(async (trx) => {
+    await trx.raw("SELECT pg_advisory_xact_lock(hashtext('srca.presentation_sample'))");
     if (await count(samplePrograms(trx)) || await count(sampleEntries(trx)) || await count(samplePhotos(trx))) {
       throw new Error("The presentation sample is already loaded. Run `remove` first to reload it.");
     }
@@ -354,6 +355,7 @@ async function load(db, { storage, photoDir = PHOTO_DIR, now = Date.now() } = {}
 
 async function remove(db) {
   return db.transaction(async (trx) => {
+    await trx.raw("SELECT pg_advisory_xact_lock(hashtext('srca.presentation_sample'))");
     const del = (table, col, ids) => (ids.length ? trx(table).whereIn(col, ids).del() : 0);
     const entryIds = await sampleEntries(trx).pluck("entry_id");
     const storyIds = await sampleStories(trx).pluck("story_id");
@@ -398,11 +400,14 @@ async function remove(db) {
     const contacts = await sampleContacts(trx).del();
 
     // Publish again the businesses that `load` hid.
-    const loads = await trx("audit_log").whereRaw("details->>'event' = ?", ["presentation_sample_load"]).pluck("details");
-    const hidden = [...new Set(loads.flatMap((d) => (typeof d === "string" ? JSON.parse(d) : d)?.hiddenProgramIds || []))];
+    const latest = await trx("audit_log")
+      .whereRaw("details->>'event' IN (?, ?)", ["presentation_sample_load", "presentation_sample_remove"])
+      .orderBy("audit_id", "desc").first("details");
+    const activeLoad = latest?.details?.event === "presentation_sample_load";
+    const hidden = activeLoad ? latest.details.hiddenProgramIds || [] : [];
     const republished = hidden.length ? await trx("program").whereIn("program_id", hidden).update({ is_published: true }) : 0;
 
-    if (stories || photos || entries || programs || spendingRows || contacts) {
+    if (activeLoad || stories || photos || entries || programs || spendingRows || contacts) {
       await audit(trx, { userId: null, action: "delete", tableName: "program", details: { event: "presentation_sample_remove", stories, photos, entries, programs, spendingRows, contacts, republished } });
     }
     return { programs, entries, stories, photos, consents, spendingRows, contacts, republishedBusinesses: republished, keptPrograms: programIds.length - removable.length };
