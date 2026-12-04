@@ -30,7 +30,7 @@
             </td>
             <td class="user-actions">
               <a class="btn btn--small" href="<%= a.path %>?edit=<%= a.group %>">Edit on the page</a>
-              <a class="btn btn--small btn--outline" href="/admin/site-editor/<%= a.group %>"><%= a.status.code === 'submitted' && Number(a.draft.review.by) !== Number(me) ? 'Review and approve' : 'Changes, submit and history' %></a>
+              <a class="btn btn--small btn--outline" href="/admin/site-editor/<%= a.group %>"><%= a.status.code === 'submitted' && (Number(a.draft.review.by) !== Number(me) || !siteSecondAdmin()) ? 'Review and approve' : 'Changes, submit and history' %></a>
             </td>
           </tr>
         <% }) %>

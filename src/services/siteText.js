@@ -232,11 +232,12 @@ function createSiteText({ db }) {
     });
   }
 
-  // Two-person rule: the admin who submitted the draft can't approve it.
+  // Two-person rule: the admin who submitted the draft can't approve it. Team decision 12-03 (before the
+  // freeze): OFF for now so one admin can publish; set SITE_REQUIRE_SECOND_ADMIN=1 to turn it back on.
   async function approve(actorId, group) {
     return setReview(actorId, group, async (trx, page, draft) => {
       if (draft.review.state !== "submitted") return { ok: false, error: "This draft has not been submitted for approval yet." };
-      if (Number(draft.review.by) === Number(actorId)) return { ok: false, error: "You submitted this draft, so another admin has to approve it." };
+      if (secondAdminRequired() && Number(draft.review.by) === Number(actorId)) return { ok: false, error: "You submitted this draft, so another admin has to approve it." };
       const now = new Date();
       await trx("page").where({ page_id: page.page_id }).update({
         body: JSON.stringify(draft.blocks), status: "published", updated_by_user_id: actorId, updated_at: now, published_by_user_id: actorId, published_at: now,
@@ -306,4 +307,7 @@ function createSiteText({ db }) {
   return { liveMap, draftMap, saveChanges, submit, sendBack, approve, discard, overview, detail };
 }
 
-module.exports = { createSiteText, renderMarkup, cleanBlocks, GROUPS, IMG_FILE_RE, KEY_RE, groupOf, groupForPath };
+// Read on every call so a changed environment property takes effect without a code change.
+const secondAdminRequired = () => process.env.SITE_REQUIRE_SECOND_ADMIN === "1";
+
+module.exports = { secondAdminRequired, createSiteText, renderMarkup, cleanBlocks, GROUPS, IMG_FILE_RE, KEY_RE, groupOf, groupForPath };
