@@ -46,10 +46,10 @@
                 <% }) %>
               <% } else if (c.isImage) { %>
                 <td><% if (c.before) { %><img src="<%= imgUrl(c.before) %>" alt="Current photo" width="220"><% } else { %><span class="table-meta">Original photo</span><% } %></td>
-                <td><img src="<%= imgUrl(c.after) %>" alt="New photo" width="220"></td>
+                <td><% if (c.after) { %><img src="<%= imgUrl(c.after) %>" alt="New photo" width="220"><% } else { %><span class="table-meta">Back to the original photo</span><% } %></td>
               <% } else { %>
                 <td class="se-old"><% if (c.before !== null) { %><%- renderMarkup(c.before) %><% } else { %><span class="table-meta">Original text</span><% } %></td>
-                <td><%- renderMarkup(c.after) %></td>
+                <td><% if (c.after !== null) { %><%- renderMarkup(c.after) %><% } else { %><span class="table-meta">Back to the original text</span><% if (c.originalText) { %>: <%- renderMarkup(c.originalText) %><% } %><% } %></td>
               <% } %>
             </tr>
           <% }) %>
@@ -62,9 +62,16 @@
       <% if (!r || r.state === 'editing' || r.state === 'returned') { %>
         <%# The approval wording follows the second-admin switch (siteSecondAdmin(), off unless SITE_REQUIRE_SECOND_ADMIN=1). %>
         <p>When the draft is ready, submit it.<%= siteSecondAdmin() ? ' Another administrator then has to approve it.' : ' Then click Approve and publish to put it live.' %></p>
+        <%# 12-04: with the second-admin rule off, an admin with publish permission can publish in one step. %>
+        <% if (!siteSecondAdmin() && canPublish) { %>
+          <form class="inline-form" method="post" action="/admin/site-editor/<%= d.group %>/publish-now">
+            <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+            <button class="btn" type="submit">Publish now</button>
+          </form>
+        <% } %>
         <form class="inline-form" method="post" action="/admin/site-editor/<%= d.group %>/submit">
           <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
-          <button class="btn" type="submit">Submit for review</button>
+          <button class="btn<%= !siteSecondAdmin() && canPublish ? ' btn--outline' : '' %>" type="submit">Submit for review</button>
         </form>
       <% } else if (r.state === 'submitted' && mine) { %>
         <p>You submitted this draft<% if (r.at) { %> on <%= r.at.slice(0, 10) %><% } %>. <%= siteSecondAdmin() ? 'Another administrator has to approve it.' : '' %> Editing it again takes it out of the approval queue.</p>
@@ -85,7 +92,7 @@
           <button class="btn btn--outline" type="submit">Send back</button>
         </form>
       <% } %>
-      <form class="inline-form" method="post" action="/admin/site-editor/<%= d.group %>/discard">
+      <form class="inline-form" method="post" action="/admin/site-editor/<%= d.group %>/discard" data-confirm="Throw away this draft? The live page does not change.">
         <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
         <button class="btn btn--small btn--outline" type="submit">Throw away this draft</button>
       </form>
@@ -94,21 +101,48 @@
     <p>No draft waiting. Click <strong>Edit on the page</strong> to start one.</p>
   <% } %>
 
+  <%# History (12-04): every published version can be restored. Restore makes a NEW draft from it (the live page
+      only changes when that draft is published), so undoing a change is reviewed like any other edit.
+      "What it showed" lists the edited spots of that version. %>
   <h2>History</h2>
+  <% const liveNum = (d.versions.find((v) => v.status === 'published') || {}).version_num; %>
   <div class="table-wrap" role="region" aria-label="History" tabindex="0">
     <table class="table">
-      <thead><tr><th scope="col">Version</th><th scope="col">Status</th><th scope="col">Saved by</th><th scope="col">Saved (UTC)</th></tr></thead>
+      <thead><tr><th scope="col">Version</th><th scope="col">Status</th><th scope="col">Saved by</th><th scope="col">Saved (UTC)</th><th scope="col">What it showed</th><th scope="col">Restore</th></tr></thead>
       <tbody>
-        <% d.versions.forEach((v) => { %>
+        <% d.versions.forEach((v) => {
+          const snap = typeof v.body_snapshot === 'string' ? JSON.parse(v.body_snapshot) : (v.body_snapshot || {});
+          const spots = Object.entries(snap.blocks || {}); %>
           <tr>
             <td>v<%= v.version_num %></td>
-            <td><span class="status-label"><%= v.status === 'published' ? 'Published' : 'Draft' %></span></td>
+            <td><span class="status-label"><%= v.status === 'published' ? (v.version_num === liveNum ? 'Published (live now)' : 'Published earlier') : 'Draft' %></span></td>
             <td><%= v.first_name %> <%= v.last_name %></td>
             <td><%= new Date(v.saved_at).toISOString().slice(0, 16).replace('T', ' ') %></td>
+            <td>
+              <% if (spots.length) { %>
+                <details><summary><%= spots.length %> edited spot<%= spots.length === 1 ? '' : 's' %></summary>
+                  <ul><% spots.slice(0, 20).forEach(([k, val]) => { %><li><strong><%= isFormKey(k) ? 'Inquiry form fields' : prettyKey(k) %>:</strong> <%= k.startsWith('img:') || isFormKey(k) ? '(changed)' : String(val).slice(0, 160) %></li><% }) %></ul>
+                </details>
+              <% } else { %><span class="table-meta">Original text</span><% } %>
+            </td>
+            <td>
+              <% if (v.status === 'published' && v.version_num !== liveNum) { %>
+                <form class="inline-form" method="post" action="/admin/site-editor/<%= d.group %>/restore/<%= v.version_num %>" data-confirm="Restore version <%= v.version_num %> as a new draft? The live page only changes when you publish it.">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+                  <button class="btn btn--small btn--outline" type="submit">Restore v<%= v.version_num %></button>
+                </form>
+              <% } %>
+            </td>
           </tr>
         <% }) %>
-        <% if (!d.versions.length) { %><tr><td colspan="4">Nothing saved yet.</td></tr><% } %>
+        <% if (!d.versions.length) { %><tr><td colspan="6">Nothing saved yet.</td></tr><% } %>
       </tbody>
     </table>
   </div>
+  <% if (d.page && d.page.status === 'published') { %>
+    <form class="inline-form" method="post" action="/admin/site-editor/<%= d.group %>/restore/0" data-confirm="Put this whole page back to its original text as a new draft? The live page only changes when you publish it.">
+      <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+      <button class="btn btn--small btn--outline" type="submit">Restore the original text (undo every edit)</button>
+    </form>
+  <% } %>
 </section>

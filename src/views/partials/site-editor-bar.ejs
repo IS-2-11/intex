@@ -20,9 +20,10 @@
         <input type="hidden" name="originals" id="se-originals" value="">
         <span class="se-bar__count" id="se-count" aria-live="polite"></span>
         <button type="submit" class="se-primary" id="se-save">Save draft</button>
-        <a class="se-link-btn" href="/admin/site-editor">Submit for review / exit</a>
+        <%# 12-04: goes to this page's own review screen (changes, Publish / Submit, history), not the Site editor list. %>
+        <a class="se-link-btn" href="/admin/site-editor/<%= encodeURIComponent(siteEditGroup) %>">Done editing: review and publish</a>
       </form>
-      <% if (siteEditSaved) { %><p class="se-msg se-msg--ok" role="status">Draft saved. The public website has not changed. When you're done, use "Submit for review".</p><% } %>
+      <% if (siteEditSaved) { %><p class="se-msg se-msg--ok" role="status">Draft saved. The public website has not changed. When you're done, click "Done editing: review and publish".</p><% } %>
       <% if (siteEditError) { %><p class="se-msg se-msg--err" role="alert"><%= siteEditError %></p><% } %>
       <p class="se-msg" id="se-msg" role="alert" hidden></p>
     </div>

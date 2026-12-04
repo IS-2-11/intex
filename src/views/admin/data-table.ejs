@@ -103,6 +103,38 @@
           <% } %>
         </div>
       <% }) %>
+      <%# 12-04: photos from approved field reports (story_photo). Each box carries the consent records linked to
+          that photo; public/js/story-photos.js ticks them below when the photo is picked, and the server adds
+          them again on save, so a picked photo always brings its people's consent. More than one photo is fine. %>
+      <% if (def.photoLinks) {
+        const pickedPhotos = formValues ? [].concat(formValues[def.photoLinks.name] ?? []).map(Number) : [];
+      %>
+        <fieldset class="field story-photo-picker" data-story-photos>
+          <legend><%= def.photoLinks.label %></legend>
+          <% if (!photoOptions.length) { %>
+            <p class="table-meta">No approved field report photos with consent yet. Approve a field report with a photo first (Field reports), or upload a photo below after saving.</p>
+          <% } else { %>
+            <p class="table-meta">Pick one or more. Picking a photo ticks the consent record of each person in it.</p>
+            <ul class="story-photo-picker__list">
+              <% photoOptions.forEach((o) => { const consentNames = o.consent_ids.map((cid) => { const c = consentOptions.find((x) => x.consent_id === cid); return c ? `${c.person_first} ${c.person_last}` : null; }).filter(Boolean); %>
+                <li>
+                  <label class="story-photo-picker__item">
+                    <input type="checkbox" name="<%= def.photoLinks.name %>" value="<%= o.photo_id %>" data-consents="<%= o.consent_ids.join(',') %>"<%- pickedPhotos.includes(o.photo_id) ? ' checked' : '' %>>
+                    <img src="/photos/<%= o.photo_id %>" alt="" width="120" height="80" loading="lazy">
+                    <span>
+                      <strong>Report #<%= o.entry_id %></strong> · <%= o.program_name %> · <%= new Date(o.entry_date).toISOString().slice(0, 10) %><br>
+                      <span class="table-meta"><%= o.alt_text || o.caption || 'No description' %></span><br>
+                      <span class="table-meta">Consent: <%= consentNames.length ? consentNames.join(', ') : 'no people in this photo' %></span>
+                    </span>
+                  </label>
+                </li>
+              <% }) %>
+            </ul>
+            <p class="table-meta" data-story-photos-status aria-live="polite"></p>
+            <script src="/js/story-photos.js?v=1" defer></script>
+          <% } %>
+        </fieldset>
+      <% } %>
       <% if (def.consentLinks) {
         const submitted = formValues ? [].concat(formValues[def.consentLinks.name] ?? []).map(Number) : null;
         const linked = submitted ?? (editRow ? (consentLinks[editRow[def.pk]] || []) : []);
@@ -183,7 +215,7 @@
     <% } else if (!businessOnly && editRow.program_type === 'business' && canWrite && canPublish) { %>
       <% if (user.role_name === 'admin') { %><p><a href="/admin/site-editor/business-pages?edit=<%= editRow[def.pk] %>">Manage this business page in the Site editor</a></p><% } %>
     <% } else if (!businessOnly && canWrite && canPublish && editView.isLive) { %>
-      <form class="inline-form" method="post" action="<%= recordPath %>/<%= editRow[def.pk] %>/unpublish">
+      <form class="inline-form" method="post" action="<%= recordPath %>/<%= editRow[def.pk] %>/unpublish" data-confirm="Take this off the public website? It stays here and can be published again.">
         <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
         <button class="btn btn--small btn--outline" type="submit">Unpublish (take off the website)</button>
       </form>
@@ -266,7 +298,7 @@
                   <a class="btn btn--small btn--outline" href="<%= recordPath %>?edit=<%= id %>"><%= businessOnly ? "Edit business page" : "Edit" %></a>
                   <% if (tableName === 'document' && /^(\/(files|docs|assets)\/|https:\/\/)/.test(r.file_path || '')) { %><a class="btn btn--small btn--outline" href="<%= r.file_path %>" target="_blank" rel="noopener">Open<span class="sr-only"> <%= r.title %> (opens in a new tab)</span></a><% } %>
                   <% if (!businessOnly && r.program_type !== 'business') { %>
-                    <form class="inline-form" method="post" action="<%= recordPath %>/<%= id %>/delete">
+                    <form class="inline-form" method="post" action="<%= recordPath %>/<%= id %>/delete" data-confirm="Delete record #<%= id %><%= def.fields[0] && r[def.fields[0].name] ? ` (${String(r[def.fields[0].name]).slice(0, 60)})` : '' %>? This cannot be undone.">
                       <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
                       <button class="btn btn--small btn--outline" type="submit">Delete</button>
                     </form>

@@ -547,3 +547,60 @@ test("photo upload: admin only, WebP only, served from /site-images after approv
   // Field photos can never be fetched through this route.
   assert.equal((await request(ctx.app).get("/site-images/..%2Fentries%2Fx.webp")).status, 404);
 });
+
+// 12-04 walkthrough: the editor bar goes to the page's own review screen; with the second-admin rule off an
+// admin publishes in one step; History can restore an earlier published version or the original text.
+test("one-step publish, review link from the editor bar, and restore from history", async () => {
+  const before = process.env.SITE_REQUIRE_SECOND_ADMIN;
+  process.env.SITE_REQUIRE_SECOND_ADMIN = "0";
+  try {
+    const a = await signIn(creds.adminA);
+    const edit = await a.get("/project-board?edit=project-board");
+    assert.match(edit.text, /href="\/admin\/site-editor\/project-board">Done editing: review and publish</);
+    const csrf = extractToken(edit.text);
+    const save = (text) => a.post("/admin/site-editor/save").type("form").send({
+      _csrf: csrf, return: "/project-board", group: "project-board", changes: JSON.stringify({ "project-board.hero.title": text }),
+      originals: JSON.stringify({ "project-board.hero.title": "University Project Board" }),
+    });
+    const live = async () => (await request(ctx.app).get("/project-board")).text;
+
+    await save("This is a test");
+    const review = await a.get("/admin/site-editor/project-board");
+    assert.match(review.text, />Publish now</);
+    const p1 = await a.post("/admin/site-editor/project-board/publish-now").type("form").send({ _csrf: csrf });
+    assert.equal(p1.status, 303);
+    assert.equal(p1.headers.location, "/admin/site-editor/project-board?done=approved");
+    assert.match(await live(), /This is a test/);
+
+    await save("Second wording");
+    await a.post("/admin/site-editor/project-board/publish-now").type("form").send({ _csrf: csrf });
+    assert.match(await live(), /Second wording/);
+
+    // History: the earlier published version can be restored (as a draft first).
+    const hist = await a.get("/admin/site-editor/project-board");
+    assert.match(hist.text, /Published \(live now\)/);
+    assert.match(hist.text, /data-confirm="Restore version 1/);
+    const r1 = await a.post("/admin/site-editor/project-board/restore/1").type("form").send({ _csrf: csrf });
+    assert.equal(r1.headers.location, "/admin/site-editor/project-board?done=restored");
+    assert.match(await live(), /Second wording/); // a restore is only a draft
+    await a.post("/admin/site-editor/project-board/publish-now").type("form").send({ _csrf: csrf });
+    assert.match(await live(), /This is a test/);
+
+    // Restore the original text: every edit is undone once it is published.
+    await a.post("/admin/site-editor/project-board/restore/0").type("form").send({ _csrf: csrf });
+    assert.match((await a.get("/admin/site-editor/project-board")).text, /Back to the original text/);
+    await a.post("/admin/site-editor/project-board/publish-now").type("form").send({ _csrf: csrf });
+    const after = await live();
+    assert.doesNotMatch(after, /This is a test/);
+    assert.match(after, /University Project Board/);
+
+    // Unknown versions are refused; with the rule on, publish-now is refused too.
+    assert.equal((await a.post("/admin/site-editor/project-board/restore/999").type("form").send({ _csrf: csrf })).status, 303);
+    process.env.SITE_REQUIRE_SECOND_ADMIN = "1";
+    await save("Needs a second admin");
+    await a.post("/admin/site-editor/project-board/publish-now").type("form").send({ _csrf: csrf });
+    assert.doesNotMatch(await live(), /Needs a second admin/);
+  } finally {
+    process.env.SITE_REQUIRE_SECOND_ADMIN = before;
+  }
+});

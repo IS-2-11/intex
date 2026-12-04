@@ -703,3 +703,6 @@ textarea { resize: vertical; min-height: 9rem; }
 /* Financial reports: "Download" next to each document. */
 .reports-documents__row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .9rem; }
 .reports-documents a.reports-documents__download { font-weight: 400; font-size: .92rem; }
+/* Extra photos picked for a story (12-04): a small row under the main photo. */
+.story-entry__more { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: .5rem; margin: .5rem 0 0; padding: 0; list-style: none; }
+.story-entry__more img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; border-radius: var(--radius); }

@@ -71,7 +71,7 @@
   <% if (canEdit) { %>
     <details class="card">
       <summary>Delete report</summary>
-      <form method="post" action="/admin/entries/<%= entry.entry_id %>/delete">
+      <form method="post" action="/admin/entries/<%= entry.entry_id %>/delete" data-confirm="Permanently delete report #<%= entry.entry_id %>? This cannot be undone.">
         <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
         <input type="hidden" name="version" value="<%= entry.version_no %>">
         <input type="hidden" name="status" value="<%= entry.status_name %>">

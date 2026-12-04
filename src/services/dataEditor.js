@@ -78,15 +78,22 @@ const TABLES = {
   story: {
     label: "Stories",
     group: "common",
-    description: "Community stories tied to programs (requires publish permission to make live).",
+    description: "Community stories shown on the pillar story pages (Education, Basic needs, Jobs). Publishing needs publish permission and an active consent for everyone in the story.",
     pk: "story_id",
     publishField: { name: "status", value: "published" },
     fields: [
       { name: "story_title", label: "Title", type: "text", required: true, max: 150 },
       { name: "body", label: "Story text", type: "textarea", required: true, max: 15000 },
-      { name: "program_id", label: "Program", type: "fk", required: true, table: "program", valueCol: "program_id", labelCol: "program_name" },
+      // 12-04: a story is shown under a pillar page (/stories/<pillar slug>), not a program (migration 004).
+      { name: "pillar_id", label: "Shows on the stories page for (pillar)", type: "fk", required: true, table: "pillar", valueCol: "pillar_id", labelCol: "pillar_name" },
       { name: "status", label: "Status", type: "select", required: true, options: ["draft", "published", "withdrawn"] },
     ],
+    // 12-04: photos picked from approved field reports (story_photo). Picking one also ticks the
+    // consent records linked to that photo, so the people in it are covered when the story is published.
+    photoLinks: {
+      name: "photo_ids",
+      label: "Photos from field reports (only approved photos with consent are listed)",
+    },
     // Many-to-many link saved to story_consent. The public story pages only show a story with at
     // least one linked consent that is not withdrawn, so publishing requires one.
     consentLinks: {
@@ -396,6 +403,40 @@ async function validateConsentLinks(db, data, consentIds) {
   }
 }
 
+function parsePhotoIds(body) {
+  const raw = body.photo_ids;
+  const list = raw === undefined || raw === null || raw === "" ? [] : Array.isArray(raw) ? raw : [raw];
+  const ids = [];
+  for (const v of list) {
+    if (!/^\d{1,9}$/.test(String(v))) throw new ValidationError("Choose photos from the list.");
+    ids.push(Number(v));
+  }
+  return [...new Set(ids)].slice(0, 12);
+}
+
+// Field-report photos a story may use: uploaded, from an approved report, not withdrawn, and with the
+// consent the photo_publishable view requires (the same rule as the impact map and the public story pages).
+function publishablePhotos(db) {
+  return db("photo as ph")
+    .join("photo_publishable as pp", "pp.photo_id", "ph.photo_id")
+    .join("field_entry as fe", "fe.entry_id", "ph.entry_id")
+    .join("program as pr", "pr.program_id", "fe.program_id")
+    .where("pp.is_publishable", true);
+}
+
+// Checks the chosen photos can be shown publicly and returns the consent records linked to them.
+async function validatePhotoLinks(db, photoIds) {
+  if (!photoIds.length) return [];
+  const ok = await publishablePhotos(db).whereIn("ph.photo_id", photoIds).pluck("ph.photo_id");
+  if (ok.length !== photoIds.length) throw new ValidationError("One of the chosen photos can no longer be shown publicly (its report or consent changed). Untick it and save again.");
+  return db("photo_consent").whereIn("photo_id", photoIds).distinct().pluck("consent_id");
+}
+
+async function savePhotoLinks(trx, storyId, photoIds) {
+  await trx("story_photo").where({ story_id: storyId }).del();
+  if (photoIds.length) await trx("story_photo").insert(photoIds.map((photoId) => ({ story_id: storyId, photo_id: photoId })));
+}
+
 async function saveConsentLinks(trx, storyId, consentIds) {
   await trx("story_consent").where({ story_id: storyId }).del();
   if (consentIds.length) {
@@ -443,7 +484,17 @@ function createDataEditor({ db }) {
         : [];
       for (const l of links) (consentLinks[l.story_id] ||= []).push(l.consent_id);
     }
-    return { tableName, def, fkLookups, rows, consentOptions, consentLinks, filters, filterFields: filterableFields(def) };
+    let photoOptions = [];
+    if (def.photoLinks) {
+      photoOptions = await publishablePhotos(db)
+        .orderBy("ph.taken_at", "desc").limit(60)
+        .select("ph.photo_id", "ph.alt_text", "ph.caption", "ph.taken_at", "fe.entry_id", "fe.entry_date", "pr.program_name", "pr.pillar_id");
+      const pc = photoOptions.length
+        ? await db("photo_consent").whereIn("photo_id", photoOptions.map((o) => o.photo_id)).select("photo_id", "consent_id")
+        : [];
+      for (const o of photoOptions) o.consent_ids = pc.filter((x) => x.photo_id === o.photo_id).map((x) => x.consent_id);
+    }
+    return { tableName, def, fkLookups, rows, consentOptions, consentLinks, photoOptions, filters, filterFields: filterableFields(def) };
   }
 
   async function createRow(actorId, tableName, body, { canPublish }) {
@@ -609,4 +660,5 @@ const hasActiveFilters = (filters) => Boolean(filters && (filters.q || Object.ke
 module.exports = {
   createDataEditor, TABLES, ValidationError, VERSIONED_TABLES, parseListFilters, hasActiveFilters,
   coerceBody, fillProgramCoords, validateTableRules, parseConsentIds, validateConsentLinks, saveConsentLinks, friendlyPgError,
+  parsePhotoIds, validatePhotoLinks, savePhotoLinks,
 };

@@ -1,7 +1,7 @@
 <%#
   Public stories archive for one pillar (/stories/education, /basic-needs, /jobs).
-  src/routes/public.js only returns stories that are published, not withdrawn, from a published
-  program, and backed by consent that has NOT been withdrawn. That consent check is how we
+  src/routes/public.js only returns stories that are published, not withdrawn, shown under this
+  pillar (story.pillar_id, 12-04), and backed by consent that has NOT been withdrawn. That consent check is how we
   protect the dignity and privacy of the families in the stories.
 -%>
 <%
@@ -34,10 +34,16 @@
                 <%# src is a staff-uploaded story photo (/site-images/...) or the approved field-entry photo (/photos/<id>); public.js picks. %>
                 <img src="<%= story.photo.src %>" alt="<%= story.photo.alt %>" width="<%= story.photo.width || 640 %>" height="<%= story.photo.height || 427 %>" loading="lazy" decoding="async">
                 <% if (story.photo.caption) { %><figcaption><%= story.photo.caption %></figcaption><% } %>
+                <%# More photos picked for this story (each with its own consent check in public.js). %>
+                <% if (story.morePhotos && story.morePhotos.length) { %>
+                  <ul class="story-entry__more">
+                    <% story.morePhotos.forEach((m) => { %><li><img src="<%= m.src %>" alt="<%= m.alt %>" width="<%= m.width || 640 %>" height="<%= m.height || 427 %>" loading="lazy" decoding="async"></li><% }) %>
+                  </ul>
+                <% } %>
               </figure>
             <% } %>
             <div class="story-entry__copy">
-            <p class="story-entry__meta"><%= story.program_name %> · <%= new Date(story.published_at).toLocaleDateString('en', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }) %></p>
+            <p class="story-entry__meta"><%= story.program_name || pillar.label %> · <%= new Date(story.published_at).toLocaleDateString('en', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }) %></p>
             <h3><%= story.story_title %></h3>
             <p class="story-entry__body"><%= story.body %></p>
             </div>
