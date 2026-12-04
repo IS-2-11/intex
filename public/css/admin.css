@@ -224,28 +224,42 @@
   margin-bottom: 0.35rem;
 }
 
-.staff-layout .staff-main h2 {
+/* Keep headings close to their body text. Use a larger gap only between sections, and
+   allow compact component styles (such as inquiry panels and role summaries) to override it. */
+:where(.staff-layout .staff-main) h2 {
   font-size: 1.08rem;
   font-weight: 700;
-  margin-bottom: 0.55rem;
+  line-height: 1.3;
+  margin: 0 0 0.5rem;
 }
 
-.staff-layout .staff-main h3 {
+:where(.staff-layout .staff-main) h3 {
   font-size: 0.96rem;
   font-weight: 700;
+  line-height: 1.35;
+  margin: 0 0 0.4rem;
 }
 
-/* Vertical rhythm: a heading that follows a table, list, form or paragraph gets room above it, so
-   section titles never sit against the block before them. First headings in a box stay flush. */
-.staff-layout .staff-main h2:not(:first-child) {
-  margin-top: 1.9rem;
+:where(.staff-layout .staff-main) :where(:not([hidden], input[type="hidden"], script, style)) + h2 {
+  margin-top: 1.5rem;
 }
-.staff-layout .staff-main h3:not(:first-child) {
-  margin-top: 1.35rem;
-}
-.staff-layout .staff-main :is(.card, .crm-panel, details) h2:not(:first-child) {
+:where(.staff-layout .staff-main) :where(:not([hidden], input[type="hidden"], script, style)) + h3 {
   margin-top: 1.15rem;
 }
+:where(.staff-layout .staff-main :is(.card, .crm-panel, details)) :where(:not([hidden], input[type="hidden"], script, style)) + :is(h2, h3) {
+  margin-top: 0.95rem;
+}
+:where(.staff-layout .staff-main) :is(h2, h3) + :where(p, ul, ol, dl) {
+  margin-top: 0;
+}
+:where(.staff-layout .staff-main) p { margin-bottom: 0.85rem; }
+:where(.staff-layout .staff-main :is(section, article, .card, .crm-panel, .notice, .alert)) > :where(p, ul, ol, dl):last-child {
+  margin-bottom: 0;
+}
+.staff-layout .staff-main .staff-heading { margin-bottom: 1rem; }
+.staff-layout .staff-main .staff-heading > :last-child { margin-bottom: 0; }
+.staff-layout .staff-main .form-layout-section { margin-block: 1.5rem; }
+
 .staff-layout .staff-main :is(.table-wrap, .staff-filter, .todo__list, .metrics, .add-record) {
   margin-bottom: 1rem;
 }
@@ -998,6 +1012,7 @@
 }
 .form-layout-canvas.inquiry-form-width--standard { max-width: 47rem; }
 .staff-layout .form-layout-widget {
+  position: relative;
   display: grid;
   align-content: start;
   gap: 0.65rem;
@@ -1009,7 +1024,64 @@
 .form-layout-widget__settings select { padding-block: 0.35rem; min-height: 2.5rem; }
 .form-layout-widget [data-move][hidden] { display: none; }
 .form-layout-widget[data-dragging] { opacity: 0.55; }
-.form-layout-widget[data-drag-target] { outline: 2px solid var(--teal); }
+.form-layout-widget[data-drag-target] { outline: 1px dashed var(--teal); outline-offset: 2px; }
+.form-layout-widget[data-drag-target]::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--teal);
+  pointer-events: none;
+}
+.form-layout-widget[data-drag-target="before"]::before { top: -0.6rem; }
+.form-layout-widget[data-drag-target="after"]::before { bottom: -0.6rem; }
+.form-layout-widget[data-resizing] { outline: 2px solid var(--teal); }
+.form-layout-widget__preview {
+  --text-preview-compact: 32px;
+  --text-preview-standard: 52px;
+  --text-preview-tall: 84px;
+  position: relative;
+  height: var(--text-preview-standard);
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  background: #f3f7fa;
+}
+.form-layout-widget__preview[data-preview-size="compact"] { height: var(--text-preview-compact); }
+.form-layout-widget__preview[data-preview-size="tall"] { height: var(--text-preview-tall); }
+.form-layout-widget__resize {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  color: #547285;
+  touch-action: none;
+  user-select: none;
+}
+.form-layout-widget__resize::before { content: ""; border-radius: 3px; background: currentColor; pointer-events: none; }
+.form-layout-widget__resize:hover,
+.form-layout-widget[data-resizing] .form-layout-widget__resize { color: var(--teal); }
+.form-layout-widget__resize--width {
+  display: none;
+  top: 0.45rem;
+  right: 0;
+  bottom: 0.45rem;
+  width: 1.15rem;
+  cursor: ew-resize;
+}
+.form-layout-widget__resize--width::before { width: 3px; height: 1.45rem; }
+.form-layout-widget__resize--height {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1.1rem;
+  cursor: ns-resize;
+}
+.form-layout-widget__resize--height::before { width: 1.45rem; height: 3px; }
+.form-layout-widget__resize[hidden] { display: none; }
+@media (min-width: 680px) {
+  .staff-layout .form-layout-widget { padding-inline-end: 1.25rem; }
+  .form-layout-widget__resize--width:not([hidden]) { display: grid; }
+}
 
 .site-editor-tools { display: grid; gap: 1.25rem 2rem; margin-top: 1.5rem; }
 .site-editor-tools > section { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }

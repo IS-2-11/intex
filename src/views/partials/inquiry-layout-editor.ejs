@@ -1,8 +1,8 @@
 <%# Widths are applied to the same grid used by the public form. Each card carries its own submitted
     field key, so moving the element changes keyboard, visual, and saved order together. %>
-<section aria-labelledby="inquiry-layout-heading">
+<section class="form-layout-section" aria-labelledby="inquiry-layout-heading">
   <h2 id="inquiry-layout-heading">Form layout</h2>
-  <p>Drag fields to reorder them, or use the arrows. Fields stack on phones. Core intake and consent fields stay in the form.</p>
+  <p>Drag a card to reorder it. Drag its right edge to change width, or the bottom of a text preview to set its height. The arrows and size menus work with a keyboard.</p>
   <form class="form" method="post" action="/admin/site-editor/inquiry-form" data-form-layout>
     <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
     <input type="hidden" name="action" value="layout">
@@ -34,13 +34,19 @@
             </select>
             <% if (widget.textarea) { %>
               <label for="height-<%= widget.key %>">Text box height</label>
-              <select id="height-<%= widget.key %>" name="height_<%= widget.key %>">
+              <select id="height-<%= widget.key %>" name="height_<%= widget.key %>" data-widget-height>
                 <% Object.entries(textHeights).forEach(([value, label]) => { %>
                   <option value="<%= value %>"<% if (widget.height === value) { %> selected<% } %>><%= label %></option>
                 <% }) %>
               </select>
             <% } %>
           </div>
+          <% if (widget.textarea) { %>
+            <div class="form-layout-widget__preview" data-size-preview data-preview-size="<%= widget.height %>" aria-hidden="true">
+              <span class="form-layout-widget__resize form-layout-widget__resize--height" data-resize="height" title="Drag to resize the text box" hidden></span>
+            </div>
+          <% } %>
+          <span class="form-layout-widget__resize form-layout-widget__resize--width" data-resize="width" title="Drag to resize the field width" aria-hidden="true" hidden></span>
           <div class="user-actions">
             <button class="btn btn--small btn--outline" type="button" data-move="up" aria-label="Move <%= widget.label %> up" hidden>↑</button>
             <button class="btn btn--small btn--outline" type="button" data-move="down" aria-label="Move <%= widget.label %> down" hidden>↓</button>
@@ -64,5 +70,5 @@
     <p class="sr-only" aria-live="polite" data-layout-status></p>
     <div><button class="btn" type="submit">Save layout draft</button></div>
   </form>
-  <script src="/js/inquiry-layout-editor.js?v=1" defer></script>
+  <script src="/js/inquiry-layout-editor.js?v=2" defer></script>
 </section>
