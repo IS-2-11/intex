@@ -547,7 +547,8 @@ function createDataEditor({ db }) {
 
 // ---------- list search and filters (GET /admin/data/:table?q=...&f_program_type=...) ----------
 // q matches every text field of the table (ILIKE, case-insensitive) and the label of every lookup
-// (fk) field, so "Honiara" or "Guadalcanal" finds a program by location or province. Each select,
+// (fk) field, so "Honiara" or "Guadalcanal" finds a program by location or province; on Stories it
+// also matches the names of people linked through consent records. Each select,
 // lookup and yes/no field can also be filtered exactly; the query key is "f_" + the field name (so it
 // never looks like a field of the add/edit form on the same page). Every value
 // is checked against the field's allowed values and passed to Knex as a bound parameter.
@@ -582,6 +583,13 @@ function applyListFilters(db, builder, def, filters) {
     builder.where((w) => {
       for (const f of textFields) w.orWhereILike(f.name, pattern);
       for (const f of fkFields) w.orWhereIn(f.name, db(f.table).select(f.valueCol).whereILike(f.labelCol, pattern));
+      // Stories: also find a story by the name of a person linked to it through a consent record.
+      if (def.consentLinks) {
+        w.orWhereIn(def.pk, db("story_consent as sc").join("consent as c", "c.consent_id", "sc.consent_id")
+          .where((n) => n.whereILike("c.person_first", pattern).orWhereILike("c.person_last", pattern)
+            .orWhereRaw("(c.person_first || ' ' || c.person_last) ILIKE ?", [pattern]))
+          .select("sc.story_id"));
+      }
     });
   }
   return builder;

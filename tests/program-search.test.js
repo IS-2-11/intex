@@ -2,7 +2,8 @@
 
 // Programs list search and filters (GET /admin/data/program?q=...&f_program_type=...): filters run
 // in the database before the 100-row cap, values are checked against the allowed lists, and the
-// form keeps what was chosen. q also works on other data tables (their text fields).
+// form keeps what was chosen. q also works on other data tables (their text fields), and on Stories it
+// also finds a story by the name of a person linked through a consent record.
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -35,7 +36,7 @@ test.before(async () => {
       password_hash: await passwords.hash("a long passphrase 123"), mfa_enabled: true,
     }).returning("user_id");
     await db("staff_user").where({ user_id: u.user_id }).update({ mfa_secret: mfa.encrypt(secret, u.user_id) });
-    creds[roleName] = { email, password: "a long passphrase 123", secret };
+    creds[roleName] = { email, password: "a long passphrase 123", secret, userId: u.user_id };
   }
   const pillar = (await db("pillar").where({ slug: "education" }).first("pillar_id")).pillar_id;
   const provinces = await db("province").orderBy("province_id").limit(2).select("province_id", "province_name");
@@ -116,4 +117,31 @@ test("search works on other data tables, and roles without CRM access still cann
   assert.match(r.text, new RegExp(provinceBName));
   const field = await signIn(creds.field);
   assert.equal((await field.get("/admin/data/program?q=zeta")).status, 403);
+});
+
+test("stories: search by title, text, program or consented person; filter by program and status", async () => {
+  const db = ctx.db;
+  const [sewing, water] = await Promise.all(["Zeta Sewing Group", "Zeta Water Tanks"].map((n) => db("program").where({ program_name: n }).first("program_id").then((r) => r.program_id)));
+  const [s1, s2] = await db("story").insert([
+    { story_title: "Kappa First Pressing", body: "The co-op pressed its first oil.", program_id: sewing, status: "draft" },
+    { story_title: "Kappa Clean Water", body: "Tanks installed before the rains.", program_id: water, status: "published", published_at: new Date(), published_by_user_id: creds.viewer.userId },
+  ]).returning("story_id").then((rows) => rows.map((r) => r.story_id));
+  const [c] = await db("consent").insert({ person_first: "Lusi", person_last: "Tanoa", consent_method: "verbal", recorded_by_user_id: creds.viewer.userId }).returning("consent_id");
+  await db("story_consent").insert({ story_id: s2, consent_id: c.consent_id });
+  assert.ok(s1 && s2);
+
+  const viewer = await signIn(creds.viewer);
+  const titles = (html) => ["Kappa First Pressing", "Kappa Clean Water"].filter((t) => html.includes(t));
+  const page = await viewer.get("/admin/data/story?q=kappa");
+  assert.equal(page.status, 200);
+  assert.match(page.text, /id="lf-q"/);
+  assert.match(page.text, /id="lf-program_id"/);
+  assert.match(page.text, /id="lf-status"/);
+  assert.deepEqual(titles(page.text), ["Kappa First Pressing", "Kappa Clean Water"]);
+  assert.deepEqual(titles((await viewer.get("/admin/data/story?q=before%20the%20rains")).text), ["Kappa Clean Water"]); // story text
+  assert.deepEqual(titles((await viewer.get("/admin/data/story?q=sewing")).text), ["Kappa First Pressing"]); // program name
+  assert.deepEqual(titles((await viewer.get("/admin/data/story?q=tanoa")).text), ["Kappa Clean Water"]); // consented person
+  assert.deepEqual(titles((await viewer.get("/admin/data/story?q=lusi%20tanoa")).text), ["Kappa Clean Water"]); // full name
+  assert.deepEqual(titles((await viewer.get(`/admin/data/story?q=kappa&f_program_id=${sewing}`)).text), ["Kappa First Pressing"]);
+  assert.deepEqual(titles((await viewer.get("/admin/data/story?q=kappa&f_status=published")).text), ["Kappa Clean Water"]);
 });
