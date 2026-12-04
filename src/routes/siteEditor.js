@@ -1,5 +1,5 @@
 // Site editor (admins only): edit text and photos ON the public page, then a second admin approves.
-//   /about?edit=1           the real page with every editable spot outlined (admins only)
+//   /about?edit=about       the real page with that area's editable spots outlined (admins only)
 //   /about?preview=1        the real page showing waiting drafts, read only (admins only)
 //   /admin/site-editor      list of editable areas, their status and the approval queue
 //   /admin/site-editor/:g   one area: what changed (live vs draft), approve / send back / discard, history
@@ -9,40 +9,47 @@
 const crypto = require("node:crypto");
 const express = require("express");
 const { requireRole, requirePublish, requireCsrf } = require("../middleware/auth");
-const { createSiteText, renderMarkup, GROUPS, KEY_RE, groupOf } = require("../services/siteText");
+const { createSiteText, renderMarkup, GROUPS, KEY_RE, groupOf, groupForPath } = require("../services/siteText");
 
 const escapeAttr = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const isAdmin = (req) => req.user && req.user.role_name === "admin";
-const RETURN_PATHS = new Set([...Object.values(GROUPS).map((g) => g.path), "/get-involved/donors", "/get-involved/universities", "/get-involved/businesses"]);
+// Return to any public page path (never /admin, never another site).
+const safeReturn = (p) => (typeof p === "string" && /^\/[a-z0-9/-]*$/.test(p) && !p.startsWith("//") && !p.startsWith("/admin") ? p : "/");
 
 // Puts t(), siteImg(), siteImgCustom() and seImg() on res.locals for public pages.
 function siteTextLocals({ db }) {
   const siteText = createSiteText({ db });
   return async (req, res, next) => {
-    const mode = isAdmin(req) && req.method === "GET" ? (req.query.edit === "1" ? "edit" : req.query.preview === "1" ? "preview" : null) : null;
+    const mode = isAdmin(req) && req.method === "GET" ? (req.query.edit ? "edit" : req.query.preview === "1" ? "preview" : null) : null;
+    // ?edit=<area> makes only that area's text editable (so ?edit=footer touches only the footer).
+    const editGroup = mode === "edit" ? (Object.hasOwn(GROUPS, String(req.query.edit)) ? String(req.query.edit) : groupForPath(req.path)) : null;
     let map = {};
     try {
       map = mode ? await siteText.draftMap() : await siteText.liveMap();
     } catch {
       map = {}; // the page still works with its built-in text
     }
-    const edit = mode === "edit";
+    const edit = mode === "edit" && Boolean(editGroup);
+    const editable = (key) => edit && groupOf(key) === editGroup;
     res.locals.siteEditMode = mode;
+    res.locals.siteEditMode = mode === "edit" && !edit ? null : mode; // a page with nothing editable just shows normally
     if (edit) {
+      res.locals.siteEditGroup = editGroup;
+      res.locals.siteEditGroupLabel = GROUPS[editGroup].label;
       res.locals.siteEditSaved = req.query.saved === "1";
       res.locals.siteEditError = req.session?.siteEditorError || null;
       if (req.session?.siteEditorError) delete req.session.siteEditorError;
-      res.locals.siteEditReturn = RETURN_PATHS.has(req.path) ? req.path : "/";
+      res.locals.siteEditReturn = safeReturn(req.path);
     }
     res.locals.t = (key, fallback) => {
       const value = Object.hasOwn(map, key) ? map[key] : fallback;
       const html = renderMarkup(value);
-      if (!edit) return html;
+      if (!editable(key)) return html;
       return `<span class="se-block" data-se-key="${escapeAttr(key)}" data-se-original="${escapeAttr(value)}">${html}</span>`;
     };
     res.locals.siteImgCustom = (key) => Object.hasOwn(map, `img:${key}`);
     res.locals.siteImg = (key, fallback) => (Object.hasOwn(map, `img:${key}`) ? `/site-images/${map[`img:${key}`].slice(5)}` : fallback);
-    res.locals.seImg = (key) => (edit ? ` data-se-img="${escapeAttr(key)}"` : "");
+    res.locals.seImg = (key) => (editable(key) ? ` data-se-img="${escapeAttr(key)}"` : "");
     next();
   };
 }
@@ -87,7 +94,8 @@ function createSiteEditorRouter({ db, csrf, storage }) {
 
   // Save from the on-page editor. `changes` is JSON { key: text } of only the spots that changed.
   router.post("/site-editor/save", admin, checkCsrf, async (req, res) => {
-    const back = RETURN_PATHS.has(req.body.return) ? req.body.return : "/";
+    const back = safeReturn(req.body.return);
+    const group = Object.hasOwn(GROUPS, String(req.body.group)) ? String(req.body.group) : "1";
     let changes;
     try {
       changes = JSON.parse(String(req.body.changes || "{}"));
@@ -102,7 +110,7 @@ function createSiteEditorRouter({ db, csrf, storage }) {
     }
     const result = await siteText.saveChanges(req.user.user_id, changes, originals);
     if (!result.ok) req.session.siteEditorError = result.error; // shown once; never free text in the URL
-    res.redirect(303, `${back}?edit=1${result.ok ? "&saved=1" : ""}`);
+    res.redirect(303, `${back}?edit=${group}${result.ok ? "&saved=1" : ""}`);
   });
 
   const act = (fn, done) => async (req, res) => {

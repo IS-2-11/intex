@@ -29,7 +29,7 @@
               <% if (a.status.code === 'submitted') { %><span class="table-meta">Submitted by <%= a.submittedByName || 'an admin' %><%= Number(a.draft.review.by) === Number(me) ? ' (you)' : '' %></span><% } %>
             </td>
             <td class="user-actions">
-              <a class="btn btn--small" href="<%= a.path %>?edit=1">Edit on the page</a>
+              <a class="btn btn--small" href="<%= a.path %>?edit=<%= a.group %>">Edit on the page</a>
               <a class="btn btn--small btn--outline" href="/admin/site-editor/<%= a.group %>"><%= a.status.code === 'submitted' && Number(a.draft.review.by) !== Number(me) ? 'Review and approve' : 'Changes, submit and history' %></a>
             </td>
           </tr>
@@ -37,5 +37,5 @@
       </tbody>
     </table>
   </div>
-  <p class="form__hint">The footer appears on every page; edit it from the bottom of the Home page. Stories, programs, businesses and team profiles are edited in <a href="/admin/data">Records &amp; lists</a>.</p>
+  <p class="form__hint">The footer appears on every page; its "Edit on the page" opens the Home page with only the footer editable. Stories, programs, businesses and team profiles are edited in <a href="/admin/data">Records &amp; lists</a>.</p>
 </section>

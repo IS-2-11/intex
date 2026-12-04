@@ -1,9 +1,9 @@
-<%# On-page editor toolbar (admins, ?edit=1) and the read-only preview banner (?preview=1).
+<%# On-page editor toolbar (admins, ?edit=<area>) and the read-only preview banner (?preview=1).
     Behaviour: public/js/site-editor.js. Saving posts to /admin/site-editor/save (src/routes/siteEditor.js). -%>
 <% if (siteEditMode === 'edit') { %>
   <div class="se-bar" id="se-bar" role="region" aria-label="Page editor">
     <div class="se-bar__inner">
-      <p class="se-bar__title">Editing this page</p>
+      <p class="se-bar__title">Editing: <%= siteEditGroupLabel %></p>
       <p class="se-bar__hint">Click any outlined text to change it. Changes stay a draft until another admin approves them.</p>
       <div class="se-bar__tools">
         <button type="button" data-se-cmd="bold"><strong>B</strong> Bold</button>
@@ -14,6 +14,7 @@
       <form class="se-bar__actions" id="se-form" method="post" action="/admin/site-editor/save">
         <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
         <input type="hidden" name="return" value="<%= siteEditReturn %>">
+        <input type="hidden" name="group" value="<%= siteEditGroup %>">
         <input type="hidden" name="changes" id="se-changes" value="">
         <input type="hidden" name="originals" id="se-originals" value="">
         <span class="se-bar__count" id="se-count" aria-live="polite"></span>

@@ -20,8 +20,26 @@ const GROUPS = {
   home: { label: "Home page", path: "/" },
   about: { label: "About page", path: "/about" },
   "get-involved": { label: "Get involved page", path: "/get-involved" },
+  contact: { label: "Contact page", path: "/contact" },
+  businesses: { label: "Our businesses pages", path: "/businesses" },
+  impact: { label: "Impact map page", path: "/impact" },
+  stories: { label: "Stories pages (education, basic needs, jobs)", path: "/stories/education" },
+  "financial-reports": { label: "Yearly financial reports page", path: "/financial-reports" },
+  "project-board": { label: "University project board page", path: "/project-board" },
+  inquire: { label: "Inquiry form page", path: "/inquire" },
+  privacy: { label: "Privacy policy page", path: "/privacy" },
+  accessibility: { label: "Accessibility page", path: "/accessibility" },
   footer: { label: "Footer (bottom of every page)", path: "/" },
 };
+
+// Which area a public URL belongs to, so "Edit" on any page opens the right one.
+function groupForPath(path) {
+  const p = String(path || "/");
+  if (p === "/") return "home";
+  const first = p.split("/")[1];
+  if (first === "get-involved") return "get-involved";
+  return Object.hasOwn(GROUPS, first) && first !== "home" && first !== "footer" ? first : null;
+}
 
 const KEY_RE = /^[a-z0-9-]+(\.[a-z0-9-]+){1,4}$/;
 const IMG_FILE_RE = /^site\/[0-9a-f-]{36}\.webp$/;
@@ -281,4 +299,4 @@ function createSiteText({ db }) {
   return { liveMap, draftMap, saveChanges, submit, sendBack, approve, discard, overview, detail };
 }
 
-module.exports = { createSiteText, renderMarkup, cleanBlocks, GROUPS, IMG_FILE_RE, KEY_RE, groupOf };
+module.exports = { createSiteText, renderMarkup, cleanBlocks, GROUPS, IMG_FILE_RE, KEY_RE, groupOf, groupForPath };

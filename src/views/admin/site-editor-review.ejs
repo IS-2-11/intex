@@ -17,7 +17,7 @@
   <% } %>
 
   <div class="user-actions">
-    <a class="btn" href="<%= d.path %>?edit=1">Edit on the page</a>
+    <a class="btn" href="<%= d.path %>?edit=<%= d.group %>">Edit on the page</a>
     <% if (d.draft) { %><a class="btn btn--outline" href="<%= d.path %>?preview=1">Preview the draft on the page</a><% } %>
   </div>
 

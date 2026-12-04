@@ -34,7 +34,7 @@
       id: 'todo-drafts',
       title: 'Drafts waiting to publish',
       rows: [
-        { n: todo.drafts.pages, text: plural(todo.drafts.pages, 'website page', 'website pages'), href: '/admin/content', action: 'Publish' },
+        { n: todo.drafts.pages, text: plural(todo.drafts.pages, 'website page', 'website pages'), href: user.role_name === 'admin' ? '/admin/site-editor' : '/admin/content', action: 'Publish' },
         { n: todo.drafts.stories, text: plural(todo.drafts.stories, 'story', 'stories'), href: '/admin/data/story', action: 'Publish' },
         { n: todo.drafts.programs, text: plural(todo.drafts.programs, 'program', 'programs'), href: '/admin/data/program', action: 'Publish' },
       ],
