@@ -9,7 +9,7 @@
 const crypto = require("node:crypto");
 const express = require("express");
 const { requireRole, requirePublish, requireCsrf } = require("../middleware/auth");
-const { createSiteText, renderMarkup, GROUPS, KEY_RE, groupOf, groupForPath } = require("../services/siteText");
+const { createSiteText, renderMarkup, GROUPS, KEY_RE, groupOf, groupForPath, secondAdminRequired } = require("../services/siteText");
 const {
   MAX_QUESTIONS, LABEL_LIMIT, MAX_OPTIONS, readOptions, OPTIONAL, PROMPTS, TYPES, readInquiryForm, describeInquiryForm, inquiryFormView,
   newFormSlug, formKey, formPath, slugFromPath, isFormKey, listInquiryForms,
@@ -100,16 +100,19 @@ function createSiteEditorRouter({ db, csrf, storage }) {
 
   const NOTICES = {
     saved: "Draft saved. The public website has not changed.",
-    submitted: "Submitted. Another admin now has to approve it before it goes live.",
     approved: "Approved and published. The change is live on the website now.",
     returned: "Sent back to the author with your note.",
     discarded: "Draft thrown away. The website still shows the live text.",
   };
+  // "Submitted" depends on the second-admin switch (read on every request, like secondAdminRequired()).
+  const noticeFor = (key) => key === "submitted"
+    ? (secondAdminRequired() ? "Submitted. Another admin now has to approve it before it goes live." : "Submitted. Click Approve and publish below to put it live.")
+    : NOTICES[key] || null;
 
   router.get("/site-editor", admin, async (req, res) => {
     res.render("admin/site-editor", {
       title: "Site editor", pageClass: "page-admin", areas: await siteText.overview(),
-      notice: NOTICES[req.query.done] || null, me: req.user.user_id,
+      notice: noticeFor(req.query.done), me: req.user.user_id,
     });
   });
 
@@ -120,7 +123,7 @@ function createSiteEditorRouter({ db, csrf, storage }) {
 
   const renderInquiryForms = (res, directory, { error = null, titleInput = "" } = {}) =>
     res.status(error ? 422 : 200).render("admin/inquiry-form-list", {
-      title: "Form editor (beta)", pageClass: "page-admin", forms: directory.forms,
+      title: "Form editor", pageClass: "page-admin", forms: directory.forms,
       editFormUrl: inquiryFormEditorUrl, labelLimit: LABEL_LIMIT, error, titleInput,
     });
 
@@ -129,7 +132,7 @@ function createSiteEditorRouter({ db, csrf, storage }) {
     if (!selected) return notFound(res);
     const form = readInquiryForm(directory.draft[formKey(slug)]);
     return res.status(error ? 422 : 200).render("admin/inquiry-form-editor", {
-      title: "Form editor (beta)", pageClass: "page-admin", form, selected,
+      title: "Form editor", pageClass: "page-admin", form, selected,
       optional: OPTIONAL, prompts: PROMPTS, questionTypes: TYPES, labelLimit: LABEL_LIMIT,
       widgets: inquiryWidgets(form), fieldWidths: FIELD_WIDTHS, formWidths: FORM_WIDTHS, textHeights: TEXT_HEIGHTS,
       layoutToken: layoutToken(directory.draft[formKey(slug)]),
@@ -223,7 +226,7 @@ function createSiteEditorRouter({ db, csrf, storage }) {
     res.render("admin/site-editor-review", {
       title: `Site editor: ${d.label}`, pageClass: "page-admin", d, me: req.user.user_id,
       canPublish: req.user.can_publish === true, renderMarkup, isFormKey, describeInquiryForm,
-      notice: NOTICES[req.query.done] || null, error: takeError(req),
+      notice: noticeFor(req.query.done), error: takeError(req),
     });
   });
 

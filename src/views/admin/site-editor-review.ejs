@@ -60,13 +60,14 @@
 
     <div class="card form">
       <% if (!r || r.state === 'editing' || r.state === 'returned') { %>
-        <p>When the draft is ready, submit it. Another administrator then has to approve it.</p>
+        <%# The approval wording follows the second-admin switch (siteSecondAdmin(), off unless SITE_REQUIRE_SECOND_ADMIN=1). %>
+        <p>When the draft is ready, submit it.<%= siteSecondAdmin() ? ' Another administrator then has to approve it.' : ' Then click Approve and publish to put it live.' %></p>
         <form class="inline-form" method="post" action="/admin/site-editor/<%= d.group %>/submit">
           <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
           <button class="btn" type="submit">Submit for review</button>
         </form>
       <% } else if (r.state === 'submitted' && mine) { %>
-        <p>You submitted this draft<% if (r.at) { %> on <%= r.at.slice(0, 10) %><% } %>. Another administrator has to approve it. Editing it again takes it out of the approval queue.</p>
+        <p>You submitted this draft<% if (r.at) { %> on <%= r.at.slice(0, 10) %><% } %>. <%= siteSecondAdmin() ? 'Another administrator has to approve it.' : '' %> Editing it again takes it out of the approval queue.</p>
       <% } else if (r.state === 'submitted') { %>
         <p>Submitted by <strong><%= d.submittedByName || 'an admin' %></strong>. Check the changes above (or preview them on the page), then:</p>
         <% if (canPublish) { %>

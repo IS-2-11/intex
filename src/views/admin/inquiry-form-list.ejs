@@ -1,8 +1,8 @@
 <%# The directory shows every visitor form. Editing and layout open on the selected form’s own page. %>
 <section class="wrap">
   <%- include('../partials/back-link', { href: '/admin/site-editor', label: 'Site editor' }) %>
-  <%# Beta label: see inquiry-form-editor.ejs. %>
-  <h1>Form editor (beta)</h1>
+  <%# No "(beta)" label any more: see inquiry-form-editor.ejs. %>
+  <h1>Form editor</h1>
   <%# Same publish wording as inquiry-form-editor.ejs; it follows the second-admin switch. %>
   <p class="notice" role="note">Form changes and new forms are saved as drafts. The public form changes only after the draft is published from the Inquiry review page<% if (siteSecondAdmin()) { %> by a different administrator<% } %>.</p>
   <% if (error) { %><div class="alert" role="alert"><p><%= error %></p></div><% } %>

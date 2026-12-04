@@ -3,8 +3,8 @@
 <section class="wrap">
   <%- include('../partials/back-link', { href: '/admin/site-editor/inquiry-form', label: 'All forms' }) %>
   <header class="staff-heading">
-    <%# Beta label: Spencer reported open problems on 12-03; the team chose to label it rather than remove it before the freeze. %>
-    <h1>Form editor (beta)</h1>
+    <%# The "(beta)" label from PR #60 was removed 12-03 after add, publish and remove were checked in a real browser. %>
+    <h1>Form editor</h1>
     <p>Editing <strong><%= selected.title %></strong></p>
   </header>
   <% if (error) { %><div class="alert" role="alert"><p><%= error %></p></div><% } %>

@@ -151,7 +151,7 @@
           <label for="business-deletion-reason">Reason for deletion (optional)</label>
           <textarea id="business-deletion-reason" name="reason" rows="2" maxlength="500"></textarea>
         </div>
-        <p class="table-meta">Another administrator must approve. Deleting the page keeps the program record and its reports.</p>
+        <p class="table-meta"><%= siteSecondAdmin() ? 'Another administrator must approve. ' : 'An administrator approves it under Business page deletion requests. ' %>Deleting the page keeps the program record and its reports.</p>
         <div><button class="btn btn--outline" type="submit">Request business page deletion</button></div>
       </form>
     <% } else if (!businessOnly && editRow.program_type === 'business' && canWrite && canPublish) { %>
