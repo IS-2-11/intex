@@ -41,7 +41,7 @@
 <% } %>
 
 <% if (siteEditMode === 'edit' && ['contact', 'inquire'].includes(siteEditGroup)) { %>
-  <p><a class="btn btn--outline" data-se-navigation href="<%= inquiryFormEditorUrl %>">Open Form editor</a></p>
+  <p><a class="btn btn--outline" data-se-navigation href="<%= inquiryFormEditorUrl %>">Open Form editor (beta)</a></p>
 <% } %>
 <form class="<%= locals.formClass || 'card form' %>" method="post" action="<%= inquiryFormAction %>" novalidate data-types="<%= JSON.stringify(typeSlugs) %>">
   <input type="hidden" name="_csrf" value="<%= inquiryCsrfToken %>">
