@@ -68,4 +68,16 @@
       </div>
     </form>
   <% } %>
+  <% if (canEdit) { %>
+    <details class="card">
+      <summary>Delete report</summary>
+      <form method="post" action="/admin/entries/<%= entry.entry_id %>/delete">
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+        <input type="hidden" name="version" value="<%= entry.version_no %>">
+        <input type="hidden" name="status" value="<%= entry.status_name %>">
+        <p>Permanently delete report #<%= entry.entry_id %> for <%= entry.program_name %>? This removes its metrics and history and withdraws its photos from public use. Linked published stories return to drafts.</p>
+        <button class="btn" type="submit">Permanently delete report #<%= entry.entry_id %></button>
+      </form>
+    </details>
+  <% } %>
 </section>

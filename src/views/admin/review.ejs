@@ -9,6 +9,7 @@
     <p>Only approved entries count toward public results.</p>
   </div>
   <% if (conflictCount) { %><div class="notice"><p><%= conflictCount %> entr<%= conflictCount === 1 ? 'y has' : 'ies have' %> a sync conflict waiting for a decision. <a href="/admin/conflicts">Compare versions</a>.</p></div><% } %>
+  <% if (deleted) { %><p class="notice" role="status">Field report #<%= deleted %> deleted.</p><% } %>
   <% if (saved) { %><div class="notice" role="status"><p>Saved as <%= saved.toLowerCase() %>.</p></div><% } %>
   <%- include('../partials/field-report-tabs', { tabs, counts, current: tab }) %>
   <%- include('../partials/entry-table', { rows, empty: tab === 'pending' ? 'Nothing is waiting for review.' : 'Nothing to show.' }) %>
