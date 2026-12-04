@@ -293,7 +293,8 @@ ul { padding-left: 1.2rem; }
 .impact-band .published-note { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(10rem, .75fr) minmax(0, 1.6fr); gap: .4rem 2rem; margin: 0; padding: 1rem 0 0; border-top: 1px solid #ffffff4a; }
 .impact-band .published-note .eyebrow { margin-bottom: .25rem; color: var(--lagoon); }
 .impact-band .published-note h3 { margin: 0; color: var(--sky); }
-.published-note__body { margin: 0; color: #e7f6fa; white-space: pre-wrap; }
+/* Light text only inside the dark home impact band; elsewhere (staff editing screen) it inherits dark text. */
+.impact-band .published-note__body { margin: 0; color: #e7f6fa; white-space: pre-wrap; }
 
 .work-section { background: #fff; }
 .wrap--pillars { padding-bottom: clamp(1.25rem, 3vw, 2rem); }
