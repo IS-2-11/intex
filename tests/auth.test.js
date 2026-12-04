@@ -513,11 +513,14 @@ test("audit log page: admin only, newest first, 50 per page", async () => {
   const p1 = await admin.get("/admin/audit");
   assert.equal(p1.status, 200);
   assert.equal((p1.text.match(/<tr>/g) || []).length, 51, "50 rows plus the header row");
-  assert.match(p1.text, /Older/);
+  assert.match(p1.text, /<a class="pager__step" href="\/admin\/audit\?page=2" rel="next">/);
+  assert.match(p1.text, /<a class="pager__num" href="\/admin\/audit\?page=1" aria-current="page">/);
   const total = Number((await ctx.db("audit_log").count({ n: "*" }).first()).n);
   const last = await admin.get(`/admin/audit?page=${Math.ceil(total / 50)}`);
   assert.equal(last.status, 200);
-  assert.doesNotMatch(last.text, /Older/);
+  assert.doesNotMatch(last.text, /rel="next"/);
+  const past = await admin.get(`/admin/audit?page=${Math.ceil(total / 50) + 5}`);
+  assert.equal((past.text.match(/<tr>/g) || []).length, (last.text.match(/<tr>/g) || []).length, "a page past the end shows the last page");
   const viewer = await signIn((await addUser("viewer")).email);
   assert.equal((await viewer.get("/admin/audit")).status, 403);
 });

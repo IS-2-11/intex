@@ -21,7 +21,7 @@
     <p><%= total %> inquir<%= total === 1 ? 'y' : 'ies' %>, newest first.</p>
   </div>
 
-  <form class="inline-form staff-filter" method="get" action="/admin/inquiries">
+  <form class="inline-form staff-filter" method="get" action="/admin/inquiries" data-auto-filter>
     <label for="f-status">Status</label>
     <select id="f-status" name="status">
       <option value="">All (not spam)</option>
@@ -92,9 +92,5 @@
     </table>
   </div>
 
-  <nav class="pager" aria-label="Pages">
-    <% if (page > 1) { %><a href="/admin/inquiries?page=<%= page - 1 %><%= qs %>">Newer</a><% } %>
-    <span>Page <%= page %> of <%= pages %></span>
-    <% if (page < pages) { %><a href="/admin/inquiries?page=<%= page + 1 %><%= qs %>">Older</a><% } %>
-  </nav>
+  <%- include('../partials/pager', { page, pages, href: (n) => `/admin/inquiries?page=${n}${qs}` }) %>
 </section>

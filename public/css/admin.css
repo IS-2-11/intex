@@ -206,6 +206,24 @@
   font-weight: 700;
 }
 
+/* Vertical rhythm: a heading that follows a table, list, form or paragraph gets room above it, so
+   section titles never sit against the block before them. First headings in a box stay flush. */
+.staff-layout .staff-main h2:not(:first-child) {
+  margin-top: 1.9rem;
+}
+.staff-layout .staff-main h3:not(:first-child) {
+  margin-top: 1.35rem;
+}
+.staff-layout .staff-main :is(.card, .crm-panel, details) h2:not(:first-child) {
+  margin-top: 1.15rem;
+}
+.staff-layout .staff-main :is(.table-wrap, .staff-filter, .todo__list, .metrics, .add-record) {
+  margin-bottom: 1rem;
+}
+.staff-layout .staff-main :is(.table-wrap, .staff-filter, .todo__list, .metrics, .add-record):last-child {
+  margin-bottom: 0;
+}
+
 .staff-layout .card,
 .crm-panel {
   border: 1px solid #d7e3e9;
@@ -392,6 +410,54 @@
   border: 1px solid #d7e3e9;
   border-radius: 0.65rem;
   box-shadow: 0 1px 2px #082e470a;
+}
+
+/* Numbered pager (src/views/partials/pager.ejs): ‹ Previous  1 … 4 5 [6] 7 8 … 20  Next › */
+.staff-layout .pager--numbers {
+  gap: 0.35rem;
+  margin-top: 1rem;
+}
+.staff-layout .pager__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.staff-layout .pager__num,
+.staff-layout .pager__step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  padding: 0 0.6rem;
+  border: 1px solid #d7e3e9;
+  border-radius: 0.45rem;
+  background: #fff;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.staff-layout .pager__num:hover,
+.staff-layout .pager__step:hover {
+  border-color: var(--teal, #0f6b6b);
+}
+.staff-layout .pager__num[aria-current="page"] {
+  border-color: var(--navy, #082e47);
+  background: var(--navy, #082e47);
+  color: #fff;
+}
+.staff-layout .pager__step--off {
+  color: #8a99a3;
+  background: transparent;
+}
+.staff-layout .pager__gap {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.2rem;
+  color: #5b6b75;
 }
 
 .staff-layout .table {
