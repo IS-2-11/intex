@@ -50,7 +50,7 @@ function createReviewRouter({ db, csrf, storage, now = () => Date.now() }) {
   router.get("/review", read, async (req, res) => {
     const tab = Object.hasOwn(TABS, str(req.query.tab)) ? req.query.tab : "pending";
     const [list, counts, conflictCount] = await Promise.all([reviews.listQueue(tab, pageOf(req)), reviews.tabCounts(), conflicts.countOpen()]);
-    res.render("admin/review", { title: "Field reports", ...list, counts, conflictCount, tab, tabs: TABS, saved: Object.hasOwn(TABS, str(req.query.saved)) ? TABS[req.query.saved] : null });
+    res.render("admin/review", { title: "Field reports", ...list, counts, conflictCount, tab, deleted: parseId(req.query.deleted), tabs: TABS, saved: Object.hasOwn(TABS, str(req.query.saved)) ? TABS[req.query.saved] : null });
   });
 
   for (const decision of ["approve", "request-changes"]) {
@@ -82,6 +82,17 @@ function createReviewRouter({ db, csrf, storage, now = () => Date.now() }) {
     const id = parseId(req.params.id);
     if (!id) return notFound(res);
     await renderEntry(req, res, id, { notice: req.query.saved === "1" ? "Entry saved. It is back in the review queue." : null });
+  });
+
+  router.post("/entries/:id/delete", adminOnly, checkCsrf, async (req, res) => {
+    const id = parseId(req.params.id);
+    if (!id) return notFound(res);
+    const status = str(req.body.status);
+    const outcome = await reviews.deleteEntry(req.user.user_id, id, parseId(req.body.version), status);
+    if (outcome === "missing") return notFound(res);
+    if (outcome === "changed") return renderEntry(req, res, id, { status: 409, error: CONFLICTS.changed });
+    const tab = Object.keys(TABS).find((key) => TABS[key] === status) || "pending";
+    res.redirect(303, `/admin/review?tab=${tab}&deleted=${id}`);
   });
 
   router.get("/entries/:id/photos/:photoId", read, async (req, res) => {

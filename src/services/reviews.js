@@ -167,7 +167,32 @@ function createReviews({ db }) {
     });
   }
 
-  return { listQueue, tabCounts, listEntries, listPrograms, listPillars, getEntry, getPhoto, decide, validateEdit, editableMetrics, saveEdit };
+  async function deleteEntry(actorId, id, version, status) {
+    return db.transaction(async (trx) => {
+      const entry = await trx("field_entry").where({ entry_id: id }).first("client_uuid");
+      if (!entry) return "missing";
+      // Serialize deletion with a phone replaying its original submission.
+      await trx.raw("select pg_advisory_xact_lock(hashtext(?))", [entry.client_uuid]);
+      const old = await lockEntry(trx, id);
+      if (!old) return "missing";
+      if (old.version_no !== version || old.status_name !== status) return "changed";
+      const linked = { entry_id: id };
+      await trx("photo").where(linked).update({
+        entry_id: null, withdrawn_at: trx.raw("coalesce(withdrawn_at, now())"),
+      });
+      // Detaching a story bypasses its source-report approval check on the public site.
+      await trx("story").where(linked).where({ status: "published" }).update({ status: "draft" });
+      await trx("story").where(linked).update({ entry_id: null });
+      await trx("donor_update_source").where(linked).del();
+      await trx("entry_version").where(linked).del();
+      await trx("field_entry").where(linked).del(); // entry_metric cascades
+      await audit(trx, { userId: actorId, action: "delete", tableName: "field_entry", recordId: id,
+        details: { client_uuid: entry.client_uuid, from: old.status_name } });
+      return "deleted";
+    });
+  }
+
+  return { listQueue, tabCounts, listEntries, listPrograms, listPillars, getEntry, getPhoto, decide, validateEdit, editableMetrics, saveEdit, deleteEntry };
 }
 
 module.exports = { createReviews, TABS, DECISIONS, NOTE_MAX };

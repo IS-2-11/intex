@@ -70,6 +70,10 @@ async function photosOfEntry(q, entryId) {
 // Saves a validated entry. Returns { created, entry_id, review_status, version_no, photos }.
 async function saveFieldEntry(db, user, v, now = new Date()) {
   return db.transaction(async (trx) => {
+    await trx.raw("select pg_advisory_xact_lock(hashtext(?))", [v.client_uuid]);
+    const deleted = await trx("audit_log").where({ action: "delete", table_name: "field_entry" })
+      .whereRaw("details->>'client_uuid' = ?", [v.client_uuid]).first("audit_id");
+    if (deleted) throw new ApiError(410, "entry_deleted", "An administrator deleted this report.");
     // The review status is looked up BY NAME so ids can differ between databases.
     const pending = await trx("review_status").where({ status_name: "Pending" }).first("review_status_id", "status_name");
     if (!pending) throw new Error("review_status 'Pending' is missing from the database");

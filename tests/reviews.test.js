@@ -205,3 +205,27 @@ test("an admin correction keeps the old version, returns the entry to Pending, a
 test("staff pages link to the review queue", async () => {
   assert.match((await agents.viewer.get("/admin")).text, /href="\/admin\/review"/);
 });
+
+test("admins can delete a report in any review tab and a phone retry cannot recreate it", async () => {
+  for (const status of ["Pending", "Approved", "Needs update"]) {
+    const state = await ctx.db("review_status").where({ status_name: status }).first();
+    const uuid = crypto.randomUUID();
+    const id = await entry({ client_uuid: uuid, review_status_id: state.review_status_id }, 5);
+    const p = await photo(id);
+    const url = `/admin/entries/${id}/delete`;
+    const form = { version: 1, status };
+    assert.match((await agents.admin.get(`/admin/entries/${id}`)).text, /Permanently delete report/);
+    assert.equal((await agents.editor.post(url, form)).status, 403);
+    assert.equal((await agents.admin.raw.post(url).type("form").send(form)).status, 403);
+    assert.equal((await agents.admin.post(url, { ...form, version: 2 })).status, 409);
+    assert.equal((await agents.admin.post(url, form)).status, 303);
+    assert.equal((await agents.admin.get(`/admin/entries/${id}`)).status, 404);
+    assert.equal(await ctx.db("entry_metric").where({ entry_id: id }).first(), undefined);
+    const detached = await ctx.db("photo").where({ photo_id: p.photo_id }).first();
+    assert.equal(detached.entry_id, null);
+    assert.ok(detached.withdrawn_at);
+    const { saveFieldEntry } = require("../src/services/fieldEntries");
+    await assert.rejects(saveFieldEntry(ctx.db, { user_id: agents.field.userId }, { client_uuid: uuid }),
+      { code: "entry_deleted", status: 410 });
+  }
+});
