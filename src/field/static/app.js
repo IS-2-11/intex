@@ -452,7 +452,7 @@ function validate(e) {
   const errs = [];
   const t = typeOf(e.entry_type_id);
   if (!t) errs.push(["Choose what kind of entry this is.", "#type-choices input"]);
-  if (!e.program_id) errs.push(["Choose a project or business.", "#program"]);
+  if (!e.program_id) errs.push(["Choose a program.", "#program"]);
   if (!e.entry_date || e.entry_date > todayLocal()) errs.push(["The date cannot be empty or in the future.", "#date"]);
   if (t) {
     const ids = t.metric_type_ids ?? app.lookups.metric_types.map((m) => m.metric_type_id);

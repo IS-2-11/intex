@@ -12,7 +12,7 @@
   <form class="staff-filter entry-filter" method="get" action="/admin/entries">
     <div class="field"><label for="f-status">Status</label><select id="f-status" name="status"><option value="">Any</option><% Object.entries(tabs).forEach(([key, label]) => { %><option value="<%= key %>"<%- filter.status === key ? ' selected' : '' %>><%= label %></option><% }) %></select></div>
     <div class="field"><label for="f-pillar">Pillar</label><select id="f-pillar" name="pillar"><option value="">Any</option><% pillars.forEach((p) => { %><option value="<%= p.pillar_id %>"<%- filter.pillar === p.pillar_id ? ' selected' : '' %>><%= p.pillar_name %></option><% }) %></select></div>
-    <div class="field"><label for="f-program">Project or business</label><select id="f-program" name="program"><option value="">Any</option><% programs.forEach((p) => { %><option value="<%= p.program_id %>"<%- filter.program === p.program_id ? ' selected' : '' %>><%= p.program_name %></option><% }) %></select></div>
+    <div class="field"><label for="f-program">Program</label><select id="f-program" name="program"><option value="">Any</option><% programs.forEach((p) => { %><option value="<%= p.program_id %>"<%- filter.program === p.program_id ? ' selected' : '' %>><%= p.program_name %></option><% }) %></select></div>
     <div class="field"><label for="f-from">From</label><input id="f-from" name="from" type="date" value="<%= filter.from %>"></div>
     <div class="field"><label for="f-to">To</label><input id="f-to" name="to" type="date" value="<%= filter.to %>"></div>
     <button class="btn btn--small" type="submit">Filter</button>

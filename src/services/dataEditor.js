@@ -25,9 +25,9 @@ const PROVINCE_COORDS = {
 
 const TABLES = {
   program: {
-    label: "Programs & Businesses",
+    label: "Programs",
     group: "common",
-    description: "Projects and social businesses shown on the public site and in the field app.",
+    description: "Programs (type: project or social business) shown on the public site and in the field app.",
     pk: "program_id",
     publishField: { name: "is_published", value: true },
     fields: [

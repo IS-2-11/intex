@@ -127,7 +127,7 @@ test("menu: Home, Inquiries, Field app on top; Reports, Website, Settings & help
   assert.deepEqual(items, [
     "Home", "Inquiries", "Field app",
     "# Reports", "Field reports", "Program results", "Financial reports",
-    "# Website", "Website pages", "Stories", "Programs & businesses", "Photo consent",
+    "# Website", "Website pages", "Stories", "Programs", "Photo consent",
     "# Settings & help", "Records & lists", "Staff & access", "Activity log", "Help & backups", "Change password",
   ]);
   // One report's page, the All tab and conflicts all belong to Field reports.
