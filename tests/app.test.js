@@ -353,7 +353,7 @@ test("missing required fields re-show the form with errors and the answers kept"
   ctx.clock.t += 10000;
   const res = await a.post("/inquire").type("form").send({ _csrf: token, first_name: "Kept Name", email: "not-an-email" });
   assert.equal(res.status, 422);
-  for (const msg of ["Please choose what you would like to talk about", "Please enter your last name", "valid email address", "Please choose your country", "at least one area", "at least one way", "Please write a short message", "only save your inquiry if you agree"]) {
+  for (const msg of ["Please choose the option that best describes you", "Please enter your last name", "valid email address", "Please choose your country", "at least one area", "at least one way", "Please write a short message", "only save your inquiry if you agree"]) {
     assert.match(res.text, new RegExp(msg), msg);
   }
   assert.match(res.text, /value="Kept Name"/);

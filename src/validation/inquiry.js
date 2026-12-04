@@ -76,7 +76,7 @@ function validateInquiry(body, lookups) {
   };
 
   const type = lookups.inquiryTypes.find((t) => t.id === values.inquiryTypeId);
-  if (!type) errors.inquiry_type = "Please choose what you would like to talk about.";
+  if (!type) errors.inquiry_type = "Please choose the option that best describes you.";
   const slug = type ? typeSlug(type.name) : "";
 
   if (!values.firstName) errors.first_name = "Please enter your first name.";

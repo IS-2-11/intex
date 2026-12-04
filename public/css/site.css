@@ -242,6 +242,11 @@ ul { padding-left: 1.2rem; }
 .story-entry__meta { margin-bottom: .55rem; color: var(--teal-dark); font-size: .94rem; font-weight: 700; }
 .story-entry h3 { margin-bottom: .5rem; color: var(--navy); font: 700 clamp(1.45rem, 3vw, 2rem)/1.15 var(--serif); }
 .story-entry__body { max-width: 70ch; margin: 0; white-space: pre-line; }
+.story-entry--photo { display: grid; gap: 1rem 2rem; align-items: start; }
+.story-entry__photo { margin: 0; }
+.story-entry__photo img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; border-radius: var(--radius); }
+.story-entry__photo figcaption { margin-top: .4rem; color: var(--muted); font-size: .85rem; }
+@media (min-width: 760px) { .story-entry--photo { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } }
 .story-empty { max-width: 60ch; padding: 1rem 0 1rem 1rem; border-left: .25rem solid var(--teal); color: var(--muted); }
 .story-switcher { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1.2rem; margin-top: 2.5rem; padding-top: 1.1rem; border-top: 2px solid var(--navy); }
 .story-switcher span { flex-basis: 100%; color: var(--muted); font-weight: 700; }

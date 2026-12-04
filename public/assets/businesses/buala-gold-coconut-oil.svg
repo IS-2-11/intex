@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Buala Gold Coconut Oil logo (sample)">
+  <rect width="120" height="120" rx="26" fill="#fff6dc"/>
+  <circle cx="60" cy="54" r="34" fill="#f2b632"/>
+  <path d="M60 30c-9 0-17 10-17 24s8 24 17 24 17-10 17-24-8-24-17-24z" fill="#7a4a1f"/>
+  <ellipse cx="60" cy="56" rx="11" ry="16" fill="#fffaf0"/>
+  <path d="M60 44c-3 4-5 8-5 12a5 5 0 0 0 10 0c0-4-2-8-5-12z" fill="#f2b632"/>
+  <text x="60" y="104" text-anchor="middle" font-family="Georgia, serif" font-weight="700" font-size="15" fill="#7a4a1f" letter-spacing="1">BUALA GOLD</text>
+</svg>

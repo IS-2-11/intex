@@ -23,10 +23,18 @@
     <ol class="story-list">
       <% stories.forEach((story) => { %>
         <li>
-          <article class="story-entry">
+          <article class="story-entry<%= story.photo ? ' story-entry--photo' : '' %>" data-reveal>
+            <% if (story.photo) { %>
+              <figure class="story-entry__photo">
+                <img src="/photos/<%= story.photo.id %>" alt="<%= story.photo.alt %>" width="640" height="427" loading="lazy" decoding="async">
+                <% if (story.photo.caption) { %><figcaption><%= story.photo.caption %></figcaption><% } %>
+              </figure>
+            <% } %>
+            <div class="story-entry__copy">
             <p class="story-entry__meta"><%= story.program_name %> · <%= new Date(story.published_at).toLocaleDateString('en', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }) %></p>
             <h3><%= story.story_title %></h3>
             <p class="story-entry__body"><%= story.body %></p>
+            </div>
           </article>
         </li>
       <% }) %>

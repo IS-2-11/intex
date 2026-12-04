@@ -5,7 +5,7 @@
   instead of showing a zero. "Progress to self-sustaining" = latest monthly revenue compared with
   the business's monthly cost target (its breakeven point), the Jobs pillar's 3-year goal.
 -%>
-<link rel="stylesheet" href="/css/impact.css?v=impact-1">
+<link rel="stylesheet" href="/css/impact.css?v=impact-3">
 <%
   const fmtMonth = (d) => new Date(d).toLocaleDateString('en', { year: 'numeric', month: 'long', timeZone: 'UTC' });
   const fmtNum = (n) => Number(n).toLocaleString('en');
@@ -30,10 +30,16 @@
   <% if (businesses.length) { %>
     <ul class="business-grid">
       <% businesses.forEach((b) => { const pr = b.progress; %>
-        <li class="business-card">
-          <h3><a href="/businesses/<%= b.slug %>"><%= b.program_name %></a></h3>
-          <p class="business-card__where"><%= b.location_name %>, <%= b.province_name %><% if (b.start_date) { %> · started <%= fmtMonth(b.start_date) %><% } %></p>
-          <p><%= b.description %></p>
+        <li class="business-card" data-reveal>
+          <div class="business-card__head">
+            <%- include('../partials/business-logo', { b }) %>
+            <div>
+              <h3><a href="/businesses/<%= b.slug %>"><%= b.program_name %></a></h3>
+              <% if (b.tagline) { %><p class="business-card__tagline"><%= b.tagline %></p><% } %>
+            </div>
+          </div>
+          <p class="business-card__where"><%= b.location_name %>, <%= b.province_name %><% if (b.start_date) { %> · started <%= fmtMonth(b.start_date) %><% } %><% if (b.isSample) { %> · <span class="sample-tag">Sample</span><% } %></p>
+          <p><%= b.summary %></p>
           <% if (pr.reportCount) { %>
             <dl class="business-stats">
               <div><dt>People employed</dt><dd><%= pr.employees != null ? fmtNum(pr.employees) : '-' %></dd></div>

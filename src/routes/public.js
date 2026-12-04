@@ -241,7 +241,23 @@ function createPublicRouter({ db, csrf = null }) {
           .whereNotNull("c.withdrawn_at");
       })
       .orderBy("s.published_at", "desc")
-      .select("s.story_id", "s.story_title", "s.body", "s.published_at", "pr.program_name");
+      .select("s.story_id", "s.story_title", "s.body", "s.published_at", "s.entry_id", "pr.program_name");
+
+    // A story can show one photo from its (approved) field entry, but only a photo the
+    // photo_publishable view allows; it is served through /photos/:id like every field photo.
+    const entryIds = stories.map((st) => st.entry_id).filter(Boolean);
+    const photos = entryIds.length
+      ? await db("photo as ph")
+          .join("photo_publishable as pp", "pp.photo_id", "ph.photo_id")
+          .whereIn("ph.entry_id", entryIds)
+          .where("pp.is_publishable", true)
+          .orderBy("ph.taken_at", "desc")
+          .select("ph.photo_id", "ph.entry_id", "ph.alt_text", "ph.caption")
+      : [];
+    for (const st of stories) {
+      const ph = photos.find((p) => p.entry_id === st.entry_id);
+      st.photo = ph ? { id: ph.photo_id, alt: ph.alt_text || "", caption: ph.caption || "" } : null;
+    }
 
     res.render("public/stories", {
       title: `${pillar.label} stories`,
@@ -285,7 +301,7 @@ function createPublicRouter({ db, csrf = null }) {
     if (!business) return next();
     res.render("public/business", {
       title: business.program_name,
-      description: business.description.slice(0, 160),
+      description: business.publicDescription.slice(0, 160),
       pageClass: "page-businesses",
       business,
     });

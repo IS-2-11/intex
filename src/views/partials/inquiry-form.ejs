@@ -10,10 +10,16 @@
   const typeSlugs = Object.fromEntries(lookups.inquiryTypes.map((t) => [t.id, t.slug]));
   const errorFields = Object.keys(errors);
   const fieldLabels = {
-    inquiry_type: 'Inquiry type', first_name: 'First name', last_name: 'Last name', email: 'Email', phone: 'Phone',
+    inquiry_type: 'About you', first_name: 'First name', last_name: 'Last name', email: 'Email', phone: 'Phone',
     individual: 'Individual', organization: 'Organization', job_title: 'Role', country: 'Country', state_region: 'State or region',
     pillar: 'Areas of interest', support: 'Ways to help', giving_range: 'Giving range', university_program: 'University program',
     message: 'Message', consent: 'Consent'
+  };
+  // Friendlier wording for the inquiry types. The stored CRM categories (inquiry_type.type_name) stay
+  // the same, so staff filters, reports and emails are unchanged; unknown types show their own name.
+  const typeLabels = {
+    'Donor': 'An individual donor', 'Funder': 'A foundation or grant funder', 'University': 'A university, faculty member or student team',
+    'Business': 'A business', 'Volunteer/mentor': 'A volunteer or mentor', 'Other': 'Something else / just have a question'
   };
 %>
 <% if (formError) { %>
@@ -37,11 +43,11 @@
   <p class="form__hint"><span class="req" aria-hidden="true">*</span> marks a required field.</p>
 
   <div class="field">
-    <label for="f-inquiry_type">What would you like to talk about? <span class="req" aria-hidden="true">*</span></label>
+    <label for="f-inquiry_type">Which best describes you? <span class="req" aria-hidden="true">*</span></label>
     <select id="f-inquiry_type" name="inquiry_type" required<%- err('inquiry_type') ? ' aria-invalid="true" aria-describedby="e-inquiry_type"' : '' %>>
       <option value="">Choose one</option>
       <% lookups.inquiryTypes.forEach((t) => { %>
-        <option value="<%= t.id %>"<%- values.inquiryTypeId === t.id ? ' selected' : '' %>><%= t.name %></option>
+        <option value="<%= t.id %>"<%- values.inquiryTypeId === t.id ? ' selected' : '' %>><%= typeLabels[t.name] || t.name %></option>
       <% }) %>
     </select>
     <% if (err('inquiry_type')) { %><p class="field__error" id="e-inquiry_type"><%= err('inquiry_type') %></p><% } %>
