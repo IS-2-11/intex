@@ -39,7 +39,7 @@ const { createDataEditorRouter } = require("./src/routes/dataEditor");
 const { createDocumentFilesRouter } = require("./src/routes/documentFiles");
 const { siteTextLocals, createSiteEditorRouter, createSiteImageRouter } = require("./src/routes/siteEditor");
 const { renderMarkup } = require("./src/services/siteText");
-const { createDevLoginRouter } = require("./src/routes/devLogin");
+const { inquiryFormView } = require("./src/services/inquiryForm");
 
 // Field app access: signed-in staff with the field, admin or editor role. requireRole sends pages to
 // /login?next=... and answers 401/403 JSON under /field/api (the phone shows "sign in again" on 401).
@@ -130,6 +130,9 @@ function createApp({
     res.locals.t = (key, fallback) => renderMarkup(fallback);
     res.locals.siteImg = (key, fallback) => fallback;
     res.locals.siteImgCustom = () => false;
+    res.locals.siteExtraText = () => null;
+    res.locals.inquiryForm = inquiryFormView();
+    res.locals.inquiryFormAction = "/inquire";
     res.locals.seImg = () => "";
     res.locals.siteEditMode = null;
     next();
@@ -138,6 +141,8 @@ function createApp({
   app.use(parseCookies);
   app.use(readPreferences);
   // Small body limit: the form is a few KB. A bigger POST is rejected (413) before it is parsed.
+  // Inquiry responses can include custom questions. Keep the larger allowance scoped to that form.
+  app.use("/inquire", express.urlencoded({ extended: false, limit: "96kb", parameterLimit: 100 }));
   app.use(express.urlencoded({ extended: false, limit: "32kb", parameterLimit: 100 }));
   app.use("/preferences", createPreferencesRouter({ isProduction: config.isProduction }));
 
@@ -155,14 +160,6 @@ function createApp({
   app.use(sessionMiddleware);
   app.use(loadUser);
   app.use(staffCsrf({ csrf: staffCsrfInstance, now }));
-  // Local demo only: one-click sign in as a test account (refuses to load in production).
-  if (!config.isProduction && process.env.DEV_LOGIN_BYPASS === "1") {
-    app.use((req, res, next) => {
-      res.locals.devLoginEnabled = true;
-      next();
-    });
-    app.use("/dev", createDevLoginRouter({ db }));
-  }
   // Live (or, for an admin in edit/preview mode, draft) site text for every page that renders a view.
   const siteText = siteTextLocals({ db });
   app.use((req, res, next) => (req.method === "GET" && !/^\/(field|photos|site-images|files|api|health)(\/|$)/.test(req.path) ? siteText(req, res, next) : next()));

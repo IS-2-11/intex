@@ -127,7 +127,7 @@ test("menu: Home, Inquiries, Field app on top; Reports, Website, Settings & help
   assert.deepEqual(items, [
     "Home", "Inquiries", "Field app",
     "# Reports", "Field reports", "Program results", "Financial reports",
-    "# Website", "Site editor", "Stories", "Programs", "Photo consent",
+    "# Website", "Site editor", "Business manager", "Form editor", "Stories", "Programs", "Photo consent",
     "# Settings & help", "Records & lists", "Staff & access", "Activity log", "Help & backups", "Change password",
   ]);
   // One report's page, the All tab and conflicts all belong to Field reports.
@@ -279,6 +279,9 @@ test("Staff & access and Help explain the four roles", async () => {
   for (const url of ["/admin/users", "/admin/help"]) {
     const page = (await agent.get(url)).text;
     assert.match(page, /What each role can do/);
+    if (url === "/admin/users") {
+      assert.match(page, /class="staff-user-tools"[\s\S]*?>Add user<[\s\S]*?href="\/admin\/users">Cancel<[\s\S]*?>What each role can do</);
+    }
     for (const role of ["Administrator", "Staff", "Viewer", "Field staff"]) assert.ok(page.includes(role), `${url} explains ${role}`);
   }
 });

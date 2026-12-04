@@ -10,6 +10,19 @@ const crypto = require("node:crypto");
 const express = require("express");
 const { requireRole, requirePublish, requireCsrf } = require("../middleware/auth");
 const { createSiteText, renderMarkup, GROUPS, KEY_RE, groupOf, groupForPath } = require("../services/siteText");
+const {
+  MAX_QUESTIONS, LABEL_LIMIT, OPTIONAL, PROMPTS, TYPES, readInquiryForm, describeInquiryForm, inquiryFormView,
+  newFormSlug, formKey, formPath, slugFromPath, isFormKey, listInquiryForms,
+  FIELD_WIDTHS, FORM_WIDTHS, TEXT_HEIGHTS, inquiryWidgets, updateInquiryLayout,
+} = require("../services/inquiryForm");
+const INQUIRY_FORM_PATH = "/site-editor/inquiry-form";
+const INQUIRY_FORM_EDIT_PATH = INQUIRY_FORM_PATH + "/edit";
+
+function inquiryFormEditorUrl(slug, saved = false) {
+  const query = new URLSearchParams({ ...(slug ? { form: slug } : {}), ...(saved ? { saved: "1" } : {}) });
+  return `/admin${INQUIRY_FORM_EDIT_PATH}${query.size ? "?" + query : ""}`;
+}
+const layoutToken = (value) => crypto.createHash("sha256").update(value ?? "").digest("base64url");
 
 const escapeAttr = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const isAdmin = (req) => req.user && req.user.role_name === "admin";
@@ -29,6 +42,12 @@ function siteTextLocals({ db }) {
     } catch {
       map = {}; // the page still works with its built-in text
     }
+    if (/^\/(inquire|contact)(\/|$)/i.test(req.path)) {
+      const slug = slugFromPath(req.path.toLowerCase());
+      res.locals.inquiryForm = inquiryFormView(readInquiryForm(map[formKey(slug)]));
+      res.locals.inquiryFormAction = formPath(slug);
+      res.locals.inquiryFormEditorUrl = inquiryFormEditorUrl(slug);
+    }
     const edit = mode === "edit" && Boolean(editGroup);
     const editable = (key) => edit && groupOf(key) === editGroup;
     res.locals.siteEditMode = mode;
@@ -46,6 +65,18 @@ function siteTextLocals({ db }) {
       const html = renderMarkup(value);
       if (!editable(key)) return html;
       return `<span class="se-block" data-se-key="${escapeAttr(key)}" data-se-original="${escapeAttr(value)}">${html}</span>`;
+    };
+    res.locals.siteExtraText = (businessId) => {
+      if (res.statusCode !== 200) return null;
+      const path = req.path.toLowerCase();
+      const group = groupForPath(path);
+      if (!group) return null;
+      // Business IDs keep the added paragraphs attached when a profile is renamed.
+      const page = businessId ? `business-${businessId}` : path.split("/").filter(Boolean).slice(1).join("-") || "page";
+      const prefix = `${group}.extra.${page}.`;
+      const keys = Object.keys(map).filter((key) => key.startsWith(prefix) && /^p-[a-z0-9-]+$/.test(key.slice(prefix.length))).sort();
+      const addPrefix = editGroup === group && KEY_RE.test(prefix + "p-example") ? prefix : null;
+      return { keys, addPrefix };
     };
     res.locals.siteImgCustom = (key) => Object.hasOwn(map, `img:${key}`);
     res.locals.siteImg = (key, fallback) => (Object.hasOwn(map, `img:${key}`) ? `/site-images/${map[`img:${key}`].slice(5)}` : fallback);
@@ -82,12 +113,110 @@ function createSiteEditorRouter({ db, csrf, storage }) {
     });
   });
 
+  async function loadInquiryForms() {
+    const [draft, live] = await Promise.all([siteText.draftMap(), siteText.liveMap()]);
+    return { draft, forms: listInquiryForms(draft, live) };
+  }
+
+  const renderInquiryForms = (res, directory, { error = null, titleInput = "" } = {}) =>
+    res.status(error ? 422 : 200).render("admin/inquiry-form-list", {
+      title: "Form editor", pageClass: "page-admin", forms: directory.forms,
+      editFormUrl: inquiryFormEditorUrl, labelLimit: LABEL_LIMIT, error, titleInput,
+    });
+
+  const renderInquiryForm = (res, directory, slug, { error = null, saved = false } = {}) => {
+    const selected = directory.forms.find((entry) => entry.slug === slug);
+    if (!selected) return notFound(res);
+    const form = readInquiryForm(directory.draft[formKey(slug)]);
+    return res.status(error ? 422 : 200).render("admin/inquiry-form-editor", {
+      title: "Form editor", pageClass: "page-admin", form, selected,
+      optional: OPTIONAL, prompts: PROMPTS, questionTypes: TYPES, labelLimit: LABEL_LIMIT,
+      widgets: inquiryWidgets(form), fieldWidths: FIELD_WIDTHS, formWidths: FORM_WIDTHS, textHeights: TEXT_HEIGHTS,
+      layoutToken: layoutToken(directory.draft[formKey(slug)]),
+      canAdd: form.questions.length < MAX_QUESTIONS, error, saved,
+    });
+  };
+  router.get(INQUIRY_FORM_PATH, admin, async (req, res) => {
+    // Keep bookmarks from when a selected form was opened below the list.
+    if (Object.hasOwn(req.query, "form") || req.query.saved === "1") {
+      return res.redirect(302, inquiryFormEditorUrl(String(req.query.form || ""), req.query.saved === "1"));
+    }
+    return renderInquiryForms(res, await loadInquiryForms());
+  });
+  router.get(INQUIRY_FORM_EDIT_PATH, admin, async (req, res) => {
+    const directory = await loadInquiryForms();
+    return renderInquiryForm(res, directory, String(req.query.form || ""), { saved: req.query.saved === "1" });
+  });
+  router.post(INQUIRY_FORM_PATH, admin, checkCsrf, async (req, res) => {
+    const directory = await loadInquiryForms();
+    let slug = String(req.body.form_slug || "");
+    if (!directory.forms.some((entry) => entry.slug === slug)) return notFound(res);
+    const creating = req.body.action === "create-form";
+    const title = String(req.body.title ?? "").trim();
+    const renderError = (current, message) => creating
+      ? renderInquiryForms(res, current, { error: message, titleInput: title })
+      : renderInquiryForm(res, current, slug, { error: message });
+    const error = (message) => renderError(directory, message);
+    if (creating) {
+      const requestedSlug = newFormSlug(title);
+      if (!requestedSlug || title.length > LABEL_LIMIT) return error("Enter a form name with at least one letter or number.");
+      if (directory.forms.some((entry) => entry.slug === requestedSlug)) return error("A form already uses that address. Choose a different name.");
+      slug = requestedSlug;
+    }
+    const key = formKey(slug);
+    const before = directory.draft[key];
+    const form = readInquiryForm(before);
+    if (creating) {
+      form.title = title;
+    } else if (req.body.action === "layout") {
+      if (req.body.layout_token !== layoutToken(before)) {
+        return error("This form changed while you were editing. Check the latest layout and try again.");
+      }
+      const failure = updateInquiryLayout(form, req.body);
+      if (failure) return error(failure);
+    } else if (req.body.action === "built-in") {
+      if (slug && (!title || title.length > LABEL_LIMIT)) return error("Enter a valid title for this form.");
+      if (slug) form.title = title;
+      form.hidden = Object.keys(OPTIONAL).filter((field) => req.body["show_" + field] !== "1");
+      form.labels = {};
+      for (const [field, defaultLabel] of Object.entries(PROMPTS)) {
+        const label = String(req.body["label_" + field] ?? "").trim().slice(0, LABEL_LIMIT);
+        if (label && label !== defaultLabel) form.labels[field] = label;
+      }
+    } else {
+      const id = String(req.body.question_id ?? "");
+      const current = form.questions.find((q) => q.id === id);
+      if (id && !current) return error("That question is no longer in the draft.");
+      if (req.body.action === "remove" && current) {
+        form.questions = form.questions.filter((q) => q !== current);
+      } else {
+        const label = String(req.body.label ?? "").trim();
+        const type = String(req.body.type ?? "");
+        if (!label || label.length > LABEL_LIMIT || !Object.hasOwn(TYPES, type)) {
+          return error("Enter a question and choose a valid answer format.");
+        }
+        if (!current && form.questions.length >= MAX_QUESTIONS) {
+          return error(`You can add up to ${MAX_QUESTIONS} custom questions.`);
+        }
+        if (!await db.schema.hasColumn("inquiry", "custom_answers")) {
+          return error("Apply the inquiry answers database migration before adding custom questions.");
+        }
+        const question = { label, type, required: req.body.required === "1" };
+        if (current) Object.assign(current, question);
+        else form.questions.push({ id: crypto.randomBytes(6).toString("hex"), ...question });
+      }
+    }
+    const saved = await siteText.saveChanges(req.user.user_id, { [key]: JSON.stringify(form) }, {}, { [key]: before });
+    if (!saved.ok) return renderError(await loadInquiryForms(), saved.error);
+    return res.redirect(303, inquiryFormEditorUrl(slug, true));
+  });
+
   router.get("/site-editor/:group", admin, async (req, res) => {
     const d = await siteText.detail(req.params.group);
     if (!d) return notFound(res);
     res.render("admin/site-editor-review", {
       title: `Site editor: ${d.label}`, pageClass: "page-admin", d, me: req.user.user_id,
-      canPublish: req.user.can_publish === true, renderMarkup,
+      canPublish: req.user.can_publish === true, renderMarkup, isFormKey, describeInquiryForm,
       notice: NOTICES[req.query.done] || null, error: takeError(req),
     });
   });

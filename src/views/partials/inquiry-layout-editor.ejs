@@ -1,0 +1,74 @@
+<%# Widths are applied to the same grid used by the public form. Each card carries its own submitted
+    field key, so moving the element changes keyboard, visual, and saved order together. %>
+<section class="form-layout-section" aria-labelledby="inquiry-layout-heading">
+  <h2 id="inquiry-layout-heading">Form layout</h2>
+  <p>Drag a card to reorder it. Drag its right edge to change width, or the bottom of a text preview to set its height. The arrows and size menus work with a keyboard.</p>
+  <form class="form" method="post" action="/admin/site-editor/inquiry-form" data-form-layout>
+    <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+    <input type="hidden" name="action" value="layout">
+    <input type="hidden" name="form_slug" value="<%= selected.slug %>">
+    <input type="hidden" name="layout_token" value="<%= layoutToken %>">
+    <div class="field form-layout-width">
+      <label for="form-width">Form width</label>
+      <select id="form-width" name="form_width">
+        <% Object.entries(formWidths).forEach(([value, label]) => { %>
+          <option value="<%= value %>"<% if ((form.layout?.width || 'standard') === value) { %> selected<% } %>><%= label %></option>
+        <% }) %>
+      </select>
+    </div>
+
+    <div class="inquiry-grid form-layout-canvas inquiry-form-width--<%= form.layout?.width || 'standard' %>" data-layout-canvas>
+      <% widgets.filter((widget) => !widget.hidden).forEach((widget) => { %>
+        <article class="card inquiry-widget inquiry-widget--<%= widget.width %> form-layout-widget" data-layout-widget="<%= widget.key %>">
+          <input type="hidden" name="field_order" value="<%= widget.key %>">
+          <div class="form-layout-widget__title">
+            <span class="form-layout-widget__handle" data-drag-handle draggable="true" title="Drag to reorder" aria-hidden="true">⋮⋮</span>
+            <strong data-widget-label><%= widget.label %></strong>
+          </div>
+          <div class="form-layout-widget__settings">
+            <label for="width-<%= widget.key %>">Field width</label>
+            <select id="width-<%= widget.key %>" name="width_<%= widget.key %>" data-widget-width>
+              <% Object.entries(fieldWidths).forEach(([value, label]) => { %>
+                <option value="<%= value %>"<% if (widget.width === value) { %> selected<% } %>><%= label %></option>
+              <% }) %>
+            </select>
+            <% if (widget.textarea) { %>
+              <label for="height-<%= widget.key %>">Text box height</label>
+              <select id="height-<%= widget.key %>" name="height_<%= widget.key %>" data-widget-height>
+                <% Object.entries(textHeights).forEach(([value, label]) => { %>
+                  <option value="<%= value %>"<% if (widget.height === value) { %> selected<% } %>><%= label %></option>
+                <% }) %>
+              </select>
+            <% } %>
+          </div>
+          <% if (widget.textarea) { %>
+            <div class="form-layout-widget__preview" data-size-preview data-preview-size="<%= widget.height %>" aria-hidden="true">
+              <span class="form-layout-widget__resize form-layout-widget__resize--height" data-resize="height" title="Drag to resize the text box" hidden></span>
+            </div>
+          <% } %>
+          <span class="form-layout-widget__resize form-layout-widget__resize--width" data-resize="width" title="Drag to resize the field width" aria-hidden="true" hidden></span>
+          <div class="user-actions">
+            <button class="btn btn--small btn--outline" type="button" data-move="up" aria-label="Move <%= widget.label %> up" hidden>↑</button>
+            <button class="btn btn--small btn--outline" type="button" data-move="down" aria-label="Move <%= widget.label %> down" hidden>↓</button>
+            <% if (widget.custom || widget.optional) { %>
+              <button class="btn btn--small btn--outline" type="submit" name="remove_widget" value="<%= widget.key %>" aria-label="Remove <%= widget.label %>">Remove</button>
+            <% } %>
+          </div>
+        </article>
+      <% }) %>
+    </div>
+
+    <% const hiddenWidgets = widgets.filter((widget) => widget.hidden); %>
+    <% if (hiddenWidgets.length) { %>
+      <fieldset class="field fieldset">
+        <legend>Hidden fields</legend>
+        <div class="user-actions">
+          <% hiddenWidgets.forEach((widget) => { %><button class="btn btn--small btn--outline" type="submit" name="restore_widget" value="<%= widget.key %>">Add <%= widget.label %></button><% }) %>
+        </div>
+      </fieldset>
+    <% } %>
+    <p class="sr-only" aria-live="polite" data-layout-status></p>
+    <div><button class="btn" type="submit">Save layout draft</button></div>
+  </form>
+  <script src="/js/inquiry-layout-editor.js?v=2" defer></script>
+</section>

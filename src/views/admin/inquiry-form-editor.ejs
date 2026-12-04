@@ -1,0 +1,64 @@
+<%# Inquiry settings share the inquiry page's drafts and two-admin approval. Optional built-in
+    fields can be hidden; custom questions are stored by ID so their past answers keep their labels. %>
+<section class="wrap">
+  <%- include('../partials/back-link', { href: '/admin/site-editor/inquiry-form', label: 'All forms' }) %>
+  <header class="staff-heading">
+    <h1>Form editor</h1>
+    <p>Editing <strong><%= selected.title %></strong></p>
+  </header>
+  <% if (error) { %><div class="alert" role="alert"><p><%= error %></p></div><% } %>
+  <% if (saved) { %><div class="notice" role="status"><p>Draft saved.</p></div><% } %>
+
+  <p>Form changes and new forms use the Inquiry review queue. A different administrator approves them.</p>
+  <div class="user-actions">
+    <a class="btn" href="/admin/site-editor/inquire">Review and submit draft</a>
+    <a class="btn btn--outline" href="<%= selected.path %>?preview=1">Preview form</a>
+  </div>
+
+  <h2>Custom questions</h2>
+  <% if (!form.questions.length) { %><p>No custom questions yet.</p><% } %>
+  <% form.questions.forEach((q) => { %>
+    <details class="card">
+      <summary><%= q.label %></summary>
+      <%- include('../partials/inquiry-question-editor', { question: q }) %>
+    </details>
+  <% }) %>
+  <% if (canAdd) { %>
+    <details class="card">
+      <summary>Add field</summary>
+      <%- include('../partials/inquiry-question-editor', { question: { id: 'new', label: '', type: 'text', required: false } }) %>
+    </details>
+  <% } %>
+
+  <%- include('../partials/inquiry-layout-editor') %>
+
+  <h2>Built-in fields</h2>
+  <p>Change question wording or hide optional fields. Contact details, routing fields, the message, and consent support the CRM workflow.</p>
+  <form class="card form" method="post" action="/admin/site-editor/inquiry-form">
+    <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+    <input type="hidden" name="action" value="built-in">
+    <input type="hidden" name="form_slug" value="<%= selected.slug %>">
+    <% if (selected.slug) { %>
+      <div class="field">
+        <label for="selected-form-title">Form title</label>
+        <input id="selected-form-title" name="title" type="text" maxlength="<%= labelLimit %>" value="<%= form.title %>" required>
+      </div>
+    <% } %>
+    <fieldset class="field fieldset">
+      <legend>Show optional fields</legend>
+      <% Object.entries(optional).forEach(([key, label]) => { %>
+        <label class="check-inline"><input name="show_<%= key %>" value="1" type="checkbox"<% if (!form.hidden.includes(key)) { %> checked<% } %>> <%= label %></label>
+      <% }) %>
+    </fieldset>
+    <details>
+      <summary>Change built-in question wording</summary>
+      <% Object.entries(prompts).forEach(([key, label]) => { %>
+        <div class="field">
+          <label for="label-<%= key %>"><%= label %></label>
+          <input id="label-<%= key %>" name="label_<%= key %>" type="text" maxlength="<%= labelLimit %>" value="<%= form.labels[key] || label %>">
+        </div>
+      <% }) %>
+    </details>
+    <div><button class="btn" type="submit">Save built-in fields draft</button></div>
+  </form>
+</section>

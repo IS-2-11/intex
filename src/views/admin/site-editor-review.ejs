@@ -19,6 +19,12 @@
   <div class="user-actions">
     <a class="btn" href="<%= d.path %>?edit=<%= d.group %>">Edit on the page</a>
     <% if (d.draft) { %><a class="btn btn--outline" href="<%= d.path %>?preview=1">Preview the draft on the page</a><% } %>
+    <%# The confirmation URL is otherwise reached by submitting a real inquiry. %>
+    <% if (d.group === 'inquire') { %>
+      <a class="btn btn--outline" href="/admin/site-editor/inquiry-form">Edit form questions</a>
+      <a class="btn btn--outline" href="/inquire/thanks?edit=inquire">Edit the confirmation page</a>
+      <% if (d.draft) { %><a class="btn btn--outline" href="/inquire/thanks?preview=1">Preview the confirmation page</a><% } %>
+    <% } %>
   </div>
 
   <% if (d.draft) { %>
@@ -29,8 +35,16 @@
         <tbody>
           <% d.changes.forEach((c) => { %>
             <tr>
-              <td><%= prettyKey(c.key) %></td>
-              <% if (c.isImage) { %>
+              <td><%= isFormKey(c.key) ? 'Inquiry form fields' : prettyKey(c.key) %></td>
+              <% if (isFormKey(c.key)) { %>
+                <% [c.before, c.after].forEach((raw) => { const changes = describeInquiryForm(raw); %>
+                  <td>
+                    <% if (changes.length) { %>
+                      <ul><% changes.forEach((item) => { %><li><%= item %></li><% }) %></ul>
+                    <% } else { %><span class="table-meta">Default form fields</span><% } %>
+                  </td>
+                <% }) %>
+              <% } else if (c.isImage) { %>
                 <td><% if (c.before) { %><img src="<%= imgUrl(c.before) %>" alt="Current photo" width="220"><% } else { %><span class="table-meta">Original photo</span><% } %></td>
                 <td><img src="<%= imgUrl(c.after) %>" alt="New photo" width="220"></td>
               <% } else { %>

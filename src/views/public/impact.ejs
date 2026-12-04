@@ -17,30 +17,30 @@
 %>
 <section class="page-hero">
   <div class="page-hero__inner">
-    <h1>Impact map</h1>
-    <p class="page-hero__lead">Where reviewed field work is happening across the Solomon Islands.</p>
+    <h1><%- t('impact.hero.title', "Impact map") %></h1>
+    <p class="page-hero__lead"><%- t('impact.hero.lead', "Where reviewed field work is happening across the Solomon Islands.") %></p>
   </div>
   <%- include('../partials/hero-edge') %>
 </section>
 
 <section class="wrap impact" aria-labelledby="impact-map-heading">
   <div class="section-intro">
-    <p class="eyebrow eyebrow--dark">From the field</p>
-    <h2 id="impact-map-heading">Reviewed results by place</h2>
-    <p>Every point is a group of field reports that our staff have reviewed and approved. Locations are rounded to about one kilometre so no single home can be identified, and photos only appear when the people in them have given consent.</p>
+    <p class="eyebrow eyebrow--dark"><%- t('impact.intro.eyebrow', "From the field") %></p>
+    <h2 id="impact-map-heading"><%- t('impact.intro.title', "Reviewed results by place") %></h2>
+    <p><%- t('impact.intro.body', "Every point is a group of field reports that our staff have reviewed and approved. Locations are rounded to about one kilometre so no single home can be identified, and photos only appear when the people in them have given consent.") %></p>
   </div>
 
   <% if (places.length) { %>
     <dl class="impact-summary">
-      <div><dt>Places</dt><dd><%= fmtNum(summary.places) %></dd></div>
-      <div><dt>Approved reports</dt><dd><%= fmtNum(summary.entries) %></dd></div>
-      <div><dt>People served</dt><dd><%= fmtNum(summary.peopleServed) %></dd></div>
+      <div><dt><%- t('impact.summary.places', "Places") %></dt><dd><%= fmtNum(summary.places) %></dd></div>
+      <div><dt><%- t('impact.summary.reports', "Approved reports") %></dt><dd><%= fmtNum(summary.entries) %></dd></div>
+      <div><dt><%- t('impact.summary.people', "People served") %></dt><dd><%= fmtNum(summary.peopleServed) %></dd></div>
     </dl>
-    <p class="impact-asof">Latest approved report: <%= fmtMonth(summary.asOf) %>.</p>
+    <p class="impact-asof"><%- t('impact.list.as-of', "Latest approved report:") %> <%= fmtMonth(summary.asOf) %>.</p>
 
     <div id="impact-map" class="impact-map" role="region" aria-label="Map of the places listed below" hidden></div>
 
-    <h3 id="impact-list-heading">All places</h3>
+    <h3 id="impact-list-heading"><%- t('impact.list.title', "All places") %></h3>
     <ol class="impact-list" aria-labelledby="impact-list-heading">
       <% places.forEach((place) => { %>
         <li class="impact-place" data-lat="<%= place.lat %>" data-lng="<%= place.lng %>">
@@ -66,6 +66,6 @@
       <% }) %>
     </ol>
   <% } else { %>
-    <p class="story-empty">There are no reviewed field reports to show yet. Results appear here after staff approve them.</p>
+    <p class="story-empty"><%- t('impact.list.empty', "There are no reviewed field reports to show yet. Results appear here after staff approve them.") %></p>
   <% } %>
 </section>

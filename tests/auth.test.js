@@ -84,6 +84,28 @@ test("login page renders with labelled fields; footer links to it from public pa
   assert.match(home.text, /href="\/login">Staff sign in/);
 });
 
+test("the shipped app has no one-click test sign-in, even with the former local flag", async () => {
+  const oldFlag = process.env.DEV_LOGIN_BYPASS;
+  process.env.DEV_LOGIN_BYPASS = "1";
+  let preview;
+  try {
+    // The route used to mount at app creation when given this flag in development.
+    preview = makeTestApp(testDb.env, { ...FAST, isProduction: false });
+    const agent = request.agent(preview.app);
+    const login = await agent.get("/login").expect(200);
+    assert.doesNotMatch(login.text, /href="\/dev\/sign-in"/);
+    await agent.get("/dev/sign-in").set("Host", "localhost").expect(404);
+    await agent.get("/dev/sign-in/admin%40example.com").set("Host", "localhost").expect(404);
+    const admin = await agent.get("/admin/site-editor").expect(303);
+    assert.match(admin.headers.location, /^\/login\?next=/);
+  } finally {
+    if (oldFlag === undefined) delete process.env.DEV_LOGIN_BYPASS;
+    else process.env.DEV_LOGIN_BYPASS = oldFlag;
+    preview?.app.locals.sessionStore.close();
+    await preview?.db.destroy();
+  }
+});
+
 test("wrong password, unknown email and inactive user all get the same generic error and are audited without the password", async () => {
   const good = await addUser("viewer");
   const inactive = await addUser("viewer", { active: false });

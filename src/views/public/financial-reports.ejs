@@ -69,7 +69,7 @@
         <p class="report-ytd-note"><%= year %> is not finished yet, so these figures are year to date. The annual report and financial statements for <%= year %> follow after the year closes.</p>
       <% } %>
       <section class="card report-card" aria-labelledby="spending-heading">
-        <h2 id="spending-heading">Where the money goes</h2>
+        <h2 id="spending-heading"><%- t('financial-reports.spending.title', "Where the money goes") %></h2>
         <% if (categories.length) { %>
           <p class="report-total"><span>Reported <%= spendingWord %> (USD)</span><strong><%= formatUsd(totalCents) %></strong></p>
           <dl class="spending-breakdown">
@@ -91,7 +91,7 @@
       <% if (annualSpending.length) { %>
         <div class="reports-charts">
           <section class="card report-card" aria-labelledby="allocation-heading" data-spending-allocation>
-            <h2 id="allocation-heading">Spending by area</h2>
+            <h2 id="allocation-heading"><%- t('financial-reports.allocation.title', "Spending by area") %></h2>
             <% if (areas.length) { %>
               <p class="report-chart-caption">Share of <%= spendingWord %> (USD)</p>
               <div class="report-allocation">
@@ -115,8 +115,8 @@
           </section>
 
           <section class="card report-card" aria-labelledby="history-heading">
-            <h2 id="history-heading">Spending by year</h2>
-            <p class="report-chart-caption">Totals (USD)</p>
+            <h2 id="history-heading"><%- t('financial-reports.history.title', "Spending by year") %></h2>
+            <p class="report-chart-caption"><%- t('financial-reports.history.caption', "Totals (USD)") %></p>
             <ul class="report-history">
               <% for (const annual of annualSpending) { %>
                 <li<% if (annual.year === year) { %> class="report-history__selected"<% } %>>
@@ -130,17 +130,17 @@
         </div>
       <% } %>
     <% } else { %>
-      <p class="story-empty">Financial figures and documents will appear here when they are available.</p>
+      <p class="story-empty"><%- t('financial-reports.spending.empty', "Financial figures and documents will appear here when they are available.") %></p>
     <% } %>
   </div>
 
   <section class="card report-card report-disclosures" aria-labelledby="documents-heading">
-    <h2 id="documents-heading">Reports and filings<% if (year) { %> for <%= yearLabel(year) %><% } %></h2>
+    <h2 id="documents-heading"><%- t('financial-reports.documents.title', "Reports and filings") %><% if (year) { %> for <%= yearLabel(year) %><% } %></h2>
     <%- include('../partials/report-document-groups', { groups: annualSections, emptyMessage: year ? (yearToDate ? `Not available until ${year} closes.` : `No public copy posted for ${year}.`) : 'No public copy posted yet.' }) %>
   </section>
 
   <section class="card report-card report-disclosures" aria-labelledby="disclosures-heading">
-    <h2 id="disclosures-heading">Registration and governance</h2>
+    <h2 id="disclosures-heading"><%- t('financial-reports.disclosures.title', "Registration and governance") %></h2>
     <%- include('../partials/report-document-groups', { groups: disclosureSections, emptyMessage: 'No public copy posted yet.' }) %>
   </section>
 </div>

@@ -9,7 +9,7 @@
     <p><%= total %> report<%= total === 1 ? '' : 's' %> match, newest first.</p>
   </div>
   <%- include('../partials/field-report-tabs', { tabs, counts, current: 'all' }) %>
-  <form class="staff-filter entry-filter" method="get" action="/admin/entries" data-auto-filter>
+  <form class="staff-filter" method="get" action="/admin/entries" data-auto-filter>
     <div class="field"><label for="f-status">Status</label><select id="f-status" name="status"><option value="">Any</option><% Object.entries(tabs).forEach(([key, label]) => { %><option value="<%= key %>"<%- filter.status === key ? ' selected' : '' %>><%= label %></option><% }) %></select></div>
     <div class="field"><label for="f-pillar">Pillar</label><select id="f-pillar" name="pillar"><option value="">Any</option><% pillars.forEach((p) => { %><option value="<%= p.pillar_id %>"<%- filter.pillar === p.pillar_id ? ' selected' : '' %>><%= p.pillar_name %></option><% }) %></select></div>
     <div class="field"><label for="f-program">Program</label><select id="f-program" name="program"><option value="">Any</option><% programs.forEach((p) => { %><option value="<%= p.program_id %>"<%- filter.program === p.program_id ? ' selected' : '' %>><%= p.program_name %></option><% }) %></select></div>

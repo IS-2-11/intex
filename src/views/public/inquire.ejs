@@ -1,11 +1,11 @@
 <%# The inquiry form. Everything the visitor typed is printed with the escaping tag, never the raw one. %>
 <section class="page-hero page-hero--short">
   <div class="page-hero__inner">
-    <h1>Contact Solomon Rise</h1>
-    <p class="page-hero__lead">Tell us how you’d like to get involved, or send a question to the Solomon Rise team.</p>
+    <h1><% if (inquiryForm.title) { %><%= inquiryForm.title %><% } else { %><%- t('inquire.hero.title', "Contact Solomon Rise") %><% } %></h1>
+    <p class="page-hero__lead"><%- t('inquire.hero.lead', "Tell us how you’d like to get involved, or send a question to the Solomon Rise team.") %></p>
   </div>
 </section>
 
-<section class="wrap wrap--form">
+<section class="wrap wrap--form inquiry-form-width--<%= inquiryForm.width %>">
   <%- include('../partials/inquiry-form') %>
 </section>

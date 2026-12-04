@@ -252,7 +252,7 @@ test("a thrown error shows the 500 page with no stack trace or message in produc
 test("an oversized form body is rejected with 413", async () => {
   const a = request.agent(ctx.app);
   const { token } = await openForm(a);
-  const res = await a.post("/inquire").type("form").send({ _csrf: token, message: "x".repeat(40 * 1024) });
+  const res = await a.post("/inquire").type("form").send({ _csrf: token, message: "x".repeat(100 * 1024) });
   assert.equal(res.status, 413);
 });
 

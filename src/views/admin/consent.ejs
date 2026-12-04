@@ -12,9 +12,11 @@
   <% if (error) { %><div class="alert" role="alert"><p><%= error %></p></div><% } %>
   <% if (notice) { %><div class="notice" role="status"><p><%= notice %></p></div><% } %>
 
-  <form class="inline-form staff-filter" method="get" action="/admin/consent">
-    <label for="q-consent">Search person</label>
-    <input id="q-consent" name="q" type="text" value="<%= query %>" placeholder="First or last name">
+  <form class="staff-filter" method="get" action="/admin/consent">
+    <div class="field">
+      <label for="q-consent">Search person</label>
+      <input id="q-consent" name="q" type="search" value="<%= query %>" placeholder="First or last name">
+    </div>
     <button class="btn btn--small" type="submit">Search</button>
   </form>
 

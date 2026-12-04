@@ -3,6 +3,8 @@ body.se-editing { padding-bottom: 7rem; }
 .se-block { outline: 2px dashed rgba(232, 140, 48, .85); outline-offset: 2px; border-radius: 2px; cursor: text; transition: background-color .15s; }
 .se-block:hover { background-color: rgba(255, 214, 153, .25); }
 .se-block:focus { outline: 3px solid #e88c30; background-color: rgba(255, 255, 255, .12); }
+.se-block--new { display: block; min-height: 1.6em; }
+.se-block--new:empty::before { content: "Type your text"; color: #536975; }
 .se-block.se-changed { outline-color: #2f9e44; outline-style: solid; }
 .se-bar, .se-preview-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9999; background: #082e47; color: #fff; box-shadow: 0 -4px 18px rgba(0,0,0,.25); font-size: 1rem; }
 .se-bar__inner, .se-preview-bar__inner { max-width: 72rem; margin: 0 auto; padding: .75rem 1rem; display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; }

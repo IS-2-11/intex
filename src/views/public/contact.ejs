@@ -7,19 +7,19 @@
   (public/js/home-effects.js), like the other public pages.
 -%>
 <section class="page-hero page-hero--shore page-hero--compact contact-hero">
-  <%- include('../partials/shore-photo') %>
+  <%- include('../partials/shore-photo', { photoKey: 'contact.hero' }) %>
   <div class="page-hero__inner">
-    <h1>Contact Solomon Rise</h1>
-    <p class="page-hero__lead">Get in touch with Solomon Rise &amp; Care Association in Honiara, Solomon Islands.</p>
+    <h1><%- t('contact.hero.title', "Contact Solomon Rise") %></h1>
+    <p class="page-hero__lead"><%- t('contact.hero.lead', "Get in touch with Solomon Rise & Care Association in Honiara, Solomon Islands.") %></p>
   </div>
   <%- include('../partials/hero-edge') %>
 </section>
 
-<section class="wrap wrap--form contact-inquiry" aria-labelledby="inquiry-heading">
+<section class="wrap wrap--form inquiry-form-width--<%= inquiryForm.width %> contact-inquiry" aria-labelledby="inquiry-heading">
   <div class="section-intro">
-    <p class="eyebrow eyebrow--dark">Send us an inquiry</p>
-    <h2 id="inquiry-heading">How can we help?</h2>
-    <p>Questions about giving, university partnerships, business support or volunteering? Send us a note and our team will follow up within 5 business days.</p>
+    <p class="eyebrow eyebrow--dark"><%- t('contact.inquiry.eyebrow', "Send us an inquiry") %></p>
+    <h2 id="inquiry-heading"><%- t('contact.inquiry.title', "How can we help?") %></h2>
+    <p><%- t('contact.inquiry.lead', "Questions about giving, university partnerships, business support or volunteering? Send us a note and our team will follow up within 5 business days.") %></p>
   </div>
   <% if (form) { %>
     <%- include('../partials/inquiry-form', { ...form, formClass: 'form contact-form' }) %>
@@ -31,8 +31,8 @@
 <section class="contact-people" aria-labelledby="contacts-heading">
   <div class="wrap">
     <div class="section-intro" data-reveal>
-      <p class="eyebrow eyebrow--dark">Talk to a person</p>
-      <h2 id="contacts-heading">Named contacts</h2>
+      <p class="eyebrow eyebrow--dark"><%- t('contact.people.eyebrow', "Talk to a person") %></p>
+      <h2 id="contacts-heading"><%- t('contact.people.title', "Named contacts") %></h2>
     </div>
     <% if (contacts.length) { %>
       <ul class="contact-list">
@@ -53,13 +53,13 @@
         <% }) %>
       </ul>
     <% } else { %>
-      <p data-reveal>Named contact details are pending confirmation. In the meantime, our general inbox and the inquiry form above can help you reach the right person.</p>
+      <p data-reveal><%- t('contact.people.empty', "Named contact details are pending confirmation. In the meantime, our general inbox and the inquiry form above can help you reach the right person.") %></p>
     <% } %>
   </div>
 </section>
 
 <section class="wrap contact-general" aria-labelledby="general-heading" data-reveal>
-  <p class="eyebrow eyebrow--dark">Email us</p>
-  <h2 id="general-heading">General inquiries</h2>
-  <p>Email <a href="mailto:solomonriseandcare@gmail.com">solomonriseandcare@gmail.com</a>. Prefer a full page form? <a href="/inquire?type=other&amp;from=/contact">Open the inquiry form</a>.</p>
+  <p class="eyebrow eyebrow--dark"><%- t('contact.general.eyebrow', "Email us") %></p>
+  <h2 id="general-heading"><%- t('contact.general.title', "General inquiries") %></h2>
+  <p><%- t('contact.general.body', "Email [solomonriseandcare@gmail.com](mailto:solomonriseandcare@gmail.com). Prefer a full page form? [Open the inquiry form](/inquire?type=other&from=/contact).") %></p>
 </section>

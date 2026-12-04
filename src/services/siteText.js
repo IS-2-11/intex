@@ -15,13 +15,14 @@
 "use strict";
 
 const { audit } = require("./audit");
+const { isFormKey } = require("./inquiryForm");
 
 const GROUPS = {
   home: { label: "Home page", path: "/" },
   about: { label: "About page", path: "/about" },
   "get-involved": { label: "Get involved page", path: "/get-involved" },
   contact: { label: "Contact page", path: "/contact" },
-  businesses: { label: "Our businesses pages", path: "/businesses" },
+  businesses: { label: "Our businesses listing and profile layout", path: "/businesses" },
   impact: { label: "Impact map page", path: "/impact" },
   stories: { label: "Stories pages (education, basic needs, jobs)", path: "/stories/education" },
   "financial-reports": { label: "Yearly financial reports page", path: "/financial-reports" },
@@ -37,7 +38,7 @@ function groupForPath(path) {
   const p = String(path || "/");
   if (p === "/") return "home";
   const first = p.split("/")[1];
-  if (first === "get-involved") return "get-involved";
+  if (first === "accountability") return "financial-reports";
   return Object.hasOwn(GROUPS, first) && first !== "home" && first !== "footer" ? first : null;
 }
 
@@ -92,7 +93,8 @@ function cleanBlocks(input) {
     } else {
       const text = String(value ?? "").replace(/\r\n?/g, "\n").replace(/ /g, " ").trim();
       if (!text) return { error: "A text spot can't be empty. Undo the change or type some text." };
-      if (text.length > MAX_TEXT) return { error: `Each text spot can hold up to ${MAX_TEXT} characters.` };
+      const maxLength = isFormKey(key) ? 12000 : MAX_TEXT;
+      if (text.length > maxLength) return { error: `Each text spot can hold up to ${maxLength} characters.` };
       out[key] = text;
     }
   }
@@ -140,9 +142,10 @@ function createSiteText({ db }) {
   async function lockOrCreate(trx, actorId, group) {
     let page = await trx("page").where({ slug: SLUG(group) }).forUpdate().first();
     if (!page) {
-      [page] = await trx("page").insert({
+      await trx("page").insert({
         slug: SLUG(group), title: GROUPS[group].label, body: "{}", status: "draft", updated_by_user_id: actorId,
-      }).returning("*");
+      }).onConflict("slug").ignore();
+      page = await trx("page").where({ slug: SLUG(group) }).forUpdate().first();
     }
     return page;
   }
@@ -167,7 +170,7 @@ function createSiteText({ db }) {
   // "editing", so nobody approves text that changed after it was submitted.
   // originals: the text each changed spot showed before (sent by the editor), so reviewers see
   // "before" even for built-in text that was never stored.
-  async function saveChanges(actorId, changes, originals = {}) {
+  async function saveChanges(actorId, changes, originals = {}, expected = {}) {
     const c = cleanBlocks(changes);
     if (c.error) return { ok: false, error: c.error };
     const byGroup = {};
@@ -179,7 +182,11 @@ function createSiteText({ db }) {
         const page = await lockOrCreate(trx, actorId, group);
         const live = page.status === "published" ? parseJson(page.body, {}) : {};
         const draft = await newestDraft(trx, page.page_id);
-        const merged = { ...live, ...(draft ? draft.blocks : {}), ...blocks };
+        const current = { ...live, ...(draft ? draft.blocks : {}) };
+        if (Object.keys(blocks).some((key) => Object.hasOwn(expected, key) && current[key] !== expected[key])) {
+          return { ok: false, error: "Another administrator changed this draft. Check the latest version and try again." };
+        }
+        const merged = { ...current, ...blocks };
         const before = { ...(draft ? draft.originals : {}) };
         for (const k of Object.keys(blocks)) {
           const o = originals && typeof originals[k] === "string" ? originals[k].slice(0, MAX_TEXT) : null;

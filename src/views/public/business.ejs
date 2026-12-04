@@ -13,6 +13,8 @@
   const pr = business.progress;
   const statusLabel = { planned: 'Planned', active: 'Active', completed: 'Completed' }[business.program_status] || null;
   const history = business.reports.slice(0, 6);
+  const listQuery = siteEditMode === 'edit' && siteEditGroup === 'businesses' ? '?edit=businesses'
+    : siteEditMode === 'preview' ? '?preview=1' : '';
 %>
 <section class="page-hero business-hero">
   <div class="page-hero__inner business-hero__inner">
@@ -27,27 +29,27 @@
 </section>
 
 <section class="wrap wrap--narrow business-profile" aria-labelledby="business-about-heading">
-  <h2 id="business-about-heading">What it does</h2>
+  <h2 id="business-about-heading"><%- t('businesses.profile.about', "What it does") %></h2>
   <% business.paragraphs.forEach((para) => { %><p><%= para %></p><% }) %>
   <% if (business.products.length) { %>
-    <h3>What it sells</h3>
+    <h3><%- t('businesses.profile.products', "What it sells") %></h3>
     <ul class="business-products">
       <% business.products.forEach((item) => { %><li><%= item %></li><% }) %>
     </ul>
   <% } %>
 
-  <h2>How it is doing</h2>
+  <h2><%- t('businesses.profile.results', "How it is doing") %></h2>
   <% if (pr.reportCount) { %>
     <dl class="business-stats business-stats--wide">
-      <div><dt>People employed</dt><dd><%= pr.employees != null ? fmtNum(pr.employees) : '-' %></dd></div>
-      <div><dt>Hours worked a month</dt><dd><%= pr.hoursWorked != null ? fmtNum(pr.hoursWorked) : '-' %></dd></div>
-      <div><dt>Monthly revenue</dt><dd><%= money(pr.monthlyRevenue) %></dd></div>
-      <div><dt>Monthly costs</dt><dd><%= money(pr.monthlyCosts) %></dd></div>
+      <div><dt><%- t('businesses.profile.employees', "People employed") %></dt><dd><%= pr.employees != null ? fmtNum(pr.employees) : '-' %></dd></div>
+      <div><dt><%- t('businesses.profile.hours', "Hours worked a month") %></dt><dd><%= pr.hoursWorked != null ? fmtNum(pr.hoursWorked) : '-' %></dd></div>
+      <div><dt><%- t('businesses.profile.revenue', "Monthly revenue") %></dt><dd><%= money(pr.monthlyRevenue) %></dd></div>
+      <div><dt><%- t('businesses.profile.costs', "Monthly costs") %></dt><dd><%= money(pr.monthlyCosts) %></dd></div>
     </dl>
     <%- include('../partials/business-progress', { pr }) %>
     <p class="business-card__asof">As of the <%= fmtMonth(pr.asOf) %> report, reviewed and approved by our staff.</p>
 
-    <h3 id="business-history-heading">Recent monthly reports</h3>
+    <h3 id="business-history-heading"><%- t('businesses.profile.reports', "Recent monthly reports") %></h3>
     <div class="table-wrap" role="region" aria-labelledby="business-history-heading" tabindex="0">
       <table class="business-history">
         <thead>
@@ -67,8 +69,8 @@
       </table>
     </div>
   <% } else { %>
-    <p class="story-empty">This business has no reviewed monthly report yet. Figures appear here after staff approve one.</p>
+    <p class="story-empty"><%- t('businesses.profile.empty', "This business has no reviewed monthly report yet. Figures appear here after staff approve one.") %></p>
   <% } %>
 
-  <p class="business-cta"><a href="/businesses">All businesses</a> · <a href="/impact">Impact map</a> · <a href="/inquire?type=business&amp;from=/businesses/<%= business.slug %>">Partner with this kind of business</a></p>
+  <p class="business-cta"><a href="/businesses<%= listQuery %>"<% if (listQuery) { %> data-se-navigation<% } %>>All businesses</a> · <a href="/impact">Impact map</a> · <a href="/inquire?type=business&amp;from=/businesses/<%= business.slug %>">Partner with this kind of business</a></p>
 </section>

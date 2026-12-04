@@ -1,0 +1,30 @@
+<%# The request ID ties each decision to the version the reviewer saw. The server also enforces the two-admin rule. %>
+<section aria-labelledby="business-deletion-heading">
+  <h2 id="business-deletion-heading">Business page deletion requests</h2>
+  <div class="table-wrap" role="region" aria-labelledby="business-deletion-heading" tabindex="0">
+    <table class="table">
+      <thead><tr><th scope="col">Business</th><th scope="col">Requested by</th><th scope="col">Reason</th><th scope="col">Decision</th></tr></thead>
+      <tbody>
+        <% deletionRequests.forEach((request) => { %>
+          <tr>
+            <th scope="row"><a href="<%= recordPath %>?edit=<%= request.program_id %>"><%= request.program_name %></a><span class="table-meta"><%= request.is_published ? 'Live page' : 'Draft page' %></span></th>
+            <td><%= request.first_name %> <%= request.last_name %></td>
+            <td><%= request.details.note || 'No reason given' %></td>
+            <td>
+              <% if (Number(request.user_id) === Number(actorId)) { %>
+                <p class="table-meta">Waiting for another administrator</p>
+              <% } else { %>
+                <form class="inline-form user-actions" method="post" action="<%= recordPath %>/<%= request.program_id %>/approve-deletion">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+                  <input type="hidden" name="request_id" value="<%= request.audit_id %>">
+                  <% if (canPublish) { %><button class="btn btn--small btn--danger" type="submit">Approve deletion</button><% } %>
+                  <button class="btn btn--small btn--outline" type="submit" formaction="<%= recordPath %>/<%= request.program_id %>/decline-deletion">Decline</button>
+                </form>
+              <% } %>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>

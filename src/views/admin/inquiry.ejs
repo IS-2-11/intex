@@ -49,6 +49,15 @@
           <% if (inquiry.university_program) { %><span class="crm-tag">Program: <%= inquiry.university_program %></span><% } %>
         </div>
         <blockquote class="inquiry-message"><%= inquiry.message %></blockquote>
+        <% if (inquiry.custom_answers?.length) { %>
+          <h3>Additional answers</h3>
+          <dl>
+            <% inquiry.custom_answers.forEach((q) => { %>
+              <dt><strong><%= q.label %></strong></dt>
+              <dd class="inquiry-message"><%= q.answer %></dd>
+            <% }) %>
+          </dl>
+        <% } %>
       </section>
 
       <%# 2. Compact 1-line AI triage suggestion bar (suggestion only; staff decide) -%>
