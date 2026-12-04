@@ -34,7 +34,14 @@ const PROMPTS = {
   university_program: "University program or department",
   message: "Message",
 };
-const TYPES = { text: "Short text", textarea: "Long text", yes_no: "Yes or no" };
+// "choice" (added 12-04) lets staff list their own answers, shown as a drop-down. Options are stored
+// with the question, so the public form and the server-side check always use the same list.
+const TYPES = { text: "Short text", textarea: "Long text", yes_no: "Yes or no", choice: "Choice (pick one)" };
+const MAX_OPTIONS = 10;
+const OPTION_LIMIT = 80;
+// Staff type one option per line. Blank lines and repeats are dropped; a choice needs at least two.
+const readOptions = (value) => [...new Set([].concat(value ?? []).join("\n").split(/\r?\n/)
+  .map((line) => String(line).trim().slice(0, OPTION_LIMIT)).filter(Boolean))].slice(0, MAX_OPTIONS);
 const FIELD_WIDTHS = { full: "Full row", half: "Half row", third: "One third", "two-thirds": "Two thirds" };
 const FORM_WIDTHS = { compact: "Compact", standard: "Standard", wide: "Wide" };
 const TEXT_HEIGHTS = { compact: "Compact", standard: "Standard", tall: "Tall" };
@@ -62,9 +69,12 @@ function readInquiryForm(value) {
   const questions = Array.isArray(saved?.questions) ? saved.questions.filter((q) => {
     if (!q || typeof q.id !== "string" || !/^[0-9a-f]{12}$/.test(q.id) || !Object.hasOwn(TYPES, q.type) ||
         typeof q.label !== "string" || !q.label.trim() || ids.has(q.id)) return false;
+    // A choice question without two usable options could never be answered, so it is skipped.
+    if (q.type === "choice" && readOptions(Array.isArray(q.options) ? q.options : []).length < 2) return false;
     ids.add(q.id);
     return true;
-  }).slice(0, MAX_QUESTIONS).map((q) => ({ id: q.id, type: q.type, label: q.label.trim().slice(0, LABEL_LIMIT), required: q.required === true })) : [];
+  }).slice(0, MAX_QUESTIONS).map((q) => ({ id: q.id, type: q.type, label: q.label.trim().slice(0, LABEL_LIMIT), required: q.required === true,
+    ...(q.type === "choice" ? { options: readOptions(q.options) } : {}) })) : [];
   const title = typeof saved?.title === "string" ? saved.title.trim().slice(0, LABEL_LIMIT) : "";
   const form = { title, labels, hidden, questions };
   if (saved?.layout) form.layout = normalizeLayout(form, saved.layout);
@@ -160,6 +170,8 @@ function readCustomAnswers(form, body) {
     values[name] = value;
     if (!value && q.required) errors[name] = "Please answer this question.";
     else if (value && q.type === "yes_no" && value !== "Yes" && value !== "No") errors[name] = "Please choose Yes or No.";
+    // Only the listed options are accepted, so a forged post cannot store free text in a choice answer.
+    else if (value && q.type === "choice" && !q.options.includes(value)) errors[name] = "Please choose one of the options.";
     else if (value.length > answerLimit(q.type)) errors[name] = `Please use ${answerLimit(q.type)} characters or fewer.`;
     else if (value) answers.push({ questionId: q.id, label: q.label, answer: value });
   }
@@ -194,7 +206,7 @@ function describeInquiryForm(value) {
     ...(form.title ? [`Form title: ${form.title}`] : []),
     ...form.hidden.map((key) => `Hidden: ${OPTIONAL[key]}`),
     ...Object.entries(form.labels).map(([key, label]) => `${PROMPTS[key]} → ${label}`),
-    ...form.questions.map((q) => `${q.label} (${TYPES[q.type]}, ${q.required ? "required" : "optional"})`),
+    ...form.questions.map((q) => `${q.label} (${TYPES[q.type]}${q.options ? ": " + q.options.join(" / ") : ""}, ${q.required ? "required" : "optional"})`),
     ...(form.layout ? [
       `Form width: ${FORM_WIDTHS[form.layout.width]}`,
       ...inquiryWidgets(form).filter((widget) => !widget.hidden)
@@ -203,7 +215,7 @@ function describeInquiryForm(value) {
   ];
 }
 
-module.exports = { FORM_KEY, MAX_QUESTIONS, LABEL_LIMIT, OPTIONAL, PROMPTS, TYPES, questionName, answerLimit,
+module.exports = { FORM_KEY, MAX_QUESTIONS, LABEL_LIMIT, MAX_OPTIONS, OPTION_LIMIT, readOptions, OPTIONAL, PROMPTS, TYPES, questionName, answerLimit,
   readInquiryForm, liveInquiryForm, readCustomAnswers, describeInquiryForm, inquiryFormView,
   newFormSlug, formKey, formPath, slugFromPath, isFormKey, listInquiryForms,
   FIELD_WIDTHS, FORM_WIDTHS, TEXT_HEIGHTS, inquiryWidgets, updateInquiryLayout };

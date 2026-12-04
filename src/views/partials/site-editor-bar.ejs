@@ -4,7 +4,7 @@
   <div class="se-bar" id="se-bar" role="region" aria-label="Page editor">
     <div class="se-bar__inner">
       <p class="se-bar__title">Editing: <%= siteEditGroupLabel %></p>
-      <p class="se-bar__hint">Click any outlined text to change it. Changes stay a draft until another admin approves them.</p>
+      <p class="se-bar__hint">Click any outlined text to change it. Changes stay a draft until <%= siteSecondAdmin() ? 'another admin approves them' : 'they are approved and published' %>.</p>
       <div class="se-bar__tools">
         <button type="button" data-se-cmd="bold"><strong>B</strong> Bold</button>
         <button type="button" data-se-cmd="link">Link</button>

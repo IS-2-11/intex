@@ -143,6 +143,31 @@
     </details>
   <% } %>
 
+  <%# Photo for this story or business (public/js/record-photo.js, POST /admin/record-photos/...).
+      It is outside the record form on purpose: the photo is saved by its own upload, not by Save draft,
+      and it shows on the public page at once, so only roles with publish permission see this box. %>
+  <% if (typeof recordPhoto !== 'undefined' && recordPhoto && canWrite && canPublish) { const cp = recordPhoto.current; %>
+    <section class="card form record-photo" aria-labelledby="record-photo-heading"
+      data-record-photo data-url="/admin/record-photos/<%= recordPhoto.kind %>/<%= recordPhoto.id %>" data-csrf="<%= csrfToken() %>">
+      <h2 id="record-photo-heading"><%= recordPhoto.kind === 'story' ? 'Story photo' : 'Business photo' %></h2>
+      <p class="table-meta">Shown on the public <%= recordPhoto.kind === 'story' ? 'stories page' : 'business profile and its card on Our businesses' %> as soon as it is uploaded (once the <%= recordPhoto.kind %> itself is published).</p>
+      <% if (recordPhoto.kind === 'story') { %><p class="record-photo__note"><strong>Only upload photos of people who have an active consent record.</strong></p><% } %>
+      <figure class="record-photo__preview"<%- cp ? '' : ' hidden' %>>
+        <img<% if (cp) { %> src="<%= cp.url %>"<% } %> alt="<%= cp ? cp.alt : '' %>" width="<%= cp?.width || 320 %>" height="<%= cp?.height || 213 %>" decoding="async">
+        <figcaption class="table-meta">Alt text: <span class="record-photo__alt"><%= cp ? cp.alt : '' %></span></figcaption>
+      </figure>
+      <label for="record-photo-alt">Short description of the photo (alt text, required)</label>
+      <input id="record-photo-alt" type="text" maxlength="200" placeholder="e.g. Students reading outside their classroom" value="<%= cp ? cp.alt : '' %>">
+      <label for="record-photo-file"><%= cp ? 'Replace the photo' : 'Choose a photo' %> (JPG, PNG, WebP or HEIC if your browser opens it)</label>
+      <input id="record-photo-file" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif">
+      <p class="table-meta record-photo__status" role="status" aria-live="polite">The photo is resized in your browser before it is sent.</p>
+      <div class="form-actions">
+        <button class="btn btn--outline btn--small record-photo__remove" type="button"<%- cp ? '' : ' hidden' %>>Remove photo</button>
+      </div>
+    </section>
+    <script src="/js/record-photo.js?v=1" defer></script>
+  <% } %>
+
   <% if (versioned && editView) { %>
     <% if (businessOnly && !pendingDeletion) { %>
       <form class="card form" method="post" action="<%= recordPath %>/<%= editRow[def.pk] %>/request-deletion">
@@ -151,7 +176,7 @@
           <label for="business-deletion-reason">Reason for deletion (optional)</label>
           <textarea id="business-deletion-reason" name="reason" rows="2" maxlength="500"></textarea>
         </div>
-        <p class="table-meta">Another administrator must approve. Deleting the page keeps the program record and its reports.</p>
+        <p class="table-meta"><%= siteSecondAdmin() ? 'Another administrator must approve. ' : 'An administrator approves it under Business page deletion requests. ' %>Deleting the page keeps the program record and its reports.</p>
         <div><button class="btn btn--outline" type="submit">Request business page deletion</button></div>
       </form>
     <% } else if (!businessOnly && editRow.program_type === 'business' && canWrite && canPublish) { %>

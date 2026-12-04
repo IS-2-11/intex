@@ -27,7 +27,8 @@ const DEFAULT_PAGES = [
 ];
 
 // site-* rows belong to the on-page Site editor (src/services/siteText.js); this screen never touches them.
-const SLUG_RE = /^(?!site-)[a-z0-9][a-z0-9-]{0,78}[a-z0-9]?$/;
+// "record-photos" is also reserved: it holds the story/business photo list (services/recordPhotos.js).
+const SLUG_RE = /^(?!site-|record-photos$)[a-z0-9][a-z0-9-]{0,78}[a-z0-9]?$/;
 
 // The three plain-language status lines staff see (kept in one place so list and edit screen agree).
 const STATUS = {
@@ -112,7 +113,7 @@ function createContentService({ db }) {
     const defaults = DEFAULT_PAGES.map((d) => (bySlug.has(d.slug)
       ? { ...withStatus(bySlug.get(d.slug)), label: d.label }
       : { slug: d.slug, title: d.title, body: d.body, label: d.label, statusLine: STATUS.notSetUp }));
-    const extras = rows.filter((r) => !DEFAULT_PAGES.some((d) => d.slug === r.slug) && !r.slug.startsWith("site-")).map(withStatus);
+    const extras = rows.filter((r) => !DEFAULT_PAGES.some((d) => d.slug === r.slug) && !r.slug.startsWith("site-") && r.slug !== "record-photos").map(withStatus); // record-photos: story/business photo list (services/recordPhotos.js), not a page
     return [...defaults, ...extras];
   }
 

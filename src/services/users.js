@@ -1,5 +1,5 @@
 // Staff accounts: lookups and the admin operations (create, change role, deactivate, reset MFA,
-// set password). Every change that matters also writes an audit row in the same transaction.
+// set password, set password from an invite link). Every change that matters also writes an audit row in the same transaction.
 //
 // Last-admin rule: the system must never be left with NO active admin (nobody could then manage
 // users or reset MFA). MIN_ACTIVE_ADMINS is 1 as a hard stop; the admin page shows a warning
@@ -27,10 +27,26 @@ function createUsers({ db, passwords }) {
   const findByEmail = (email) => baseSelect(db).select("u.password_hash", "u.mfa_secret").whereRaw("lower(u.email) = ?", [normalizeEmail(email)]).first();
   const findById = (id) => baseSelect(db).select("u.password_hash", "u.mfa_secret").where("u.user_id", id).first();
   const listRoles = () => db("role").select("role_id", "role_name").orderBy("role_id");
-  const list = () => baseSelect(db).orderBy([{ column: "u.is_active", order: "desc" }, { column: "u.last_name" }, { column: "u.first_name" }]);
+  // Staff users list with optional search/filters (GET /admin/users?q=&role=&status=).
+  // q matches first name, last name, "first last" or email, case-insensitive (ILIKE). % and _ in
+  // what the user typed are escaped so they match literally, and every value is a bound parameter.
+  const list = ({ q = "", role = "", status = "" } = {}) => {
+    const query = baseSelect(db).orderBy([{ column: "u.is_active", order: "desc" }, { column: "u.last_name" }, { column: "u.first_name" }]);
+    if (q) {
+      const pattern = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+      query.where((w) => w.where("u.email", "ilike", pattern).orWhere("u.first_name", "ilike", pattern).orWhere("u.last_name", "ilike", pattern)
+        .orWhereRaw("(u.first_name || ' ' || u.last_name) ILIKE ?", [pattern]));
+    }
+    if (role) query.where("r.role_name", role);
+    if (status === "active") query.where("u.is_active", true);
+    if (status === "inactive") query.where("u.is_active", false);
+    return query;
+  };
   const countActiveAdmins = (q = db) => q("staff_user as u").join("role as r", "r.role_id", "u.role_id").where({ "r.role_name": "admin", "u.is_active": true }).count({ n: "*" }).first().then((r) => Number(r.n));
 
-  // Random temporary password (shown once to the admin): 18 chars, no look-alike characters.
+  // Random password: 18 chars, no look-alike characters. For a NEW user it is never shown to anyone;
+  // it only fills password_hash until they choose their own password from the invite link.
+  // "New temporary password" (resetPassword) still shows one to the admin.
   const tempPassword = () => {
     const chars = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     return Array.from(crypto.randomBytes(18), (b) => chars[b % chars.length]).join("");
@@ -80,7 +96,7 @@ function createUsers({ db, passwords }) {
         await audit(trx, { userId: actorId, action: "create", recordId: row.user_id, details: { event: "user_created", role: role.role_name } });
         return row.user_id;
       });
-      return { userId: id, tempPassword: password };
+      return { userId: id }; // the random password is deliberately not returned: the user gets an invite link
     },
 
     async changeRole(actorId, targetId, roleId) {
@@ -128,6 +144,21 @@ function createUsers({ db, passwords }) {
       if (!n) throw new RuleError("User not found.");
       await revokeSessions(targetId);
       return password;
+    },
+
+    // Sets the password from a one-time invite link (src/services/inviteLinks.js). The UPDATE only
+    // matches while password_hash is still the one the link was signed over, so if two requests
+    // race with the same link only the first one wins (single use even under concurrency).
+    // Returns false if the link was already used or the account is no longer active.
+    async setPasswordFromInvite(userId, oldHash, newPassword) {
+      const hash = await passwords.hash(newPassword);
+      const n = await db.transaction(async (trx) => {
+        const count = await trx("staff_user").where({ user_id: userId, password_hash: oldHash, is_active: true }).update({ password_hash: hash });
+        if (count) await audit(trx, { userId, action: "update", recordId: userId, details: { event: "password_set_from_invite" } });
+        return count;
+      });
+      if (n) await revokeSessions(userId);
+      return n > 0;
     },
 
     async changeOwnPassword(userId, newPassword, keepSid = null) {

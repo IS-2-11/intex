@@ -76,3 +76,10 @@
 .business-products { display: flex; flex-wrap: wrap; gap: .5rem; padding: 0; list-style: none; }
 .business-products li { padding: .35rem .8rem; border-radius: 999px; background: var(--mist); color: var(--navy); font-weight: 700; font-size: .95rem; }
 .business-cta { margin-top: 2rem; padding-top: 1rem; border-top: 2px solid var(--navy); }
+
+/* Business photo uploaded in Records & lists (src/services/recordPhotos.js). Cards crop to one 3:2 shape so
+   the grid stays even whatever size staff upload; the profile shows the whole photo, never wider than the
+   text column. Width/height attributes on the <img> reserve the space, so nothing jumps while it loads. */
+.business-card__photo { display: block; width: calc(100% + 2.5rem); max-width: none; height: auto; aspect-ratio: 3 / 2; object-fit: cover; margin: -1.25rem -1.25rem .9rem; border-radius: var(--radius) var(--radius) 0 0; }
+.business-photo { margin: 0 0 1.5rem; }
+.business-photo img { display: block; width: 100%; height: auto; max-height: 34rem; object-fit: cover; border-radius: var(--radius); }

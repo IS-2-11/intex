@@ -5,7 +5,7 @@
   instead of showing a zero. "Progress to self-sustaining" = latest monthly revenue compared with
   the business's monthly cost target (its breakeven point), the Jobs pillar's 3-year goal.
 -%>
-<link rel="stylesheet" href="/css/impact.css?v=impact-3">
+<link rel="stylesheet" href="/css/impact.css?v=impact-4">
 <%
   const fmtMonth = (d) => new Date(d).toLocaleDateString('en', { year: 'numeric', month: 'long', timeZone: 'UTC' });
   const fmtNum = (n) => Number(n).toLocaleString('en');
@@ -34,7 +34,11 @@
   <% if (businesses.length) { %>
     <ul class="business-grid">
       <% businesses.forEach((b) => { const pr = b.progress; %>
-        <li class="business-card" data-reveal>
+        <li class="business-card<%= b.photo ? ' business-card--photo' : '' %>" data-reveal>
+          <%# Photo staff uploaded in Records & lists (src/services/recordPhotos.js); no photo keeps the old card. %>
+          <% if (b.photo) { %>
+            <img class="business-card__photo" src="<%= b.photo.url %>" alt="<%= b.photo.alt %>" width="<%= b.photo.width || 640 %>" height="<%= b.photo.height || 427 %>" loading="lazy" decoding="async">
+          <% } %>
           <div class="business-card__head">
             <%- include('../partials/business-logo', { b }) %>
             <div>

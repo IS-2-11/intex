@@ -3,17 +3,19 @@
 <section class="wrap">
   <%- include('../partials/back-link', { href: '/admin/site-editor/inquiry-form', label: 'All forms' }) %>
   <header class="staff-heading">
-    <%# Beta label: Spencer reported open problems on 12-03; the team chose to label it rather than remove it before the freeze. %>
-    <h1>Form editor (beta)</h1>
+    <%# The "(beta)" label from PR #60 was removed 12-03 after add, publish and remove were checked in a real browser. %>
+    <h1>Form editor</h1>
     <p>Editing <strong><%= selected.title %></strong></p>
   </header>
   <% if (error) { %><div class="alert" role="alert"><p><%= error %></p></div><% } %>
   <% if (saved) { %><div class="notice" role="status"><p>Draft saved.</p></div><% } %>
 
-  <p class="notice" role="note"><strong>Beta.</strong> The Form editor is still being tested. Changes stay in a draft until another administrator approves them; the live form does not change until then. After approval, open the public Contact or inquiry form and check it looks right.</p>
-  <p>Form changes and new forms use the Inquiry review queue. A different administrator approves them.</p>
+  <%# 12-04 fix: this copy used to say another administrator must approve every change. Since PR #61 the
+      two-admin rule is off by default, so a lone admin read it as "my question was not added". The text now
+      follows the same switch the approve button uses (siteSecondAdmin) and spells out the publish steps. %>
+  <p class="notice" role="note">Adding, editing or removing a question saves a <strong>draft</strong>. The public form does not change until the draft is published: choose <strong>Review and publish draft</strong>, then <strong>Submit for review</strong>, then <strong>Approve and publish</strong><% if (siteSecondAdmin()) { %> (a different administrator has to approve)<% } %>. After publishing, open the public form to check it.</p>
   <div class="user-actions">
-    <a class="btn" href="/admin/site-editor/inquire">Review and submit draft</a>
+    <a class="btn" href="/admin/site-editor/inquire">Review and publish draft</a>
     <a class="btn btn--outline" href="<%= selected.path %>?preview=1">Preview form</a>
   </div>
 

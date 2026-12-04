@@ -31,7 +31,8 @@
           <article class="story-entry<%= story.photo ? ' story-entry--photo' : '' %>" data-reveal>
             <% if (story.photo) { %>
               <figure class="story-entry__photo">
-                <img src="/photos/<%= story.photo.id %>" alt="<%= story.photo.alt %>" width="640" height="427" loading="lazy" decoding="async">
+                <%# src is a staff-uploaded story photo (/site-images/...) or the approved field-entry photo (/photos/<id>); public.js picks. %>
+                <img src="<%= story.photo.src %>" alt="<%= story.photo.alt %>" width="<%= story.photo.width || 640 %>" height="<%= story.photo.height || 427 %>" loading="lazy" decoding="async">
                 <% if (story.photo.caption) { %><figcaption><%= story.photo.caption %></figcaption><% } %>
               </figure>
             <% } %>

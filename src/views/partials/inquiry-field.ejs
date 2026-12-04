@@ -133,6 +133,12 @@
       <option value="">Choose one</option>
       <% ['Yes', 'No'].forEach((answer) => { %><option<% if (value === answer) { %> selected<% } %>><%= answer %></option><% }) %>
     </select>
+  <% } else if (q.type === 'choice') { %>
+    <%# Staff-defined options from the Form editor; the server only accepts these exact values. %>
+    <select id="f-<%= q.name %>" name="<%= q.name %>"<% if (q.required) { %> required<% } %><% if (error) { %> aria-invalid="true" aria-describedby="e-<%= q.name %>"<% } %>>
+      <option value="">Choose one</option>
+      <% q.options.forEach((answer) => { %><option<% if (value === answer) { %> selected<% } %>><%= answer %></option><% }) %>
+    </select>
   <% } else { %>
     <input id="f-<%= q.name %>" name="<%= q.name %>" type="text" maxlength="<%= q.maxLength %>" value="<%= value %>"<% if (q.required) { %> required<% } %><% if (error) { %> aria-invalid="true" aria-describedby="e-<%= q.name %>"<% } %>>
   <% } %>
