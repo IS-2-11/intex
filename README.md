@@ -138,6 +138,8 @@ two-step sign in already on, and prints each account's MFA key once. Put the ema
 submission (never in the repo). Each TA adds the keys to their own authenticator app, so any number of TAs can
 sign in and nobody is locked out by whoever scanned first. Running it again replaces the password and keys.
 
+What each role can do, and a suggested demo order for the presentation: [docs/roles-and-test-accounts.md](docs/roles-and-test-accounts.md).
+
 ### Sample CRM data
 
 `scripts/crm-sample.js` adds an invented set of CRM records so the inquiry screens have something to show:

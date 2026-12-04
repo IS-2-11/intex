@@ -1,15 +1,31 @@
 <%# Shared table screen. Stories and programs (versioned = true) get the draft / publish / history layout:
     live text and the newest draft are shown side by side, and the form has no Published or Status
     control because "Publish live" is the only way to make them public (decision D-065). Every other
-    table keeps the plain create/update form. %>
+    table keeps the plain create/update form.
+    Adding a new record starts behind one "Add program" / "Add story" / "Add record" button; the
+    form opens when it is clicked (a <details> element, so no script is needed), and starts open
+    when editing a row or when a save came back with an error. %>
 <%
-  const noun = tableName === "story" ? "story" : "program or business";
+  const noun = tableName === "story" ? "story" : "program";
+  const addLabel = versioned ? `Add ${noun}` : 'Add record';
+  const formOpen = Boolean(editRow || formValues || error);
   const fkLabel = (f, v) => ((fkLookups[f.name] || []).find((o) => Number(o[f.valueCol]) === Number(v)) || {})[f.labelCol];
 %>
 <section class="wrap">
   <%- include('../partials/back-link', { href: '/admin/data', label: 'Records and lists' }) %>
   <h1><%= def.label %></h1>
   <% if (tableName === 'document') { %><p><%= def.description %></p><% } %>
+  <% if (tableName === 'story') { %>
+    <section class="story-steps" aria-labelledby="story-steps-heading">
+      <h2 id="story-steps-heading">Post a new story to the website</h2>
+      <ol>
+        <li>Click <strong>Add story</strong>, write the title and text, and pick the program it belongs to.</li>
+        <li>Tick the consent record for every person in the story. <a href="/admin/consent">Record consent first</a> if it is missing.</li>
+        <li>Click <strong>Save draft</strong>. Nothing is public yet, so you can come back and edit it.</li>
+        <li>When it is ready, <%= canPublish ? 'click' : 'an admin or editor clicks' %> <strong>Publish live</strong>. It then shows on that pillar's stories page.</li>
+      </ol>
+    </section>
+  <% } %>
   <% if (error) { %><div class="alert" role="alert"><p><%= error %></p></div><% } %>
   <% if (notice) { %><div class="notice" role="status"><p><%= notice %></p></div><% } %>
 
@@ -32,9 +48,11 @@
   <% } %>
 
   <% if (canWrite) { %>
+    <details class="add-record"<%- formOpen ? ' open' : '' %>>
+    <summary class="btn"><%= addLabel %></summary>
     <form class="card form crm-subform" method="post" action="<%= editRow ? `/admin/data/${tableName}/${editRow[def.pk]}` : `/admin/data/${tableName}` %>">
       <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
-      <h2><%= versioned ? (editRow ? `Edit this ${noun}` : `Add a ${noun}`) : (editRow ? `Edit record #${editRow[def.pk]}` : `Add new ${def.label.toLowerCase()} record`) %></h2>
+      <h2><%= versioned ? (editRow ? `Edit this ${noun}` : `Add ${noun}`) : (editRow ? `Edit record #${editRow[def.pk]}` : `Add new ${def.label.toLowerCase()} record`) %></h2>
       <% def.fields.forEach((f) => {
         const hasSubmitted = formValues && Object.prototype.hasOwnProperty.call(formValues, f.name);
         const cur = formValues ? (hasSubmitted ? formValues[f.name] : '') : (editRow ? editRow[f.name] : '');
@@ -89,10 +107,11 @@
         <% } else { %>
           <button class="btn" type="submit"><%= editRow ? 'Save changes' : 'Create record' %></button>
         <% } %>
-        <% if (editRow) { %><a class="btn btn--outline" href="/admin/data/<%= tableName %>">Cancel edit</a><% } %>
+        <a class="btn btn--outline" href="/admin/data/<%= tableName %>"><%= editRow ? 'Cancel edit' : 'Cancel' %></a>
       </div>
       <% if (versioned) { %><p class="table-meta">Save draft keeps your changes private. Publish live puts them on the public website.</p><% } %>
     </form>
+    </details>
   <% } %>
 
   <% if (versioned && editView) { %>

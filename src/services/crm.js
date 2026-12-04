@@ -28,7 +28,7 @@ function createCrm({ db, now = () => Date.now() }) {
 
   // Builds the shared Knex query behind both the inquiry list and the CSV export, applying each filter
   // only when it is a valid number (or a known keyword like "spam" / "unassigned").
-  function buildInquiryQuery({ status = "", type = "", pillar = "", owner = "", overdue = false }) {
+  function buildInquiryQuery({ status = "", type = "", pillar = "", owner = "", overdue = false, awaiting = false }) {
     const q = db("inquiry as i")
       .join("contact as c", "c.contact_id", "i.contact_id")
       .join("inquiry_type as it", "it.inquiry_type_id", "i.inquiry_type_id")
@@ -51,13 +51,13 @@ function createCrm({ db, now = () => Date.now() }) {
     if (owner === "unassigned") q.whereNull("c.owner_user_id");
     else if (/^\d+$/.test(owner)) q.where("c.owner_user_id", Number(owner));
 
-    if (overdue) q.where("i.is_spam", false).whereNull("i.first_response_at");
+    if (overdue || awaiting) q.where("i.is_spam", false).whereNull("i.first_response_at");
     return q;
   }
 
   // One page (25 rows) of inquiries plus the total count for the pager.
-  async function listInquiries({ status = "", type = "", pillar = "", owner = "", overdue = false, page = 1 } = {}) {
-    const q = buildInquiryQuery({ status, type, pillar, owner, overdue });
+  async function listInquiries({ status = "", type = "", pillar = "", owner = "", overdue = false, awaiting = false, page = 1 } = {}) {
+    const q = buildInquiryQuery({ status, type, pillar, owner, overdue, awaiting });
     const cols = [
       "i.inquiry_id", "i.submitted_at", "i.is_spam", "i.first_response_at",
       "it.type_name", "c.first_name", "c.last_name", "o.org_name", "s.status_name",
@@ -87,8 +87,8 @@ function createCrm({ db, now = () => Date.now() }) {
   }
 
   // Every matching inquiry (no paging) for the admin CSV export.
-  async function listExportRows({ status = "", type = "", pillar = "", owner = "", overdue = false } = {}) {
-    const q = buildInquiryQuery({ status, type, pillar, owner, overdue });
+  async function listExportRows({ status = "", type = "", pillar = "", owner = "", overdue = false, awaiting = false } = {}) {
+    const q = buildInquiryQuery({ status, type, pillar, owner, overdue, awaiting });
     const rows = await q
       .leftJoin("country as co", "co.country_id", "c.country_id")
       .leftJoin("giving_range as g", "g.giving_range_id", "i.giving_range_id")

@@ -109,4 +109,74 @@ async function getStaffDashboard(db, now = new Date()) {
   };
 }
 
-module.exports = { getPublicMetrics, getStaffDashboard };
+// Drill-down pages behind the "People served" and "Employees reported" cards
+// (GET /admin/reports/:metric). Same rule as the cards: APPROVED field reports only, so the
+// totals here always add up to the number on the card.
+const DRILLDOWN_METRICS = {
+  "people-served": {
+    metricName: "people_served",
+    label: "People served",
+    explanation: "The number of people reached, added up from every approved field report that recorded a \"people served\" figure. Pending reports and reports sent back for changes are not counted until they are approved.",
+  },
+  employees: {
+    metricName: "employees",
+    label: "Employees reported",
+    explanation: "The number of employees reported by SR&C's social businesses, added up from approved \"Business metrics\" field reports.",
+  },
+};
+
+async function getMetricBreakdown(db, slug, { recentLimit = 25 } = {}) {
+  const def = DRILLDOWN_METRICS[slug];
+  if (!def) return null;
+  const approved = () => db("entry_metric as em")
+    .join("metric_type as mt", "mt.metric_type_id", "em.metric_type_id")
+    .join("field_entry as fe", "fe.entry_id", "em.entry_id")
+    .join("review_status as rs", "rs.review_status_id", "fe.review_status_id")
+    .join("program as p", "p.program_id", "fe.program_id")
+    .join("pillar as pl", "pl.pillar_id", "p.pillar_id")
+    .whereRaw("lower(rs.status_name) = 'approved'")
+    .where("mt.metric_name", def.metricName);
+
+  const [byProgram, recent] = await Promise.all([
+    approved()
+      .groupBy("p.program_id", "p.program_name", "pl.pillar_id", "pl.pillar_name")
+      .orderByRaw("SUM(em.metric_value) DESC, p.program_name ASC")
+      .select(
+        "p.program_id",
+        "p.program_name",
+        "pl.pillar_id",
+        "pl.pillar_name",
+        db.raw("COUNT(DISTINCT fe.entry_id)::int AS reports"),
+        db.raw("COALESCE(SUM(em.metric_value), 0)::numeric AS total")
+      ),
+    approved()
+      .orderBy([{ column: "fe.entry_date", order: "desc" }, { column: "fe.entry_id", order: "desc" }])
+      .limit(recentLimit)
+      .select(
+        "fe.entry_id",
+        db.raw("to_char(fe.entry_date, 'YYYY-MM-DD') AS entry_date"),
+        "p.program_name",
+        "pl.pillar_name",
+        db.raw("em.metric_value::numeric AS value")
+      ),
+  ]);
+
+  const programs = byProgram.map((r) => ({
+    programId: r.program_id,
+    programName: r.program_name,
+    pillarId: r.pillar_id,
+    pillarName: r.pillar_name,
+    reports: Number(r.reports || 0),
+    total: Number(r.total || 0),
+  }));
+  return {
+    slug,
+    label: def.label,
+    explanation: def.explanation,
+    total: programs.reduce((sum, p) => sum + p.total, 0),
+    programs,
+    recent: recent.map((r) => ({ entryId: r.entry_id, entryDate: r.entry_date, programName: r.program_name, pillarName: r.pillar_name, value: Number(r.value || 0) })),
+  };
+}
+
+module.exports = { getPublicMetrics, getStaffDashboard, getMetricBreakdown, DRILLDOWN_METRICS };

@@ -217,6 +217,96 @@
   font-size: clamp(1.6rem, 3vw, 2.15rem);
 }
 
+/* Clickable metric cards (partials/metric-card.ejs): the link's ::after covers the whole card. */
+.staff-layout .metric--link {
+  position: relative;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.staff-layout .metric--link:hover,
+.staff-layout .metric--link:focus-within {
+  border-color: var(--teal);
+  box-shadow: 0 2px 8px #082e4714;
+}
+.staff-layout .metric__link {
+  color: inherit;
+  text-decoration: none;
+}
+.staff-layout .metric__link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.staff-layout .metric__link:focus-visible {
+  outline: none;
+}
+.staff-layout .metric--link:focus-within {
+  outline: 3px solid var(--teal);
+  outline-offset: 2px;
+}
+.staff-layout .metric__arrow {
+  color: var(--teal-dark);
+}
+/* Phones: two numbers per row instead of one long column of cards. */
+@media (max-width: 600px) {
+  .staff-layout .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+  .staff-layout .metric {
+    padding: 0.75rem 0.85rem;
+  }
+  .staff-layout .metric dt {
+    font-size: 0.92rem;
+    line-height: 1.3;
+  }
+}
+/* Plain (card-free) sections: role table on Staff & access / Help, story steps on Stories. */
+.staff-layout .role-guide,
+.staff-layout .story-steps {
+  margin: 1.4rem 0;
+}
+.staff-layout .role-guide__list {
+  margin: 0.4rem 0 0.6rem;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid #d7e3e9;
+}
+.staff-layout .role-guide__list li {
+  padding: 0.7rem 0;
+  border-bottom: 1px solid #d7e3e9;
+}
+.staff-layout .role-guide__list h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1.02rem;
+}
+.staff-layout .role-guide__list h3 .table-meta {
+  display: inline;
+  margin-left: 0.35rem;
+  font-weight: 400;
+}
+.staff-layout .role-guide__list p {
+  margin: 0.15rem 0;
+}
+.staff-layout .story-steps ol {
+  margin: 0.4rem 0 0;
+  padding-left: 1.3rem;
+}
+
+/* "Add program" / "Add story" button that opens the create form (admin/data-table.ejs). */
+.staff-layout .add-record > summary {
+  display: inline-flex;
+  margin-bottom: 0.8rem;
+  list-style: none;
+  cursor: pointer;
+}
+.staff-layout .add-record > summary::-webkit-details-marker {
+  display: none;
+}
+.staff-layout .add-record[open] > summary {
+  display: none;
+}
+
 /* ---------- Tabler-style tables & status pills ---------- */
 .staff-layout .table-wrap {
   border: 1px solid #d7e3e9;

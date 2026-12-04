@@ -4,6 +4,8 @@
   a set of action cards. The card list is built from the user's role: admins/editors see actions,
   viewers see read-only wording, and only admins see Staff & access and the Activity log.
   It also warns when there is only one active admin, so nobody gets locked out of MFA resets.
+  Each metric card links to the records behind it (drill-down). Field app links open in a new tab
+  so the workspace stays open.
 -%>
 <%
   // Viewers can only read, so their cards describe what they can see, not actions they can't take.
@@ -26,7 +28,7 @@
       ['/admin/entries', 'All field entries', 'Browse and filter all recorded visits.'],
       ['/admin/data', 'Records & lists', canWrite ? 'Manage team contacts, stories, documents, spending, and dropdown options.' : 'See team contacts, stories, documents, spending, and dropdown options.'],
       ['/admin/help', 'Help & backups', 'Staff how-to guide and backup/restore notes.'],
-      ...(canWrite ? [['/field', 'Open field app', 'Record visits, photos and program results.']] : []),
+      ...(canWrite ? [['/field', 'Open field app', 'Record visits, photos and program results. Opens in a new tab.', { newTab: true }]] : []),
       ...(user.role_name === 'admin' ? [
         ['/admin/users', 'Staff & access', 'Manage access, roles and sign-in resets.'],
         ['/admin/audit', 'Activity log', 'Review changes made in the workspace.'],
@@ -47,22 +49,22 @@
   <section aria-labelledby="impact-overview">
     <h2 id="impact-overview">Program impact</h2>
     <dl class="metrics">
-      <div class="card metric"><dt>People served</dt><dd><%= metrics.peopleServed.toLocaleString('en') %></dd></div>
-      <div class="card metric"><dt>Approved reports</dt><dd><%= metrics.approvedEntries.toLocaleString('en') %></dd></div>
-      <div class="card metric"><dt>Pending review</dt><dd><%= metrics.pendingEntries.toLocaleString('en') %></dd></div>
-      <div class="card metric"><dt>Active programs</dt><dd><%= metrics.activePrograms.toLocaleString('en') %></dd></div>
+      <%- include('../partials/metric-card', { label: 'People served', value: metrics.peopleServed, href: '/admin/reports/people-served' }) %>
+      <%- include('../partials/metric-card', { label: 'Approved reports', value: metrics.approvedEntries, href: '/admin/review?tab=approved' }) %>
+      <%- include('../partials/metric-card', { label: 'Pending review', value: metrics.pendingEntries, href: '/admin/review?tab=pending' }) %>
+      <%- include('../partials/metric-card', { label: 'Active programs', value: metrics.activePrograms, href: '/admin/data/program' }) %>
     </dl>
-    <p class="form__hint"><a href="/admin/reports">View full impact breakdown</a></p>
+    <p class="form__hint">Click a number to see the records behind it, or <a href="/admin/reports">view the full impact breakdown</a>.</p>
   </section>
 
   <section aria-labelledby="inquiry-overview">
     <h2 id="inquiry-overview">Inquiry activity</h2>
     <dl class="metrics">
-      <div class="card metric"><dt>Inquiries received</dt><dd><%= inquiryTotal.toLocaleString('en') %></dd></div>
-      <div class="card metric"><dt>Awaiting a first reply</dt><dd><%= awaitingReply.toLocaleString('en') %></dd></div>
-      <div class="card metric"><dt>Overdue (5+ business days)</dt><dd><%= metrics.overdueInquiries.toLocaleString('en') %></dd></div>
+      <%- include('../partials/metric-card', { label: 'Overdue inquiries', value: metrics.overdueInquiries, href: '/admin/inquiries?overdue=1' }) %>
+      <%- include('../partials/metric-card', { label: 'Awaiting a first reply', value: awaitingReply, href: '/admin/inquiries?awaiting=1' }) %>
+      <%- include('../partials/metric-card', { label: 'Inquiries received', value: inquiryTotal, href: '/admin/inquiries' }) %>
     </dl>
-    <p class="form__hint">Counts exclude inquiries marked as spam.</p>
+    <p class="form__hint">Overdue means no reply after 5 business days. Counts exclude inquiries marked as spam.</p>
   </section>
 
   <section aria-labelledby="actions-heading">
@@ -76,8 +78,8 @@
     <details class="more-tools">
       <summary>More staff tools &amp; settings</summary>
       <ul class="grid card-list workspace-actions">
-        <% actions.more.forEach(([href, title, text]) => { %>
-          <li><a class="card action-card" href="<%= href %>"><strong><%= title %></strong><span><%= text %></span></a></li>
+        <% actions.more.forEach(([href, title, text, opts = {}]) => { %>
+          <li><a class="card action-card" href="<%= href %>"<%- opts.newTab ? ' target="_blank" rel="noopener"' : '' %>><strong><%= title %></strong><span><%= text %></span></a></li>
         <% }) %>
       </ul>
     </details>

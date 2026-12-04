@@ -20,7 +20,17 @@ const GENERIC = "That email and password don't match an active account. Check th
 const regenerate = (req) => new Promise((resolve, reject) => req.session.regenerate((e) => (e ? reject(e) : resolve())));
 const destroy = (req) => new Promise((resolve) => (req.session ? req.session.destroy(() => resolve()) : resolve()));
 const save = (req) => new Promise((resolve, reject) => req.session.save((e) => (e ? reject(e) : resolve())));
+// Where each role lands after sign in: field staff go straight to the field app, everyone else
+// to the CRM workspace. A ?next= link is only kept if that role can actually open it, so a field
+// worker who follows an old /admin link still ends up in the field app instead of on a 403 page.
 const defaultHome = (user) => (user.role_name === "field" ? "/field" : "/admin");
+const isUnder = (path, base) => path === base || path.startsWith(base + "/") || path.startsWith(base + "?");
+function landingFor(user, next) {
+  if (!next) return defaultHome(user);
+  if (user.role_name === "field") return isUnder(next, "/field") || isUnder(next, "/account") ? next : "/field";
+  if (user.role_name === "viewer" && isUnder(next, "/field")) return "/admin"; // viewers can't use the field app
+  return next;
+}
 
 function createAuthRouter({ db, config, csrf, users, passwords, mfa, mailer }) {
   const router = express.Router();
@@ -50,7 +60,7 @@ function createAuthRouter({ db, config, csrf, users, passwords, mfa, mailer }) {
 
   // Second step done: swap in a fresh session id and mark the session fully signed in.
   async function completeLogin(req, res, user) {
-    const next = safeNext(req.session.pending?.next, defaultHome(user));
+    const next = landingFor(user, safeNext(req.session.pending?.next, ""));
     await regenerate(req);
     req.session.userId = user.user_id;
     req.session.mfaOk = true;
@@ -69,7 +79,7 @@ function createAuthRouter({ db, config, csrf, users, passwords, mfa, mailer }) {
 
   router.get("/login", (req, res) => {
     const next = safeNext(req.query.next, "");
-    if (req.user) return res.redirect(303, next || defaultHome(req.user));
+    if (req.user) return res.redirect(303, landingFor(req.user, next));
     renderLogin(res, { next });
   });
 
@@ -194,4 +204,4 @@ function createAuthRouter({ db, config, csrf, users, passwords, mfa, mailer }) {
   return router;
 }
 
-module.exports = { createAuthRouter };
+module.exports = { createAuthRouter, landingFor };

@@ -20,6 +20,8 @@
     </div>
   <% } %>
 
+  <%- include('../partials/role-guide') %>
+
   <h2>Add a user</h2>
   <form class="card form" method="post" action="/admin/users" novalidate>
     <input type="hidden" name="_csrf" value="<%= csrfToken() %>">

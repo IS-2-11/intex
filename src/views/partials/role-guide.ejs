@@ -1,0 +1,27 @@
+<%#
+  "What each role can do", shown on Staff & access (admin/users.ejs) and Help (admin/help.ejs).
+  Plain-language summary of the rules the server enforces with requireRole() and
+  role.can_publish (src/middleware/auth.js). If a role's rights change in code, update this.
+  A simple bordered list (not a table or cards) so it reads well on phones too.
+-%>
+<%
+  const roleGuide = [
+    ['Administrator', 'CRM', 'Everything an editor can, plus manage staff accounts and roles, reset passwords and two-step sign in, read the activity log, export inquiries to CSV, correct field entries and settle sync conflicts.', 'Nothing. Keep at least two admins so one can reset the other.'],
+    ['Editor', 'CRM', 'Approve or send back field reports, answer inquiries, add programs and stories, edit and publish website pages, record or withdraw consent, use the field app.', 'Manage staff, read the activity log, export CSV.'],
+    ['Viewer', 'CRM', 'Read everything in the CRM: impact reports, field entries, inquiries, programs, stories.', 'Change, approve or publish anything; use the field app.'],
+    ['Field staff', 'field app', 'Record visits, people served and business numbers with GPS and photos (works offline), and fix reports the office sent back.', 'Open the CRM.'],
+  ];
+%>
+<section class="role-guide" aria-labelledby="role-guide-heading">
+  <h2 id="role-guide-heading">What each role can do</h2>
+  <ul class="role-guide__list">
+    <% roleGuide.forEach(([name, home, can, cannot]) => { %>
+      <li>
+        <h3><%= name %> <span class="table-meta">opens the <%= home %> after sign in</span></h3>
+        <p><strong>Can:</strong> <%= can %></p>
+        <p><strong>Cannot:</strong> <%= cannot %></p>
+      </li>
+    <% }) %>
+  </ul>
+  <p class="table-meta">Only administrators and editors can publish to the public website. Every change is written to the activity log.</p>
+</section>

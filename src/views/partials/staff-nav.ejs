@@ -4,6 +4,8 @@
   only see the field app). The server still checks every route with requireRole(); hiding links
   is for clarity, not security. On phones the menu folds into a <details> element that
   public/js/staff-nav.js opens automatically on wide screens.
+  A link with a third item { newTab: true } opens in a new browser tab (the field app, so the CRM
+  tab stays open behind it).
 -%>
 <%
   const role = user.role_name;
@@ -23,7 +25,7 @@
           heading: 'Daily work',
           links: [
             ['/admin', 'Home'],
-            ['/admin/review', 'Review reports'],
+            ['/admin/review', 'Reports'],
             ['/admin/inquiries', 'Inquiries'],
             ['/admin/reports', 'Impact reports'],
           ],
@@ -32,9 +34,10 @@
           heading: 'Website & programs',
           links: [
             ['/admin/data/program', 'Programs'],
+            ['/admin/data/story', 'Stories'],
             ['/admin/content', 'Website pages'],
             ['/admin/consent', 'Photo consent'],
-            ...(['admin', 'editor'].includes(role) ? [['/field', 'Field app']] : []),
+            ...(['admin', 'editor'].includes(role) ? [['/field', 'Field app', { newTab: true }]] : []),
           ],
         },
         {
@@ -52,8 +55,7 @@
     if (href === '/admin/data') {
       return currentPath === '/admin/data' || (
         currentPath.startsWith('/admin/data/') &&
-        currentPath !== '/admin/data/program' &&
-        !currentPath.startsWith('/admin/data/program/')
+        !['program', 'story'].some((t) => currentPath === `/admin/data/${t}` || currentPath.startsWith(`/admin/data/${t}/`))
       );
     }
     return currentPath === href || (href !== '/admin' && currentPath.startsWith(href + '/'));
@@ -76,8 +78,8 @@
         <div class="staff-nav__group">
           <p class="staff-nav__heading"><%= group.heading %></p>
           <ul>
-            <% group.links.forEach(([href, label]) => { %>
-              <li><a href="<%= href %>"<%- active(href) ? ' aria-current="page"' : '' %>><%= label %></a></li>
+            <% group.links.forEach(([href, label, opts = {}]) => { %>
+              <li><a href="<%= href %>"<%- active(href) ? ' aria-current="page"' : '' %><%- opts.newTab ? ' target="_blank" rel="noopener"' : '' %>><%= label %><% if (opts.newTab) { %><span class="sr-only"> (opens in a new tab)</span><% } %></a></li>
             <% }) %>
           </ul>
         </div>
