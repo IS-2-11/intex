@@ -38,7 +38,6 @@ const { createConsentAdminRouter, createPublicPhotoRouter } = require("./src/rou
 const { createDataEditorRouter } = require("./src/routes/dataEditor");
 const { siteTextLocals, createSiteEditorRouter, createSiteImageRouter } = require("./src/routes/siteEditor");
 const { renderMarkup } = require("./src/services/siteText");
-const { createDevLoginRouter } = require("./src/routes/devLogin");
 
 // Field app access: signed-in staff with the field, admin or editor role. requireRole sends pages to
 // /login?next=... and answers 401/403 JSON under /field/api (the phone shows "sign in again" on 401).
@@ -154,14 +153,6 @@ function createApp({
   app.use(sessionMiddleware);
   app.use(loadUser);
   app.use(staffCsrf({ csrf: staffCsrfInstance, now }));
-  // Local demo only: one-click sign in as a test account (refuses to load in production).
-  if (!config.isProduction && process.env.DEV_LOGIN_BYPASS === "1") {
-    app.use((req, res, next) => {
-      res.locals.devLoginEnabled = true;
-      next();
-    });
-    app.use("/dev", createDevLoginRouter({ db }));
-  }
   // Live (or, for an admin in edit/preview mode, draft) site text for every page that renders a view.
   const siteText = siteTextLocals({ db });
   app.use((req, res, next) => (req.method === "GET" && !/^\/(field|photos|site-images|api|health)(\/|$)/.test(req.path) ? siteText(req, res, next) : next()));
