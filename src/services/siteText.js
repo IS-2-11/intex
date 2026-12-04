@@ -263,6 +263,46 @@ function createSiteText({ db }) {
     });
   }
 
+  // Restore (12-04): copy an older published version, or the original built-in text (versionNum 0 =
+  // no overrides), into a NEW draft. Nothing changes on the live site until the draft is approved, so
+  // undoing a published change uses the same review step as any other edit.
+  async function restore(actorId, group, versionNum) {
+    if (!GROUPS[group]) return { ok: false, notFound: true };
+    const num = Number(versionNum);
+    if (!Number.isInteger(num) || num < 0) return { ok: false, notFound: true };
+    return db.transaction(async (trx) => {
+      const page = await trx("page").where({ slug: SLUG(group) }).forUpdate().first();
+      if (!page) return { ok: false, error: "This page has never been edited, so there is nothing to restore." };
+      let blocks = {};
+      let originals = {};
+      if (num > 0) {
+        const ver = await trx("content_version").where({ page_id: page.page_id, version_num: num, status: "published" }).first();
+        if (!ver) return { ok: false, error: "Only a version that was published can be restored." };
+        const snap = parseJson(ver.body_snapshot, {});
+        blocks = snap.blocks || {};
+        originals = snap.originals || {};
+      }
+      // Keep the "before" text of every spot so the review table can still show the original wording.
+      const current = await newestDraft(trx, page.page_id);
+      originals = { ...(current ? current.originals : {}), ...originals };
+      const ver = await addVersion(trx, actorId, page, blocks, { state: "editing" }, "site_version_restored", { restored_from_version: num }, originals);
+      return { ok: true, versionNum: ver.version_num };
+    });
+  }
+
+  // One step for a single admin when the second-admin rule is off: submit and approve together.
+  async function publishNow(actorId, group) {
+    if (secondAdminRequired()) return { ok: false, error: "Another admin has to approve this draft. Submit it for review instead." };
+    const draft = await detail(group);
+    if (!draft) return { ok: false, notFound: true };
+    if (!draft.draft) return { ok: false, error: "There is no draft for this page." };
+    if (draft.draft.review.state !== "submitted") {
+      const sub = await submit(actorId, group);
+      if (!sub.ok) return sub;
+    }
+    return approve(actorId, group);
+  }
+
   async function names(ids) {
     const list = [...new Set(ids.filter(Boolean).map(Number))];
     if (!list.length) return new Map();
@@ -288,14 +328,16 @@ function createSiteText({ db }) {
     const page = await db("page").where({ slug: SLUG(group) }).first();
     const draft = page ? await newestDraft(db, page.page_id) : null;
     const live = page && page.status === "published" ? parseJson(page.body, {}) : {};
+    // Keys only in the live map are spots the draft puts back to the original built-in text (after: null).
     const changes = draft
-      ? Object.keys(draft.blocks).filter((k) => draft.blocks[k] !== live[k]).sort().map((k) => ({
-          key: k, isImage: k.startsWith("img:"), before: live[k] ?? draft.originals[k] ?? null, after: draft.blocks[k],
+      ? [...new Set([...Object.keys(draft.blocks), ...Object.keys(live)])].filter((k) => draft.blocks[k] !== live[k]).sort().map((k) => ({
+          key: k, isImage: k.startsWith("img:"), before: live[k] ?? draft.originals[k] ?? null, after: draft.blocks[k] ?? null,
+          originalText: draft.originals[k] ?? null,
         }))
       : [];
     const versions = page
       ? await db("content_version as cv").join("staff_user as u", "u.user_id", "cv.saved_by_user_id").where("cv.page_id", page.page_id)
-        .orderBy("cv.version_num", "desc").limit(30).select("cv.version_num", "cv.status", "cv.saved_at", "cv.published_at", "u.first_name", "u.last_name")
+        .orderBy("cv.version_num", "desc").limit(30).select("cv.version_num", "cv.status", "cv.saved_at", "cv.published_at", "cv.body_snapshot", "u.first_name", "u.last_name")
       : [];
     const who = await names([draft?.review?.by, draft?.review?.returnedBy]);
     return {
@@ -304,7 +346,7 @@ function createSiteText({ db }) {
     };
   }
 
-  return { liveMap, draftMap, saveChanges, submit, sendBack, approve, discard, overview, detail };
+  return { liveMap, draftMap, saveChanges, submit, sendBack, approve, discard, restore, publishNow, overview, detail };
 }
 
 // Read on every call so a changed environment property takes effect without a code change.

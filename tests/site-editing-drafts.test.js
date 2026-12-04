@@ -130,7 +130,7 @@ test("page: an invalid draft is refused with 422 and keeps the typed text", asyn
   assert.match(bad.text, /Keep me please/);
 });
 
-const storyBody = (csrf, extra = {}) => ({ _csrf: csrf, story_title: "Drafts Story", body: "Original story text", program_id: String(programId), consent_ids: String(consentId), ...extra });
+const storyBody = (csrf, extra = {}) => ({ _csrf: csrf, story_title: "Drafts Story", body: "Original story text", pillar_id: String(pillarId), consent_ids: String(consentId), ...extra });
 
 test("story: hidden draft on create, publish, edit as draft, history, unpublish", async () => {
   const editor = await signIn(creds.editor);
@@ -161,7 +161,7 @@ test("story: hidden draft on create, publish, edit as draft, history, unpublish"
   assert.match(edit.text, /Draft waiting to be published/);
   assert.match(edit.text, /Changed story text/);
   assert.match(edit.text, /Original story text/);
-  assert.match(edit.text, /Drafts Test Reading Circle/); // program name, not its number
+  assert.match(edit.text, /<td>Education<\/td>/); // pillar name, not its number (12-04: stories belong to a pillar)
 
   // Publish the draft: the public shows the new text.
   const pub2 = await editor.post(`/admin/data/story/${story.story_id}/publish`).type("form").send(storyBody(csrf, { body: "Changed story text" }));

@@ -117,11 +117,11 @@
               <button class="btn btn--small btn--outline" type="submit">Change role<span class="hp"> for <%= who %></span></button>
             </form>
             <% if (canManageAccounts) { %>
-            <form class="inline-form" method="post" action="/admin/users/<%= u.user_id %>/<%= u.is_active ? 'deactivate' : 'reactivate' %><%= filters.qs %>">
+            <form class="inline-form" method="post" action="/admin/users/<%= u.user_id %>/<%= u.is_active ? 'deactivate' : 'reactivate' %><%= filters.qs %>" data-confirm="<%= u.is_active ? `Deactivate ${who}? They can't sign in until reactivated.` : '' %>">
               <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
               <button class="btn--link" type="submit"><%= u.is_active ? 'Deactivate' : 'Reactivate' %><span class="hp"> <%= who %></span></button>
             </form>
-            <form class="inline-form" method="post" action="/admin/users/<%= u.user_id %>/reset-mfa<%= filters.qs %>">
+            <form class="inline-form" method="post" action="/admin/users/<%= u.user_id %>/reset-mfa<%= filters.qs %>" data-confirm="Reset two-step sign-in for this person? They set it up again at their next sign-in.">
               <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
               <button class="btn--link" type="submit">Reset two-step<span class="hp"> for <%= who %></span></button>
             </form>

@@ -16,6 +16,7 @@ let testDb;
 let ctx;
 let editorCreds;
 let programId;
+let pillarId;
 let activeConsent;
 let withdrawnConsent;
 
@@ -43,6 +44,7 @@ test.before(async () => {
     latitude: -9.4, longitude: 159.9, program_status: "active", is_published: true,
   }).returning("program_id");
   programId = prog.program_id;
+  pillarId = ed.pillar_id; // 12-04: the story form asks for the pillar, not a program
 
   const recorded = { consent_method: "verbal", recorded_by_user_id: u.user_id };
   const [a, w] = await db("consent").insert([
@@ -81,7 +83,7 @@ test("publishing a story needs an active consent; linked consents are saved and 
   assert.match(page.text, /Test Active \(verbal/);
   assert.match(page.text, /Test Withdrawn \(verbal, [0-9-]+\) \(withdrawn\)/);
   const csrf = extractToken(page.text);
-  const base = { _csrf: csrf, story_title: "Consent Linked Story", body: "A reading story.", program_id: programId };
+  const base = { _csrf: csrf, story_title: "Consent Linked Story", body: "A reading story.", pillar_id: pillarId };
 
   // A draft may be saved without consent (it is hidden), but it cannot be published without one.
   const draft = await editor.post("/admin/data/story").type("form").send(base);
@@ -123,7 +125,7 @@ test("a consent id that does not exist is refused", async () => {
   const editor = await signIn(editorCreds);
   const page = await editor.get("/admin/data/story");
   const res = await editor.post("/admin/data/story").type("form").send({
-    _csrf: extractToken(page.text), story_title: "Bad Link", body: "x", program_id: programId, status: "draft", consent_ids: "999999",
+    _csrf: extractToken(page.text), story_title: "Bad Link", body: "x", pillar_id: pillarId, status: "draft", consent_ids: "999999",
   });
   assert.equal(res.status, 422);
   assert.match(res.text, /was not found/);

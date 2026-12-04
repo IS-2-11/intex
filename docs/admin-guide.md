@@ -76,7 +76,12 @@ and program profiles.
 2. Click any outlined text and type. Use `**bold**` for bold and `[words](https://...)` for a link.
    Background pictures can be replaced (they are saved as WebP). Click **Save draft**. Nothing on the
    public site changes yet.
-3. Click **Submit for review**, then **Approve and publish** (it goes live) or **Send back** with a note.
+3. Click **Done editing: review and publish** in the editor bar. It opens that page's review screen,
+   which shows every change (live text vs draft). Click **Publish now** to put it live in one step, or
+   **Submit for review**, then **Approve and publish** (it goes live) or **Send back** with a note.
+   **History** on the same screen lists every published version: **Restore vN** copies an earlier
+   version into a new draft, and **Restore the original text** undoes every edit. A restore is a draft
+   too, so publish it to change the live page.
    For now one admin can do both steps. The two-admin rule (the person who submitted a draft cannot
    approve it) is built in and comes back on when the server setting `SITE_REQUIRE_SECOND_ADMIN=1` is set. **Throw away this draft** deletes a draft. The same setting covers **business page deletion**: while it is off, the admin who asked to delete a business page can also approve the deletion.
 4. **Business manager** (under Site editor) edits each business page. Deleting a business page is a
@@ -94,6 +99,11 @@ and program profiles.
   back into the draft; you still need to publish it.
 - **Unpublish** takes an item off the public site.
 - New stories and programs start hidden. Nothing is public until someone publishes it.
+- A story shows on the stories page of the **pillar** you choose (Education, Basic needs or Jobs).
+- **Photos from field reports:** tick one or more photos from approved field reports. Ticking a photo
+  also ticks the consent record of each person in it, and the server adds them again when you save.
+  Only photos that can be shown publicly (approved report, consent on file) are listed.
+- Delete, Unpublish, Withdraw consent and Deactivate ask **Are you sure?** before anything happens.
 - Every save, publish and restore is recorded in the activity log.
 
 Where: **Stories** and **Programs** in the staff menu; other lists under **Records & lists**.

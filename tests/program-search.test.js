@@ -119,12 +119,13 @@ test("search works on other data tables, and roles without CRM access still cann
   assert.equal((await field.get("/admin/data/program?q=zeta")).status, 403);
 });
 
-test("stories: search by title, text, program or consented person; filter by program and status", async () => {
+test("stories: search by title, text, pillar or consented person; filter by pillar and status", async () => {
   const db = ctx.db;
-  const [sewing, water] = await Promise.all(["Zeta Sewing Group", "Zeta Water Tanks"].map((n) => db("program").where({ program_name: n }).first("program_id").then((r) => r.program_id)));
+  // 12-04: stories belong to a pillar (story.pillar_id), not a program.
+  const [jobs, water] = await Promise.all(["jobs", "basic-needs"].map((slug) => db("pillar").where({ slug }).first("pillar_id").then((r) => r.pillar_id)));
   const [s1, s2] = await db("story").insert([
-    { story_title: "Kappa First Pressing", body: "The co-op pressed its first oil.", program_id: sewing, status: "draft" },
-    { story_title: "Kappa Clean Water", body: "Tanks installed before the rains.", program_id: water, status: "published", published_at: new Date(), published_by_user_id: creds.viewer.userId },
+    { story_title: "Kappa First Pressing", body: "The co-op pressed its first oil.", pillar_id: jobs, status: "draft" },
+    { story_title: "Kappa Clean Water", body: "Tanks installed before the rains.", pillar_id: water, status: "published", published_at: new Date(), published_by_user_id: creds.viewer.userId },
   ]).returning("story_id").then((rows) => rows.map((r) => r.story_id));
   const [c] = await db("consent").insert({ person_first: "Lusi", person_last: "Tanoa", consent_method: "verbal", recorded_by_user_id: creds.viewer.userId }).returning("consent_id");
   await db("story_consent").insert({ story_id: s2, consent_id: c.consent_id });
@@ -135,13 +136,14 @@ test("stories: search by title, text, program or consented person; filter by pro
   const page = await viewer.get("/admin/data/story?q=kappa");
   assert.equal(page.status, 200);
   assert.match(page.text, /id="lf-q"/);
-  assert.match(page.text, /id="lf-program_id"/);
+  assert.match(page.text, /id="lf-pillar_id"/);
+  assert.doesNotMatch(page.text, /id="lf-program_id"/);
   assert.match(page.text, /id="lf-status"/);
   assert.deepEqual(titles(page.text), ["Kappa First Pressing", "Kappa Clean Water"]);
   assert.deepEqual(titles((await viewer.get("/admin/data/story?q=before%20the%20rains")).text), ["Kappa Clean Water"]); // story text
-  assert.deepEqual(titles((await viewer.get("/admin/data/story?q=sewing")).text), ["Kappa First Pressing"]); // program name
+  assert.deepEqual(titles((await viewer.get("/admin/data/story?q=job%20creation")).text), ["Kappa First Pressing"]); // pillar name
   assert.deepEqual(titles((await viewer.get("/admin/data/story?q=tanoa")).text), ["Kappa Clean Water"]); // consented person
   assert.deepEqual(titles((await viewer.get("/admin/data/story?q=lusi%20tanoa")).text), ["Kappa Clean Water"]); // full name
-  assert.deepEqual(titles((await viewer.get(`/admin/data/story?q=kappa&f_program_id=${sewing}`)).text), ["Kappa First Pressing"]);
+  assert.deepEqual(titles((await viewer.get(`/admin/data/story?q=kappa&f_pillar_id=${jobs}`)).text), ["Kappa First Pressing"]);
   assert.deepEqual(titles((await viewer.get("/admin/data/story?q=kappa&f_status=published")).text), ["Kappa Clean Water"]);
 });

@@ -69,7 +69,7 @@
             </td>
             <td>
               <% if (canWrite && !r.withdrawn_at) { %>
-                <form class="inline-form" method="post" action="/admin/consent/<%= r.consent_id %>/withdraw">
+                <form class="inline-form" method="post" action="/admin/consent/<%= r.consent_id %>/withdraw" data-confirm="Withdraw consent for <%= r.person_first %> <%= r.person_last %>? Their stories and photos come off the public site.">
                   <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
                   <input type="hidden" name="reason" value="Withdrawn by staff">
                   <button class="btn btn--small btn--outline" type="submit">Withdraw</button>

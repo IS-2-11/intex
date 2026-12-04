@@ -419,3 +419,61 @@ test("staff add, close and validate University Project Board listings in Records
   const vCsrf = extractToken((await viewer.get(boardPath).expect(200)).text);
   await viewer.post(boardPath).type("form").send({ _csrf: vCsrf, ...listing }).expect(403);
 });
+
+// 12-04 walkthrough: a story picks photos from approved field reports; each picked photo brings its
+// people's consent with it; the story shows under the chosen pillar (no program needed); deletes ask first.
+test("story editor: pick a field report photo, its consent is linked, the story shows under its pillar", async () => {
+  const db = ctx.db;
+  const pillar = await db("pillar").where({ slug: "basic-needs" }).first("pillar_id");
+  const prog = await db("program").first("program_id");
+  const et = await db("entry_type").where({ type_name: "Visit" }).first("entry_type_id");
+  const rs = await db("review_status").where({ status_name: "Approved" }).first("review_status_id");
+  const [entry] = await db("field_entry").insert({
+    client_uuid: crypto.randomUUID(), program_id: prog.program_id, entry_type_id: et.entry_type_id,
+    entry_date: "2026-12-02", location_source: "program", gps_error: "timeout",
+    recorded_by_user_id: editorCreds.userId, review_status_id: rs.review_status_id,
+    reviewed_by_user_id: editorCreds.userId, reviewed_at: new Date(), device_created_at: new Date(),
+  }).returning("entry_id");
+  const key = "field/2026/12/story-pick.webp";
+  await createLocalStorage({ dir: photoDir }).put({ key, body: WEBP, contentType: "image/webp" });
+  const [ph] = await db("photo").insert({
+    file_path: key, entry_id: entry.entry_id, photo_uuid: crypto.randomUUID(), bytes: WEBP.length, width_px: 100, height_px: 100,
+    shows_people: true, upload_status: "uploaded", taken_at: new Date(), alt_text: "A new water tank",
+  }).returning("photo_id");
+  const [con] = await db("consent").insert({ person_first: "Mere", person_last: "Picker", consent_method: "verbal", recorded_by_user_id: editorCreds.userId }).returning("consent_id");
+  await db("photo_consent").insert({ photo_id: ph.photo_id, consent_id: con.consent_id });
+
+  const editor = await signIn(editorCreds);
+  const form = await editor.get("/admin/data/story");
+  assert.match(form.text, /data-story-photos/);
+  assert.match(form.text, new RegExp(`value="${ph.photo_id}" data-consents="${con.consent_id}"`));
+  assert.match(form.text, /Consent: Mere Picker/);
+  assert.match(form.text, /name="pillar_id"/);
+  assert.doesNotMatch(form.text, /name="program_id"/);
+  const csrf = extractToken(form.text);
+
+  // No consent ticked by hand: picking the photo is enough.
+  const body = { _csrf: csrf, story_title: "Tank Day Story", body: "Water close to home.", pillar_id: String(pillar.pillar_id), photo_ids: String(ph.photo_id) };
+  assert.equal((await editor.post("/admin/data/story").type("form").send(body)).status, 303);
+  const story = await db("story").where({ story_title: "Tank Day Story" }).first();
+  assert.equal(story.program_id, null);
+  assert.equal((await editor.post(`/admin/data/story/${story.story_id}/publish`).type("form").send(body)).status, 303);
+  assert.deepEqual(await db("story_consent").where({ story_id: story.story_id }).pluck("consent_id"), [con.consent_id]);
+  assert.deepEqual(await db("story_photo").where({ story_id: story.story_id }).pluck("photo_id"), [ph.photo_id]);
+
+  const pub = (await request(ctx.app).get("/stories/basic-needs")).text;
+  assert.match(pub, /Tank Day Story/);
+  assert.match(pub, new RegExp(`src="/photos/${ph.photo_id}"`));
+  assert.doesNotMatch((await request(ctx.app).get("/stories/education")).text, /Tank Day Story/);
+
+  // A photo that is not publishable (withdrawn) can't be picked.
+  await db("photo").where({ photo_id: ph.photo_id }).update({ withdrawn_at: new Date() });
+  const bad = await editor.post(`/admin/data/story/${story.story_id}`).type("form").send(body);
+  assert.equal(bad.status, 422);
+  assert.doesNotMatch((await request(ctx.app).get("/stories/basic-needs")).text, new RegExp(`/photos/${ph.photo_id}`));
+
+  // Delete buttons ask "Are you sure?" first (public/js/confirm.js).
+  const list = await editor.get("/admin/data/story");
+  assert.match(list.text, /data-confirm="Delete record #\d+ \(Tank Day Story\)\? This cannot be undone\."/);
+  assert.match(list.text, /src="\/js\/confirm\.js/);
+});

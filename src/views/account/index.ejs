@@ -28,7 +28,7 @@
         <input id="account-photo-file" type="file" accept="image/*">
         <p class="account-photo__status table-meta" role="status" aria-live="polite"></p>
         <% if (photoUrl) { %>
-          <form class="inline-form" method="post" action="/account/photo/remove">
+          <form class="inline-form" method="post" action="/account/photo/remove" data-confirm="Remove your profile photo?">
             <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
             <button class="btn btn--small btn--outline" type="submit">Remove photo</button>
           </form>

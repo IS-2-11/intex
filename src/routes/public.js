@@ -214,19 +214,21 @@ function createPublicRouter({ db, csrf = null, now = () => Date.now() }) {
     });
   });
 
-  // Stories for one pillar. A story is public only if it is published, not withdrawn, its program is
-  // published, its field entry (if any) was approved, it has at least one consent, and NONE of its
-  // consents has been withdrawn (the whereExists / whereNotExists subqueries below).
+  // Stories for one pillar. A story is public only if it is published, not withdrawn, its field entry (if
+  // any) was approved, it has at least one consent, and NONE of its consents has been withdrawn (the
+  // whereExists / whereNotExists subqueries below). 12-04: the pillar is the story's own pillar_id; an
+  // older story still linked to a program also needs that program to be published.
   router.get("/stories/:slug", async (req, res, next) => {
     const pillar = STORY_PILLARS.find((item) => item.slug === req.params.slug);
     if (!pillar) return next();
 
     const stories = await db("story as s")
-      .join("program as pr", "pr.program_id", "s.program_id")
-      .join("pillar as p", "p.pillar_id", "pr.pillar_id")
+      .leftJoin("program as pr", "pr.program_id", "s.program_id")
+      .join("pillar as p", "p.pillar_id", db.raw("coalesce(s.pillar_id, pr.pillar_id)"))
       .leftJoin("field_entry as fe", "fe.entry_id", "s.entry_id")
       .leftJoin("review_status as rs", "rs.review_status_id", "fe.review_status_id")
-      .where({ "s.status": "published", "p.slug": pillar.slug, "pr.is_published": true })
+      .where({ "s.status": "published", "p.slug": pillar.slug })
+      .where((query) => query.whereNull("s.program_id").orWhere("pr.is_published", true))
       .whereNull("s.withdrawn_at")
       .where((query) => query.whereNull("s.entry_id").orWhereRaw("lower(rs.status_name) = 'approved'"))
       .whereExists(function () {
@@ -246,8 +248,18 @@ function createPublicRouter({ db, csrf = null, now = () => Date.now() }) {
       .orderBy("s.published_at", "desc")
       .select("s.story_id", "s.story_title", "s.body", "s.published_at", "s.entry_id", "pr.program_name");
 
-    // A story can show one photo from its (approved) field entry, but only a photo the
-    // photo_publishable view allows; it is served through /photos/:id like every field photo.
+    // Photos picked for the story from field reports (story_photo, 12-04), again only those the
+    // photo_publishable view allows; served through /photos/:id like every field photo.
+    const picked = stories.length
+      ? await db("story_photo as sp")
+          .join("photo as ph", "ph.photo_id", "sp.photo_id")
+          .join("photo_publishable as pp", "pp.photo_id", "ph.photo_id")
+          .whereIn("sp.story_id", stories.map((st) => st.story_id))
+          .where("pp.is_publishable", true)
+          .orderBy("ph.taken_at", "desc")
+          .select("sp.story_id", "ph.photo_id", "ph.alt_text", "ph.caption", "ph.width_px", "ph.height_px")
+      : [];
+    // Older stories can show one photo from their (approved) field entry, with the same rule.
     const entryIds = stories.map((st) => st.entry_id).filter(Boolean);
     const photos = entryIds.length
       ? await db("photo as ph")
@@ -262,10 +274,15 @@ function createPublicRouter({ db, csrf = null, now = () => Date.now() }) {
     const uploaded = stories.length ? await recordPhotos.all() : {};
     for (const st of stories) {
       const own = uploaded[`story:${st.story_id}`];
+      const list = [];
+      if (own) list.push({ src: own.url, alt: own.alt, caption: "", width: own.width, height: own.height });
+      for (const p of picked.filter((x) => x.story_id === st.story_id)) {
+        list.push({ src: `/photos/${p.photo_id}`, alt: p.alt_text || "", caption: p.caption || "", width: 640, height: 427 });
+      }
       const ph = photos.find((p) => p.entry_id === st.entry_id);
-      st.photo = own
-        ? { src: own.url, alt: own.alt, caption: "", width: own.width, height: own.height }
-        : ph ? { src: `/photos/${ph.photo_id}`, alt: ph.alt_text || "", caption: ph.caption || "", width: 640, height: 427 } : null;
+      if (!list.length && ph) list.push({ src: `/photos/${ph.photo_id}`, alt: ph.alt_text || "", caption: ph.caption || "", width: 640, height: 427 });
+      st.photo = list[0] || null;
+      st.morePhotos = list.slice(1);
     }
 
     res.render("public/stories", {

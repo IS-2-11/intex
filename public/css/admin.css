@@ -1168,3 +1168,9 @@ html.theme-dark .staff-site-menu[open] > .site-menu__toggle { color: #e7f6fa; }
   html.theme-system :is(.staff-shell, .site-footer, .site-menu__panel) :is(img, video, picture) { filter: invert(1) hue-rotate(180deg); }
   html.theme-system .staff-site-menu[open] > .site-menu__toggle { color: #e7f6fa; }
 }
+
+/* Story editor photo picker (12-04, src/views/admin/data-table.ejs). */
+.story-photo-picker__list { display: grid; gap: .5rem; margin: .5rem 0; padding: 0; list-style: none; }
+.story-photo-picker__item { display: grid; grid-template-columns: auto 120px 1fr; gap: .75rem; align-items: center; padding: .5rem; border: 1px solid #c9d6dc; border-radius: 6px; cursor: pointer; }
+.story-photo-picker__item:has(input:checked) { border-color: #0a7c76; background: #eaf7f6; }
+.story-photo-picker__item img { width: 120px; height: 80px; object-fit: cover; border-radius: 4px; }

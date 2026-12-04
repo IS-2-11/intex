@@ -15,6 +15,7 @@ const { latestDeletion, withoutDeletedBusinessPages, deletionPublishError } = re
 const {
   TABLES, ValidationError, coerceBody, fillProgramCoords, validateTableRules,
   parseConsentIds, validateConsentLinks, saveConsentLinks, friendlyPgError,
+  parsePhotoIds, validatePhotoLinks, savePhotoLinks,
 } = require("./dataEditor");
 
 // content_version has one id column per kind of record (CHECK: exactly one is set).
@@ -64,10 +65,15 @@ function createRecordVersions({ db }) {
     if (table === "program") await fillProgramCoords(db, data);
     validateTableRules(table, data);
     if (table === "story") {
-      const consentIds = parseConsentIds(body);
+      // Photos picked from field reports bring their people's consent records with them (12-04), so a
+      // story can't be published with a photo of someone whose consent isn't linked.
+      const photoIds = parsePhotoIds(body);
+      const photoConsents = await validatePhotoLinks(db, photoIds);
+      const consentIds = [...new Set([...parseConsentIds(body), ...photoConsents.map(Number)])];
       // Drafts only need the consents to exist; the "active consent" rule is checked at publish time.
       await validateConsentLinks(db, { status: "draft" }, consentIds);
       data.consent_ids = consentIds;
+      data.photo_ids = photoIds;
     }
     return data;
   }
@@ -75,7 +81,10 @@ function createRecordVersions({ db }) {
   async function snapshotOfRecord(table, rec) {
     const snap = {};
     for (const f of editableFields(table)) snap[f.name] = f.type === "date" ? dateText(rec[f.name]) : (rec[f.name] ?? null);
-    if (table === "story") snap.consent_ids = await db("story_consent").where({ story_id: rec.story_id }).orderBy("consent_id").pluck("consent_id");
+    if (table === "story") {
+      snap.consent_ids = await db("story_consent").where({ story_id: rec.story_id }).orderBy("consent_id").pluck("consent_id");
+      snap.photo_ids = await db("story_photo").where({ story_id: rec.story_id }).orderBy("photo_id").pluck("photo_id");
+    }
     return snap;
   }
 
@@ -90,6 +99,7 @@ function createRecordVersions({ db }) {
     if (table === "story") {
       const sort = (x) => [...(x || [])].map(Number).sort((m, n) => m - n).join(",");
       if (sort(a.consent_ids) !== sort(b.consent_ids)) return false;
+      if (sort(a.photo_ids) !== sort(b.photo_ids)) return false;
     }
     return true;
   }
@@ -125,7 +135,7 @@ function createRecordVersions({ db }) {
   // New record: hidden (not public) + version 1.
   async function createDraftRecord(actorId, table, body) {
     const snap = await snapshotFromBody(table, body);
-    const { consent_ids: consentIds, ...fields } = snap;
+    const { consent_ids: consentIds, photo_ids: photoIds, ...fields } = snap;
     const hidden = table === "story" ? { status: "draft" } : { is_published: false };
     return guard(() => db.transaction(async (trx) => {
       const [row] = await trx(table).insert({ ...fields, ...hidden }).returning(TABLES[table].pk);
@@ -170,13 +180,25 @@ function createRecordVersions({ db }) {
           : await insertDraft(trx, actorId, table, id, formSnap);
       }
       const snap = parseSnap((await trx("content_version").where({ version_id: ver.version_id }).first("body_snapshot")).body_snapshot);
-      const { consent_ids: consentIds, ...fields } = snap;
+      const { consent_ids: consentIds, photo_ids: photoIds, ...fields } = snap;
       const now = new Date();
       if (table === "story") {
+        // 12-04: stories belong to a pillar, not a program. A version saved before then has program_id and
+        // no pillar_id: keep the story's pillar (or its old program's pillar) so it never loses its page.
+        delete fields.program_id;
+        if (!fields.pillar_id) {
+          fields.pillar_id = rec.pillar_id
+            || (rec.program_id ? (await trx("program").where({ program_id: rec.program_id }).first("pillar_id"))?.pillar_id : null);
+        }
+        if (!fields.pillar_id) throw new ValidationError("Choose the pillar this story shows under, then publish.");
+        // Photos are checked again (a report or consent may have changed since the draft was saved).
+        const photoConsents = await validatePhotoLinks(trx, photoIds || []);
+        const allConsents = [...new Set([...(consentIds || []).map(Number), ...photoConsents.map(Number)])];
         // Same rule as before: the public story pages hide a story without an active consent.
-        await validateConsentLinks(trx, { status: "published" }, consentIds || []);
-        await trx("story").where({ story_id: id }).update({ ...fields, status: "published", published_by_user_id: actorId, published_at: now, withdrawn_at: null });
-        await saveConsentLinks(trx, id, consentIds || []);
+        await validateConsentLinks(trx, { status: "published" }, allConsents);
+        await trx("story").where({ story_id: id }).update({ ...fields, program_id: null, status: "published", published_by_user_id: actorId, published_at: now, withdrawn_at: null });
+        await saveConsentLinks(trx, id, allConsents);
+        await savePhotoLinks(trx, id, photoIds || []);
       } else {
         await trx("program").where({ program_id: id }).update({ ...fields, is_published: true });
       }
@@ -262,6 +284,17 @@ function createRecordVersions({ db }) {
         const c = view.consentOptions.find((o) => o.consent_id === Number(cid));
         return c ? `${c.person_first} ${c.person_last}` : `#${cid}`;
       }).join(", ") || "(none)";
+      const photoNames = (ids) => (ids || []).map((pid) => {
+        const o = (view.photoOptions || []).find((x) => x.photo_id === Number(pid));
+        return o ? `Report #${o.entry_id} photo` : `Photo #${pid}`;
+      }).join(", ") || "(none)";
+      const sortIds = (x) => [...(x || [])].map(Number).sort((m, n) => m - n).join(",");
+      compare.push({
+        label: "Photos from field reports",
+        live: photoNames(liveSnap.photo_ids),
+        draft: draftSnap ? photoNames(draftSnap.photo_ids) : null,
+        changed: draftSnap ? sortIds(liveSnap.photo_ids) !== sortIds(draftSnap.photo_ids) : false,
+      });
       compare.push({
         label: "Consent records",
         live: names(liveSnap.consent_ids),

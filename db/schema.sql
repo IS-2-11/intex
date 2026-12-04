@@ -412,7 +412,8 @@ CREATE TABLE IF NOT EXISTS story (
   story_id            integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   story_title         varchar(150) NOT NULL,
   body                text NOT NULL,
-  program_id          integer NOT NULL REFERENCES program (program_id),
+  program_id          integer REFERENCES program (program_id),   -- optional since 12-04 (migration 004)
+  pillar_id           integer REFERENCES pillar (pillar_id),     -- the pillar page the story shows under (12-04)
   entry_id            integer REFERENCES field_entry (entry_id),
   status              varchar(20) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published', 'withdrawn')),
   published_by_user_id integer REFERENCES staff_user (user_id),
@@ -425,6 +426,16 @@ CREATE INDEX IF NOT EXISTS story_program_idx ON story (program_id);
 CREATE INDEX IF NOT EXISTS story_entry_idx ON story (entry_id);
 CREATE INDEX IF NOT EXISTS story_published_by_idx ON story (published_by_user_id);
 CREATE INDEX IF NOT EXISTS story_status_idx ON story (status);
+
+CREATE INDEX IF NOT EXISTS story_pillar_idx ON story (pillar_id);
+
+-- Photos picked from approved field reports for a story (12-04, migration 004).
+CREATE TABLE IF NOT EXISTS story_photo (
+  story_id integer NOT NULL REFERENCES story (story_id) ON DELETE CASCADE,
+  photo_id integer NOT NULL REFERENCES photo (photo_id) ON DELETE CASCADE,
+  PRIMARY KEY (story_id, photo_id)
+);
+CREATE INDEX IF NOT EXISTS story_photo_photo_idx ON story_photo (photo_id);
 
 CREATE TABLE IF NOT EXISTS story_consent (
   story_id   integer NOT NULL REFERENCES story (story_id) ON DELETE CASCADE,

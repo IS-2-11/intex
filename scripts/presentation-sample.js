@@ -306,7 +306,8 @@ async function load(db, { storage, photoDir = PHOTO_DIR, now = Date.now() } = {}
       const entryId = await addEntry(programIds[st.program], "Story", date, { note: st.title });
       const tellerConsent = await addConsent(st.teller, date);
       const [story] = await trx("story").insert({
-        story_title: st.title, body: st.body, program_id: programIds[st.program], entry_id: entryId,
+        // pillar_id (12-04, migration 004): the stories page the story shows on. Business stories are Jobs.
+        story_title: st.title, body: st.body, program_id: programIds[st.program], pillar_id: L.pillar[st.program] ?? L.pillar.jobs, entry_id: entryId,
         status: "published", published_by_user_id: reviewer, published_at: new Date(date.getTime() + 3 * DAY),
       }).returning("story_id");
       await trx("story_consent").insert({ story_id: story.story_id, consent_id: tellerConsent });

@@ -103,6 +103,7 @@ function createSiteEditorRouter({ db, csrf, storage }) {
     approved: "Approved and published. The change is live on the website now.",
     returned: "Sent back to the author with your note.",
     discarded: "Draft thrown away. The website still shows the live text.",
+    restored: "Restored as a new draft. The website has not changed yet: check the changes below, then publish it.",
   };
   // "Submitted" depends on the second-admin switch (read on every request, like secondAdminRequired()).
   const noticeFor = (key) => key === "submitted"
@@ -259,12 +260,16 @@ function createSiteEditorRouter({ db, csrf, storage }) {
       req.session.siteEditorError = result.error;
       return res.redirect(303, `/admin/site-editor/${g}`);
     }
-    return res.redirect(303, done === "approved" || done === "discarded" ? `/admin/site-editor?done=${done}` : `/admin/site-editor/${g}?done=${done}`);
+    // Stay on this page's review screen, where the result, the history and Restore are (12-04 feedback).
+    return res.redirect(303, `/admin/site-editor/${g}?done=${done}`);
   };
   router.post("/site-editor/:group/submit", admin, checkCsrf, act((req) => siteText.submit(req.user.user_id, req.params.group), "submitted"));
   router.post("/site-editor/:group/approve", admin, requirePublish, checkCsrf, act((req) => siteText.approve(req.user.user_id, req.params.group), "approved"));
   router.post("/site-editor/:group/send-back", admin, checkCsrf, act((req) => siteText.sendBack(req.user.user_id, req.params.group, req.body.note), "returned"));
   router.post("/site-editor/:group/discard", admin, checkCsrf, act((req) => siteText.discard(req.user.user_id, req.params.group), "discarded"));
+  // 12-04: undo a published change (restore an older version as a draft) and one-step publishing.
+  router.post("/site-editor/:group/restore/:num", admin, checkCsrf, act((req) => siteText.restore(req.user.user_id, req.params.group, req.params.num), "restored"));
+  router.post("/site-editor/:group/publish-now", admin, requirePublish, checkCsrf, act((req) => siteText.publishNow(req.user.user_id, req.params.group), "approved"));
 
   // Photo upload from the on-page editor. The browser has already resized it and turned it into WebP.
   // The CSRF token comes in a header (the body is the image), so it is copied where requireCsrf looks.
