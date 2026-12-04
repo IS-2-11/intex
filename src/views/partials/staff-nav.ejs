@@ -4,8 +4,9 @@
   only see the field app). The server still checks every route with requireRole(); hiding links
   is for clarity, not security. On phones the menu folds into a <details> element that
   public/js/staff-nav.js opens automatically on wide screens.
-  A link with a third item { newTab: true } opens in a new browser tab (the field app, so the CRM
-  tab stays open behind it).
+  A link with a third item { newTab: true } opens in its own browser tab (the field app, so the CRM
+  tab stays open behind it). The tab has a name (srca-field-app), so clicking again goes back to
+  the field app tab that is already open instead of opening another one.
 -%>
 <%
   const role = user.role_name;
@@ -89,12 +90,12 @@
           <% if (group.heading) { %><p class="staff-nav__heading"><%= group.heading %></p><% } %>
           <ul>
             <% group.links.forEach(([href, label, opts = {}]) => { %>
-              <li><a href="<%= href %>"<%- active(href) ? ' aria-current="page"' : '' %><%- opts.newTab ? ' target="_blank" rel="noopener"' : '' %>><%= label %><% if (opts.newTab) { %><span class="sr-only"> (opens in a new tab)</span><% } %></a></li>
+              <li><a href="<%= href %>"<%- active(href) ? ' aria-current="page"' : '' %><%- opts.newTab ? ' target="srca-field-app" rel="noopener"' : '' %>><%= label %><% if (opts.newTab) { %><span class="sr-only"> (opens in a new tab)</span><% } %></a></li>
             <% }) %>
           </ul>
         </div>
       <% }) %>
     </nav>
   </details>
-  <script src="/js/staff-nav.js"></script>
+  <script src="/js/staff-nav.js?v=2"></script>
 </aside>
