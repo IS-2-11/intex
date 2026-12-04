@@ -118,8 +118,8 @@
 }
 
 .staff-layout .staff-nav a {
-  min-height: 2.35rem;
-  padding: 0.35rem 0.65rem;
+  min-height: 2.15rem;
+  padding: 0.3rem 0.65rem;
   border-left: 3px solid transparent;
   border-radius: 0.45rem;
   color: #234054;
@@ -156,13 +156,24 @@
     align-items: start;
   }
 
-  .staff-layout .staff-nav {
+  /* The header stays at the top and the menu scrolls on its own underneath it, so a long menu
+     (Settings & help at the bottom) never jumps back to the top when a page opens.
+     public/js/staff-nav.js remembers the menu's scroll position between pages. */
+  .staff-layout .site-header--staff {
     position: sticky;
     top: 0;
-    min-height: calc(100vh - 3.35rem);
+    z-index: 20;
+  }
+
+  .staff-layout .staff-nav {
+    position: sticky;
+    top: var(--staff-header-h, 3.45rem);
+    height: calc(100vh - var(--staff-header-h, 3.45rem));
+    overflow-y: auto;
+    overscroll-behavior: contain;
     border-bottom: 0;
     border-right: 1px solid #d7e3e9;
-    padding: 1.15rem 0.85rem;
+    padding: 1rem 0.85rem;
   }
 
   .staff-layout .staff-profile {

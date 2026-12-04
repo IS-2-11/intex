@@ -115,7 +115,7 @@ test("field staff who open /admin are sent to the field app; other admin pages s
 test("the Field app link in the CRM menu opens in a new tab", async () => {
   const { agent } = await signIn(creds.editor);
   const page = (await agent.get("/admin")).text;
-  assert.match(page, /<a href="\/field"[^>]*target="_blank" rel="noopener"/, "side navigation");
+  assert.match(page, /<a href="\/field"[^>]*target="srca-field-app" rel="noopener"/, "side navigation: its own named tab");
   assert.match(page, /opens in a new tab/);
 });
 
