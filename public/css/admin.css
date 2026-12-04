@@ -1095,3 +1095,10 @@
 .doc-upload__pick { cursor: pointer; }
 .doc-upload:focus-within .doc-upload__pick { outline: 3px solid var(--teal, #0b6b66); outline-offset: 2px; }
 .doc-upload__status--error { color: #9b1c1c; font-weight: 700; }
+
+/* Story / business photo box on the Records & lists edit form (public/js/record-photo.js). The preview is
+   kept small so the form stays short; the consent note stands out because it is a privacy rule. */
+.record-photo { margin-top: 1rem; }
+.record-photo__preview { margin: 0 0 .75rem; }
+.record-photo__preview img { display: block; max-width: min(100%, 20rem); height: auto; border-radius: 6px; border: 1px solid var(--line, #d6dde3); }
+.record-photo__note { padding: .5rem .75rem; border-left: .25rem solid #b45309; background: #fff7ed; }

@@ -98,6 +98,13 @@ and program profiles.
 
 Where: **Stories** and **Programs** in the staff menu; other lists under **Records & lists**.
 
+**Adding a photo to a story or business:** open the story (or the business, in Programs or the
+Business manager) with **Edit**, type a short description of the photo (alt text), then choose a
+JPG, PNG or WebP photo in the **Story photo** / **Business photo** box. Your browser shrinks it before
+sending. Unlike text, the photo goes live straight away (once the story or business is published), so
+only Staff and admins with publish rights see the box. **Remove photo** takes it off. For stories,
+only upload photos of people who have an active consent record.
+
 ### Accountability documents (yearly financial reports page)
 
 - Open **Records & lists > Accountability documents**, add or edit a row, and click **Choose PDF to

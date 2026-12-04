@@ -3,6 +3,7 @@
 "use strict";
 
 const express = require("express");
+const { createRecordPhotos } = require("../services/recordPhotos");
 const { getPublicMetrics } = require("../services/metrics");
 const { listBoardProjects } = require("../services/projectBoard");
 const { getFinancialReport } = require("../services/financialReports");
@@ -80,6 +81,8 @@ const STORY_PILLARS = [
 // `csrf` is the inquiry form's token issuer, so the Contact page can show the form itself.
 function createPublicRouter({ db, csrf = null, now = () => Date.now() }) {
   const router = express.Router();
+  // Photos staff uploaded for a story or business (Records & lists); one small query per page.
+  const recordPhotos = createRecordPhotos({ db });
 
   // Editable page text from the CMS. Only PUBLISHED versions are ever shown to the public.
   const publishedPage = (slug) =>
@@ -254,9 +257,15 @@ function createPublicRouter({ db, csrf = null, now = () => Date.now() }) {
           .orderBy("ph.taken_at", "desc")
           .select("ph.photo_id", "ph.entry_id", "ph.alt_text", "ph.caption")
       : [];
+    // A photo staff uploaded for the story itself comes first (they chose it for this story); the
+    // field-entry photo is the fallback. Both are only shown because the story passed the consent checks above.
+    const uploaded = stories.length ? await recordPhotos.all() : {};
     for (const st of stories) {
+      const own = uploaded[`story:${st.story_id}`];
       const ph = photos.find((p) => p.entry_id === st.entry_id);
-      st.photo = ph ? { id: ph.photo_id, alt: ph.alt_text || "", caption: ph.caption || "" } : null;
+      st.photo = own
+        ? { src: own.url, alt: own.alt, caption: "", width: own.width, height: own.height }
+        : ph ? { src: `/photos/${ph.photo_id}`, alt: ph.alt_text || "", caption: ph.caption || "", width: 640, height: 427 } : null;
     }
 
     res.render("public/stories", {
@@ -285,7 +294,9 @@ function createPublicRouter({ db, csrf = null, now = () => Date.now() }) {
 
   // W-05 Our businesses: every published social business with its latest approved numbers.
   router.get("/businesses", async (req, res) => {
-    const businesses = await getBusinessesWithProgress(db);
+    const [businesses, uploaded] = await Promise.all([getBusinessesWithProgress(db), recordPhotos.all()]);
+    // Each card shows the business photo staff uploaded, if any (null keeps the current look).
+    for (const b of businesses) b.photo = uploaded[`business:${b.program_id}`] || null;
     res.render("public/businesses", {
       title: "Our businesses",
       description: "Local businesses supported by Solomon Rise & Care Association and their progress toward paying their own costs.",
@@ -299,6 +310,7 @@ function createPublicRouter({ db, csrf = null, now = () => Date.now() }) {
     if (!/^[a-z0-9-]{1,90}$/.test(req.params.slug)) return next();
     const business = await getBusinessBySlug(db, req.params.slug);
     if (!business) return next();
+    business.photo = await recordPhotos.get("business", business.program_id); // null: no photo, current look
     res.render("public/business", {
       title: business.program_name,
       description: business.publicDescription.slice(0, 160),

@@ -37,6 +37,7 @@ const { createContentRouter } = require("./src/routes/content");
 const { createConsentAdminRouter, createPublicPhotoRouter } = require("./src/routes/consent");
 const { createDataEditorRouter } = require("./src/routes/dataEditor");
 const { createDocumentFilesRouter } = require("./src/routes/documentFiles");
+const { createRecordPhotosRouter } = require("./src/routes/recordPhotos");
 const { siteTextLocals, createSiteEditorRouter, createSiteImageRouter } = require("./src/routes/siteEditor");
 const { renderMarkup, secondAdminRequired } = require("./src/services/siteText");
 const { inquiryFormView } = require("./src/services/inquiryForm");
@@ -171,6 +172,8 @@ function createApp({
   app.use("/admin", createContentRouter({ db, csrf: staffCsrfInstance }));
   app.use("/admin", createConsentAdminRouter({ db, csrf: staffCsrfInstance }));
   app.use("/admin", createDataEditorRouter({ db, csrf: staffCsrfInstance }));
+  // Story and business photos (one WebP + alt text each), uploaded from the Records & lists edit form.
+  app.use("/admin", createRecordPhotosRouter({ db, csrf: staffCsrfInstance, storage: photoStorage }));
   app.use("/admin", createSiteEditorRouter({ db, csrf: staffCsrfInstance, storage: photoStorage }));
   app.use("/site-images", createSiteImageRouter({ storage: photoStorage }));
   // Accountability document PDFs: staff upload, /files/<uuid>.pdf, and the yearly ZIP download.

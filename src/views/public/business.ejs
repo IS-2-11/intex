@@ -5,7 +5,7 @@
   Only approved "Business metrics" field reports are used (src/services/publicImpact.js); workers'
   notes and reviewers' comments are never shown on the public site.
 -%>
-<link rel="stylesheet" href="/css/impact.css?v=impact-3">
+<link rel="stylesheet" href="/css/impact.css?v=impact-4">
 <%
   const fmtMonth = (d) => new Date(d).toLocaleDateString('en', { year: 'numeric', month: 'long', timeZone: 'UTC' });
   const fmtNum = (n) => Number(n).toLocaleString('en');
@@ -29,6 +29,13 @@
 </section>
 
 <section class="wrap wrap--narrow business-profile" aria-labelledby="business-about-heading">
+  <%# Business photo staff uploaded in Records & lists (src/services/recordPhotos.js). Lazy-loaded with its real
+      width/height so the page doesn't jump; with no photo the profile looks as it did before. %>
+  <% if (business.photo) { %>
+    <figure class="business-photo">
+      <img src="<%= business.photo.url %>" alt="<%= business.photo.alt %>" width="<%= business.photo.width || 640 %>" height="<%= business.photo.height || 427 %>" loading="lazy" decoding="async">
+    </figure>
+  <% } %>
   <h2 id="business-about-heading"><%- t('businesses.profile.about', "What it does") %></h2>
   <% business.paragraphs.forEach((para) => { %><p><%= para %></p><% }) %>
   <% if (business.products.length) { %>
