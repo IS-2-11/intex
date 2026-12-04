@@ -1,12 +1,12 @@
 <%#
   Confirmation page after a successful inquiry (POST /inquire redirects here; Post/Redirect/Get
-  pattern so refreshing the page doesn't send the form twice). Tells visitors honestly that no
-  automatic confirmation email is sent.
+  pattern so refreshing the page doesn't send the form twice). Live email works (Gmail SMTP with
+  SES fallback, D-068), so we tell visitors a confirmation is on its way and to check spam.
 -%>
 <section class="wrap wrap--narrow">
   <p class="eyebrow eyebrow--dark">Message received</p>
   <h1>Thank you</h1>
   <p class="lead">We've received your message. A member of the Solomon Rise team will be in touch.</p>
-  <p>We don't send an automatic confirmation email yet, so please don't wait for one.</p>
+  <p>We'll send a confirmation to the email address you gave. If you don't see it in a few minutes, please check your spam folder.</p>
   <p><a class="btn" href="/">Back to home</a> <a class="btn btn--outline" href="/privacy">Read our privacy policy</a></p>
 </section>
