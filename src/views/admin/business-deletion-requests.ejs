@@ -1,4 +1,4 @@
-<%# The request ID ties each decision to the version the reviewer saw. The server also enforces the two-admin rule. %>
+<%# The request ID ties each decision to the version the reviewer saw. When SITE_REQUIRE_SECOND_ADMIN=1 the requester cannot approve their own request (the server enforces it too); it is off for now (team decision 12-03). %>
 <section aria-labelledby="business-deletion-heading">
   <h2 id="business-deletion-heading">Business page deletion requests</h2>
   <div class="table-wrap" role="region" aria-labelledby="business-deletion-heading" tabindex="0">
@@ -11,7 +11,7 @@
             <td><%= request.first_name %> <%= request.last_name %></td>
             <td><%= request.details.note || 'No reason given' %></td>
             <td>
-              <% if (Number(request.user_id) === Number(actorId)) { %>
+              <% if (siteSecondAdmin() && Number(request.user_id) === Number(actorId)) { %>
                 <p class="table-meta">Waiting for another administrator</p>
               <% } else { %>
                 <form class="inline-form user-actions" method="post" action="<%= recordPath %>/<%= request.program_id %>/approve-deletion">

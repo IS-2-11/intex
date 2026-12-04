@@ -4,6 +4,7 @@
 "use strict";
 
 const { audit } = require("./audit");
+const { secondAdminRequired } = require("./siteText"); // same switch as the Site editor (off unless SITE_REQUIRE_SECOND_ADMIN=1)
 
 const REQUESTED = "business_page_delete_requested";
 const APPROVED = "business_page_delete_approved";
@@ -67,7 +68,7 @@ function createBusinessPageDeletion({ db }) {
       if (latest?.details.event !== REQUESTED || String(latest.audit_id) !== requestId) {
         return { error: "This deletion request is no longer waiting for review." };
       }
-      if (Number(latest.user_id) === Number(actorId)) {
+      if (secondAdminRequired() && Number(latest.user_id) === Number(actorId)) {
         return { error: "A different administrator must review this deletion request." };
       }
       if (approve) await trx("program").where({ program_id: id }).update({ is_published: false });
