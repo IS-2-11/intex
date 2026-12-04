@@ -10,7 +10,7 @@
 -%>
 <%
   const role = user.role_name;
-  const roleLabel = { admin: 'Administrator', editor: 'Editor', viewer: 'Viewer', field: 'Field staff' };
+  const roleLabel = { admin: 'Administrator', editor: 'Staff', viewer: 'Viewer', field: 'Field staff' };
   const groups = role === 'field'
     ? [
         {

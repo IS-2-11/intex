@@ -267,6 +267,6 @@ test("Staff & access and Help explain the four roles", async () => {
   for (const url of ["/admin/users", "/admin/help"]) {
     const page = (await agent.get(url)).text;
     assert.match(page, /What each role can do/);
-    for (const role of ["Administrator", "Editor", "Viewer", "Field staff"]) assert.ok(page.includes(role), `${url} explains ${role}`);
+    for (const role of ["Administrator", "Staff", "Viewer", "Field staff"]) assert.ok(page.includes(role), `${url} explains ${role}`);
   }
 });

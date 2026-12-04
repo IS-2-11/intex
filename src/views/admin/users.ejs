@@ -6,6 +6,7 @@
   written to the audit log. The visually hidden (.hp) text gives screen readers the user's name
   on each button.
 -%>
+<% const roleLabels = { admin: 'Administrator', editor: 'Staff', viewer: 'Viewer', field: 'Field staff' }; /* role_name 'editor' is shown as Staff */ %>
 <section class="wrap">
   <h1>Staff users</h1>
   <% if (adminStatus.warn) { %><div class="alert" role="alert"><p>Only <%= adminStatus.activeAdmins %> active admin. Keep at least 2 so one can reset the other's sign-in.</p></div><% } %>
@@ -33,7 +34,7 @@
       <div class="field"><label for="n-email">Email</label><input id="n-email" name="email" type="email" maxlength="254" autocomplete="off" required></div>
       <div class="field"><label for="n-role">Role</label>
         <select id="n-role" name="role_id" required>
-          <% roles.forEach((r) => { %><option value="<%= r.role_id %>"><%= r.role_name %></option><% }) %>
+          <% roles.forEach((r) => { %><option value="<%= r.role_id %>"><%= roleLabels[r.role_name] || r.role_name %></option><% }) %>
         </select>
       </div>
     </div>
@@ -50,7 +51,7 @@
       <tr>
         <th scope="row"><%= who %></th>
         <td><%= u.email %></td>
-        <td><%= u.role_name %></td>
+        <td><%= roleLabels[u.role_name] || u.role_name %></td>
         <td><%= u.is_active ? 'Active' : 'Deactivated' %></td>
         <td><%= u.mfa_enabled ? 'On' : 'Not set up' %></td>
         <td><%= u.last_login_at ? new Date(u.last_login_at).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'Never' %></td>
@@ -60,7 +61,7 @@
               <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
               <label class="hp" for="role-<%= u.user_id %>">Role for <%= who %></label>
               <select id="role-<%= u.user_id %>" name="role_id">
-                <% roles.forEach((r) => { %><option value="<%= r.role_id %>"<%- r.role_id === u.role_id ? ' selected' : '' %>><%= r.role_name %></option><% }) %>
+                <% roles.forEach((r) => { %><option value="<%= r.role_id %>"<%- r.role_id === u.role_id ? ' selected' : '' %>><%= roleLabels[r.role_name] || r.role_name %></option><% }) %>
               </select>
               <button class="btn btn--small btn--outline" type="submit">Change role<span class="hp"> for <%= who %></span></button>
             </form>
