@@ -36,6 +36,7 @@ const { createGeocoder } = require("./src/services/geocode");
 const { createContentRouter } = require("./src/routes/content");
 const { createConsentAdminRouter, createPublicPhotoRouter } = require("./src/routes/consent");
 const { createDataEditorRouter } = require("./src/routes/dataEditor");
+const { createDocumentFilesRouter } = require("./src/routes/documentFiles");
 const { siteTextLocals, createSiteEditorRouter, createSiteImageRouter } = require("./src/routes/siteEditor");
 const { renderMarkup } = require("./src/services/siteText");
 const { inquiryFormView } = require("./src/services/inquiryForm");
@@ -161,7 +162,7 @@ function createApp({
   app.use(staffCsrf({ csrf: staffCsrfInstance, now }));
   // Live (or, for an admin in edit/preview mode, draft) site text for every page that renders a view.
   const siteText = siteTextLocals({ db });
-  app.use((req, res, next) => (req.method === "GET" && !/^\/(field|photos|site-images|api|health)(\/|$)/.test(req.path) ? siteText(req, res, next) : next()));
+  app.use((req, res, next) => (req.method === "GET" && !/^\/(field|photos|site-images|files|api|health)(\/|$)/.test(req.path) ? siteText(req, res, next) : next()));
   app.use("/", createAuthRouter({ db, config, csrf: staffCsrfInstance, users, passwords, mfa, mailer }));
   app.use("/admin", createAdminRouter({ db, csrf: staffCsrfInstance, users, mailer, now }));
   app.use("/admin", createCrmRouter({ db, csrf: staffCsrfInstance, mailer, triage, now }));
@@ -171,6 +172,8 @@ function createApp({
   app.use("/admin", createDataEditorRouter({ db, csrf: staffCsrfInstance }));
   app.use("/admin", createSiteEditorRouter({ db, csrf: staffCsrfInstance, storage: photoStorage }));
   app.use("/site-images", createSiteImageRouter({ storage: photoStorage }));
+  // Accountability document PDFs: staff upload, /files/<uuid>.pdf, and the yearly ZIP download.
+  app.use("/", createDocumentFilesRouter({ db, csrf: staffCsrfInstance, storage: photoStorage, publicDir: path.join(__dirname, "public"), now }));
 
   // The public header's "Our businesses" dropdown lists every published business, so public pages
   // load that short list (names and slugs only). Staff, field and API requests skip the query.
@@ -184,7 +187,7 @@ function createApp({
     }
     next();
   });
-  app.use("/", createPublicRouter({ db, csrf }));
+  app.use("/", createPublicRouter({ db, csrf, now }));
   app.use("/photos", createPublicPhotoRouter({ db, storage: photoStorage }));
   app.use("/inquire", createInquiryRouter({ db, config, csrf, limiter, now, mailer, triage }));
   app.use("/field", createFieldRouter({ db, config, storage: photoStorage, geocoder, ...fieldGuards, now }));

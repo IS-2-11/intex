@@ -3,7 +3,10 @@
   views/public/financial-reports.ejs: annual reports/filings and standing disclosures).
   Each group shows its documents, or emptyMessage when nothing is published yet. Every href was
   checked by publicDocumentUrl() in src/services/financialReports.js before it gets here.
+  The title opens the PDF in the browser; "Download" saves it with a readable file name (same-site
+  files only: a browser ignores `download` on another site's link, so outside links get no button).
 -%>
+<% const fileName = (title) => `${String(title).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim()}.pdf`; %>
 <div class="report-document-groups">
   <% for (const group of groups) { %>
     <div class="report-document-group">
@@ -13,7 +16,13 @@
       <% if (group.documents.length) { %>
         <ul class="reports-documents">
           <% for (const document of group.documents) { %>
-            <li><small><%= document.type_name %></small><a href="<%= document.href %>"><%= document.title %></a></li>
+            <li>
+              <small><%= document.type_label || document.type_name %></small>
+              <span class="reports-documents__row">
+                <a href="<%= document.href %>"><%= document.title %></a>
+                <% if (document.href.startsWith('/')) { %><a class="reports-documents__download" href="<%= document.href %>" download="<%= fileName(document.title) %>">Download<span class="sr-only"> <%= document.title %> (PDF)</span></a><% } %>
+              </span>
+            </li>
           <% } %>
         </ul>
       <% } else { %>

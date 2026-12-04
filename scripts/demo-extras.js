@@ -1,6 +1,8 @@
 // Loads (or removes) the DEMO EXTRAS: sample data for the screens that are still empty on the
 // client-demo site, once the CRM, field and presentation samples are loaded:
-//   1. financial documents on /financial-reports (one published sample row per section and type group),
+//   1. financial documents on /financial-reports (13 published sample PDFs, one per document, made by
+//      scripts/make-sample-docs.js: 2025 annual report and statements, a January-October 2026 year-to-date
+//      report and the 2026 annual return, plus registration, trustees, trust deed, policies, donor report),
 //   2. email history on the CRM inquiry page (one logged staff reply on about 7 sample inquiries),
 //   3. one sync conflict, so /admin/conflicts and the compare screen show an item,
 //   4. AI triage suggestions on the sample inquiries (separate `triage` command).
@@ -24,8 +26,10 @@
 // Undo: `node scripts/demo-extras.js remove` (same one-liner with `remove`).
 //
 // EVERYTHING HERE IS INVENTED and labelled sample. How each part is marked (how `status`/`remove` find it):
-//   - documents: title ends with " (sample)" AND file_path is /assets/sample-docs/sample-document.pdf
-//     (one tiny placeholder PDF in public/assets/sample-docs/; the page only accepts PDFs under /assets/);
+//   - documents: title ends with " (sample)" AND file_path starts with /assets/sample-docs/ (the PDFs in
+//     public/assets/sample-docs/; each page has a SAMPLE band and watermark). The path prefix also
+//     matches rows from the older version of this script (all pointing at sample-document.pdf), so
+//     `remove` then `load` replaces them;
 //   - email history: an email_log row of type "Staff reply" tied to a sample CRM inquiry, plus the
 //     contact_note the app writes with every reply, whose subject ends in "(sample)"
 //     (note text "[Email reply #<email_id>] Subject: ... (sample)"). email_log has no marker column,
@@ -41,10 +45,11 @@ const { createDb } = require("../src/db/knex");
 const { audit } = require("../src/services/audit");
 const { createTriage } = require("../src/services/triage");
 const { createAiProvider } = require("../src/services/aiProvider");
+const { SAMPLE_DOCS } = require("./make-sample-docs");
 
 const CRM_MARK = "+sample@example.com"; // same marker as scripts/crm-sample.js
 const ENTRY_UUID_PREFIXES = ["5a5a5a5a-0000-4000-8000-", "5b5b5b5b-0000-4000-8000-"]; // field-sample, presentation-sample
-const DOC_PATH = "/assets/sample-docs/sample-document.pdf";
+const DOC_DIR = "/assets/sample-docs/";
 const DOC_SUFFIX = " (sample)";
 const DAY = 86400 * 1000;
 const HOUR = 3600 * 1000;
@@ -52,29 +57,14 @@ const REPLY_COUNT = 7; // "roughly 6-8" inquiries get a logged reply
 const REPLY_NOTE_RE = "^\\[Email reply #[0-9]+\\] Subject: [^\\n]*\\(sample\\)\\n"; // Postgres regex
 
 // ---- 1. Financial documents ----------------------------------------------------------------
-// [doc_type name, title, year]. year = null for standing records (shown for every year). Every doc_type
-// below must match a name in src/services/financialReports.js; annual types need a year
-// (doc_type.requires_reporting_year), so the annual ones are given for the two years the
-// presentation sample uses. WHY no "Form 990": SR&C is in the Solomon Islands, not the US.
-const DOCUMENTS = [
-  ["Annual report", "Annual report 2026", 2026],
-  ["Annual report", "Annual report 2025", 2025],
-  ["Audited financial statements", "Audited financial statements 2025", 2025],
-  ["Reviewed financial statements", "Reviewed financial statements 2026", 2026],
-  ["Annual regulatory filing", "Annual return to the registrar 2026", 2026],
-  ["Annual regulatory filing", "Annual return to the registrar 2025", 2025],
-  ["Registration and tax status", "Certificate of registration", null],
-  ["Board roster and affiliations", "Board of directors and affiliations", null],
-  ["Bylaws", "Bylaws (constitution)", null],
-  ["Conflict of interest policy", "Conflict of interest policy", null],
-  ["Executive compensation policy", "Executive compensation policy", null],
-  ["Financial policy and internal controls", "Financial policy and internal controls", null],
-  ["Expense reimbursement policy", "Expense reimbursement policy", null],
-  ["Whistleblower policy", "Whistleblower policy", null],
-  ["Use of funds and donor reporting", "Use of funds report for donors", null],
-];
+// [doc_type name, title, year, file_path], from scripts/make-sample-docs.js. year = null for standing
+// records (shown for every year). Every doc_type must exist in db/seed.sql and be listed in a section in
+// src/services/financialReports.js. WHY no 2026 annual report or statements: 2026 is not finished, so
+// 2026 has only a year-to-date financial report and the annual return filed after the AGM.
+// WHY no "Form 990": SR&C is a charitable trust in the Solomon Islands, not a US nonprofit.
+const DOCUMENTS = SAMPLE_DOCS.map((doc) => [doc.type, doc.title, doc.year, `${DOC_DIR}${doc.file}`]);
 
-const sampleDocs = (q) => q("document").where("file_path", DOC_PATH).where("title", "like", `%${DOC_SUFFIX}`);
+const sampleDocs = (q) => q("document").where("file_path", "like", `${DOC_DIR}%`).where("title", "like", `%${DOC_SUFFIX}`);
 
 // ---- 2. Email history -----------------------------------------------------------------------
 const replyBody = (first) =>
@@ -130,10 +120,10 @@ async function load(db, { now = Date.now() } = {}) {
 
     // 1. documents
     const types = Object.fromEntries((await trx("doc_type").select("type_name", "doc_type_id")).map((t) => [t.type_name, t.doc_type_id]));
-    for (const [type, title, year] of DOCUMENTS) {
+    for (const [type, title, year, filePath] of DOCUMENTS) {
       if (types[type] === undefined) throw new Error(`Missing doc_type "${type}". Has db/seed.sql been applied?`);
       await trx("document").insert({
-        title: title + DOC_SUFFIX, doc_type_id: types[type], period_year: year, file_path: DOC_PATH,
+        title: title + DOC_SUFFIX, doc_type_id: types[type], period_year: year, file_path: filePath,
         is_published: true, published_at: new Date(now - 3 * DAY),
       });
     }
@@ -274,4 +264,4 @@ async function main() {
 
 if (require.main === module) main();
 
-module.exports = { load, remove, countSample, triageSamples, DOCUMENTS, DOC_PATH, CRM_MARK };
+module.exports = { load, remove, countSample, triageSamples, DOCUMENTS, DOC_DIR, CRM_MARK };

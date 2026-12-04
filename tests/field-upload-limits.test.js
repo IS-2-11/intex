@@ -40,6 +40,11 @@ test("nginx accepts every photo the app accepts", () => {
   assert.ok(nginxLimitBytes() >= MAX_PHOTO_BYTES, `nginx ${nginxLimitBytes()} < app ${MAX_PHOTO_BYTES}`);
 });
 
+test("nginx accepts every accountability PDF the app accepts", () => {
+  const { MAX_DOCUMENT_BYTES } = require("../src/routes/documentFiles");
+  assert.ok(nginxLimitBytes() >= MAX_DOCUMENT_BYTES, `nginx ${nginxLimitBytes()} < documents ${MAX_DOCUMENT_BYTES}`);
+});
+
 test("phones aim for photos under 1 MB, below the app limit", () => {
   const target = phoneTargetBytes();
   assert.ok(target < 1024 * 1024, `phone target ${target} is not under 1 MB`);

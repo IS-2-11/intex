@@ -42,12 +42,26 @@ test.after(async () => {
   await testDb?.stop();
 });
 
-test("the placeholder document is a PDF the page accepts", () => {
+test("every sample document is its own PDF, marked SAMPLE, and the page accepts its path", () => {
   const fs = require("node:fs");
   const path = require("node:path");
-  const file = path.join(__dirname, "..", "public", "assets", "sample-docs", "sample-document.pdf");
-  assert.equal(fs.readFileSync(file, "latin1").slice(0, 5), "%PDF-");
-  assert.ok(extras.DOCUMENTS.every(([, title]) => !/form 990/i.test(title)));
+  const { publicDocumentUrl } = require("../src/services/financialReports");
+  const { build, SAMPLE_DOCS } = require("../scripts/make-sample-docs");
+  assert.equal(new Set(extras.DOCUMENTS.map((d) => d[3])).size, extras.DOCUMENTS.length, "one file per document");
+  for (const [, title, , filePath] of extras.DOCUMENTS) {
+    assert.equal(publicDocumentUrl(filePath), filePath);
+    const bytes = fs.readFileSync(path.join(__dirname, "..", "public", filePath), "latin1");
+    assert.equal(bytes.slice(0, 5), "%PDF-", title);
+    assert.match(bytes, /SAMPLE DOCUMENT - INVENTED FOR DEMONSTRATION ONLY/, title);
+  }
+  // The committed PDFs are what scripts/make-sample-docs.js writes today.
+  for (const doc of SAMPLE_DOCS) {
+    assert.ok(build(doc).equals(fs.readFileSync(path.join(__dirname, "..", "public", "assets", "sample-docs", doc.file))), `${doc.file} is stale: run node scripts/make-sample-docs.js`);
+  }
+  // Solomon Islands charitable trust: no US filings; 2026 is unfinished, so no 2026 annual report or statements.
+  assert.ok(extras.DOCUMENTS.every(([, title]) => !/form 990|\bIRS\b|whistleblower|board of directors|executive compensation/i.test(title)));
+  const for2026 = extras.DOCUMENTS.filter(([, , year]) => year === 2026).map(([type]) => type).sort();
+  assert.deepEqual(for2026, ["Annual regulatory filing", "Financial"]);
 });
 
 test("load adds documents, email history and one conflict; the pages show them; remove undoes it", async () => {
@@ -63,13 +77,21 @@ test("load adds documents, email history and one conflict; the pages show them; 
   // Public page: every section lists a sample document, and the link is a PDF under /assets/.
   const page = await request(ctx.app).get("/financial-reports");
   assert.equal(page.status, 200);
-  for (const text of ["Annual report 2026 (sample)", "Reviewed financial statements 2026 (sample)", "Annual return to the registrar 2026 (sample)", "Certificate of registration (sample)",
-    "Board of directors and affiliations (sample)", "Bylaws (constitution) (sample)", "Whistleblower policy (sample)", "Use of funds report for donors (sample)"]) {
+  // Opens on 2025 (the last finished year), with the sample notice first.
+  assert.match(page.text, /Sample data for demonstration/);
+  for (const text of ["Annual report 2025 (sample)", "Statement of receipts and payments 2025 (sample)", "Certificate of incorporation: placeholder (sample)",
+    "Trustees and committee members (sample)", "Trust deed and rules (sample)", "Raising concerns policy (sample)", "Use of funds report 2025 (sample)"]) {
     assert.ok(page.text.includes(text), text);
   }
-  assert.ok(page.text.includes(extras.DOC_PATH));
+  const ytd = await request(ctx.app).get("/financial-reports?year=2026");
+  for (const text of ["Financial report January to October 2026 (sample)", "Annual return to the Registrar 2026 (sample)"]) assert.ok(ytd.text.includes(text), text);
   assert.doesNotMatch(page.text, /Other public records/);
-  assert.equal((await request(ctx.app).get(extras.DOC_PATH)).status, 200);
+  for (const [, , , filePath] of extras.DOCUMENTS) {
+    assert.ok(page.text.includes(filePath) || ytd.text.includes(filePath), filePath);
+    const pdf = await request(ctx.app).get(filePath);
+    assert.equal(pdf.status, 200);
+    assert.match(pdf.headers["content-type"], /application\/pdf/);
+  }
 
   // Email history on a sample inquiry page: a sent staff reply, signed by an existing staff user, no new staff.
   const reply = await db("email_log as e").join("email_type as t", "t.email_type_id", "e.email_type_id").where("t.type_name", "Staff reply").first("e.inquiry_id", "e.to_address", "e.delivery_status");
@@ -94,7 +116,7 @@ test("load adds documents, email history and one conflict; the pages show them; 
   assert.deepEqual(await extras.countSample(db), { documents: 0, emailReplies: 0, conflicts: 0, triageRows: 0 });
   assert.equal(Number((await db("email_log").count({ n: "*" }).first()).n), realReplyBefore);
   assert.equal((await db("field_entry").where({ version_no: 2 }).count({ n: "*" }).first()).n, "0", "office version put back");
-  assert.doesNotMatch((await request(ctx.app).get("/financial-reports")).text, /sample-document\.pdf/);
+  assert.doesNotMatch((await request(ctx.app).get("/financial-reports")).text, /sample-docs\/|Sample data for demonstration/);
   assert.doesNotMatch((await admin.get("/admin/conflicts")).text, new RegExp(`/admin/entries/${entryId}/conflicts`));
 });
 

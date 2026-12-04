@@ -89,6 +89,16 @@
           <% } else { %>
             <label for="f-<%= f.name %>"><%= f.label %></label>
             <input id="f-<%= f.name %>" name="<%= f.name %>" type="<%= f.type === 'date' ? 'date' : f.type === 'number' ? 'number' : 'text' %>"<%- f.step ? ` step="${f.step}"` : '' %><%- f.max ? ` maxlength="${f.max}"` : '' %> value="<%= f.type === 'date' && cur ? new Date(cur).toISOString().slice(0, 10) : (cur ?? '') %>"<%- f.required ? ' required' : '' %>>
+            <% if (f.upload === 'pdf') { %>
+              <%# PDF upload (public/js/doc-upload.js): the file is stored at once and its /files/... path is put in the box above. %>
+              <div class="doc-upload" data-doc-upload data-target="f-<%= f.name %>" data-csrf="<%= csrfToken() %>">
+                <label class="btn btn--small btn--outline doc-upload__pick" for="f-<%= f.name %>-file">Choose PDF to upload</label>
+                <input id="f-<%= f.name %>-file" class="sr-only" type="file" accept="application/pdf,.pdf">
+                <span class="table-meta doc-upload__status" role="status" aria-live="polite">PDF, up to 20 MB. Then save the record.</span>
+                <% if (/^(\/(files|docs|assets)\/|https:\/\/)/.test(String(cur || ''))) { %><a class="doc-upload__current" href="<%= cur %>" target="_blank" rel="noopener">Open current file<span class="sr-only"> (opens in a new tab)</span></a><% } %>
+              </div>
+              <script src="/js/doc-upload.js?v=1" defer></script>
+            <% } %>
           <% } %>
         </div>
       <% }) %>
@@ -228,6 +238,7 @@
               <td>
                 <div class="user-actions">
                   <a class="btn btn--small btn--outline" href="<%= recordPath %>?edit=<%= id %>"><%= businessOnly ? "Edit business page" : "Edit" %></a>
+                  <% if (tableName === 'document' && /^(\/(files|docs|assets)\/|https:\/\/)/.test(r.file_path || '')) { %><a class="btn btn--small btn--outline" href="<%= r.file_path %>" target="_blank" rel="noopener">Open<span class="sr-only"> <%= r.title %> (opens in a new tab)</span></a><% } %>
                   <% if (!businessOnly && r.program_type !== 'business') { %>
                     <form class="inline-form" method="post" action="<%= recordPath %>/<%= id %>/delete">
                       <input type="hidden" name="_csrf" value="<%= csrfToken() %>">

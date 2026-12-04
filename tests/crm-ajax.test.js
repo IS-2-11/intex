@@ -99,7 +99,7 @@ test("Staff Portal loads admin.css and Staff Portal badge on /admin/inquiries/:i
 
   const staffPage = await agent.get(`/admin/inquiries/${id}`);
   assert.equal(staffPage.status, 200);
-  assert.match(staffPage.text, /\/css\/admin\.css\?v=staff-portal-18/);
+  assert.match(staffPage.text, /\/css\/admin\.css\?v=staff-portal-19/);
   assert.match(staffPage.text, /Staff Portal/);
   assert.match(staffPage.text, /\/js\/crm-inquiry\.js/);
 

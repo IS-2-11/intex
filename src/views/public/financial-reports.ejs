@@ -1,68 +1,99 @@
 <%#
   Public "Yearly financial reports" page (GET /financial-reports and /accountability in
-  src/routes/public.js; data from src/services/financialReports.js). A year selector (plain GET form,
-  works without JavaScript), annual reports and filings for that year, standing disclosures, and
-  spending charts. Money arrives as BigInt cents and is formatted here so totals are exact.
-  The donut is drawn by public/js/financial-reports.js; the legend and tables carry the same numbers
-  in text for screen readers and when JavaScript is off. Only published documents and staff-entered
-  spending appear, and the page is never cached so a CRM edit shows up immediately.
+  src/routes/public.js; data from src/services/financialReports.js). Order: the money first (where it
+  goes, by area, by year), then the selected year's reports and filings, then standing records
+  (registration, trustees, trust deed and policies). Each document can be opened or downloaded, and
+  "Download all ... (ZIP)" gets the year's documents plus the standing records in one file
+  (src/routes/documentFiles.js), ready to attach to a reply to a donor. A year selector (plain GET form, works without
+  JavaScript); the first year shown is the last FINISHED year, and the current year is marked "year to
+  date". Money arrives as BigInt cents and is formatted here so totals are exact; whole-dollar amounts
+  are shown without ".00". The donut is drawn by public/js/financial-reports.js; the legend and tables
+  carry the same numbers in text for screen readers and when JavaScript is off. Only published
+  documents and staff-entered spending appear, and the page is never cached so a CRM edit shows up
+  immediately. When sample documents are shown, a notice at the top says the page holds invented data.
+  The heading text is editable in the Site editor (t('financial-reports.*')).
 -%>
 <%
-  const { years, year, categories, areas, annualSpending, maxAnnualCents, totalCents, annualSections, disclosureSections } = report;
+  const { years, year, currentYear, yearToDate, hasSample, categories, areas, annualSpending, maxAnnualCents, totalCents, annualSections, disclosureSections } = report;
+  const whole = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
   const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
   const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 });
+  // Exact formatting from cents: "$13,200" for whole dollars, "$1,234.56" otherwise.
   const formatUsd = (value) => {
     const cents = BigInt(value);
+    if (cents % 100n === 0n) return whole.format(cents / 100n);
     return usd.formatToParts(cents / 100n)
-      .map((part) => part.type === 'fraction' ? String(cents % 100n).padStart(2, '0') : part.value)
+      .map((part) => part.type === 'fraction' ? String((cents < 0n ? -cents : cents) % 100n).padStart(2, '0') : part.value)
       .join('');
   };
+  const yearLabel = (y) => (y >= currentYear ? `${y} (year to date)` : String(y));
+  const spendingWord = yearToDate ? `${year} spending so far` : `${year} spending`;
 %>
 <section class="page-hero reports-hero">
   <div class="page-hero__inner">
-    <h1><%- t('financial-reports.hero.title', "Yearly financial reports") %></h1>
-    <p class="page-hero__lead"><%- t('financial-reports.hero.lead', "Find annual reports, financial statements, public filings, and governance records. See how we spend funds by year.") %></p>
+    <h1><%- t('financial-reports.hero.title', 'Yearly financial reports') %></h1>
+    <p class="page-hero__lead"><%- t('financial-reports.hero.lead', 'See where the money goes each year, then read our annual reports, financial statements, filings with the Registrar, and governance documents.') %></p>
   </div>
   <%- include('../partials/hero-edge') %>
 </section>
 
 <div class="wrap reports-dashboard">
-  <div class="report-actions">
-    <a class="btn btn--outline" href="/inquire?type=other&amp;from=/financial-reports">Request a public document</a>
-    <a href="#spending-data">See spending data</a>
-  </div>
-  <% if (years.length) { %>
-    <form class="reports-year" method="get" action="/financial-reports">
-      <label for="report-year">Reporting year</label>
-      <div class="reports-year__controls">
-        <select id="report-year" name="year">
-          <% for (const option of years) { %>
-            <option value="<%= option %>"<% if (option === year) { %> selected<% } %>><%= option %></option>
-          <% } %>
-        </select>
-        <button class="btn btn--outline" type="submit">View year</button>
-      </div>
-    </form>
+  <% if (hasSample) { %>
+    <div class="notice notice--draft report-sample-notice" role="note">
+      <p><strong>Sample data for demonstration.</strong> Documents marked “(sample)” and the spending figures on this page are invented to show how the page works. They are not Solomon Rise &amp; Care Association’s real accounts.</p>
+    </div>
   <% } %>
 
-  <section class="card report-card report-disclosures" aria-labelledby="documents-heading">
-    <h2 id="documents-heading"><%- t('financial-reports.documents.title', "Annual reports and filings") %><% if (year) { %> for <%= year %><% } %></h2>
-    <%- include('../partials/report-document-groups', { groups: annualSections, emptyMessage: year ? `No public copy posted for ${year}.` : 'No public copy posted yet.' }) %>
-  </section>
-
-  <section class="card report-card report-disclosures" aria-labelledby="disclosures-heading">
-    <h2 id="disclosures-heading"><%- t('financial-reports.disclosures.title', "Public disclosures and governance") %></h2>
-    <%- include('../partials/report-document-groups', { groups: disclosureSections, emptyMessage: 'No public copy posted yet.' }) %>
-  </section>
+  <div class="report-actions">
+    <% if (years.length) { %>
+      <form class="reports-year" method="get" action="/financial-reports">
+        <label for="report-year">Reporting year</label>
+        <div class="reports-year__controls">
+          <select id="report-year" name="year">
+            <% for (const option of years) { %>
+              <option value="<%= option %>"<% if (option === year) { %> selected<% } %>><%= yearLabel(option) %></option>
+            <% } %>
+          </select>
+          <button class="btn btn--outline" type="submit">View year</button>
+        </div>
+      </form>
+    <% } %>
+    <a href="#documents-heading">Jump to documents</a>
+    <% if (year) { %><a class="btn" href="/financial-reports/download?year=<%= year %>">Download all <%= year %> documents (ZIP)</a><% } %>
+    <a class="btn btn--outline" href="/inquire?type=other&amp;from=/financial-reports">Request a public document</a>
+  </div>
 
   <div id="spending-data" class="report-spending">
     <% if (years.length) { %>
+      <% if (yearToDate) { %>
+        <p class="report-ytd-note"><%= year %> is not finished yet, so these figures are year to date. The annual report and financial statements for <%= year %> follow after the year closes.</p>
+      <% } %>
+      <section class="card report-card" aria-labelledby="spending-heading">
+        <h2 id="spending-heading"><%- t('financial-reports.spending.title', "Where the money goes") %></h2>
+        <% if (categories.length) { %>
+          <p class="report-total"><span>Reported <%= spendingWord %> (USD)</span><strong><%= formatUsd(totalCents) %></strong></p>
+          <dl class="spending-breakdown">
+            <% for (const category of categories) { %>
+              <div class="spending-row">
+                <dt><%= category.category %><small><%= category.pillar_name || 'Administration' %></small></dt>
+                <dd><%= formatUsd(category.cents) %></dd>
+                <% if (totalCents > 0n) { %>
+                  <progress aria-hidden="true" value="<%= category.cents %>" max="<%= totalCents %>"></progress>
+                <% } %>
+              </div>
+            <% } %>
+          </dl>
+        <% } else { %>
+          <p>No annual spending figures are available for <%= year %>.</p>
+        <% } %>
+      </section>
+
       <% if (annualSpending.length) { %>
         <div class="reports-charts">
           <section class="card report-card" aria-labelledby="allocation-heading" data-spending-allocation>
             <h2 id="allocation-heading"><%- t('financial-reports.allocation.title', "Spending by area") %></h2>
             <% if (areas.length) { %>
-              <p class="report-chart-caption">Share of <%= year %> spending (USD)</p>
+              <p class="report-chart-caption">Share of <%= spendingWord %> (USD)</p>
               <div class="report-allocation">
                 <div class="report-donut" aria-hidden="true" hidden>
                   <canvas width="400" height="400"></canvas>
@@ -79,17 +110,17 @@
                 </ul>
               </div>
             <% } else { %>
-              <p><%= categories.length ? `Reported spending in ${year} totals $0.00.` : `No spending breakdown is available for ${year}.` %></p>
+              <p><%= categories.length ? `Reported spending in ${year} totals $0.` : `No spending breakdown is available for ${year}.` %></p>
             <% } %>
           </section>
 
           <section class="card report-card" aria-labelledby="history-heading">
             <h2 id="history-heading"><%- t('financial-reports.history.title', "Spending by year") %></h2>
-            <p class="report-chart-caption"><%- t('financial-reports.history.caption', "Annual totals (USD)") %></p>
+            <p class="report-chart-caption"><%- t('financial-reports.history.caption', "Totals (USD)") %></p>
             <ul class="report-history">
               <% for (const annual of annualSpending) { %>
                 <li<% if (annual.year === year) { %> class="report-history__selected"<% } %>>
-                  <span><%= annual.year %><% if (annual.year === year) { %> <small>Selected</small><% } %></span>
+                  <span><%= yearLabel(annual.year) %><% if (annual.year === year) { %> <small>Selected</small><% } %></span>
                   <strong><%= formatUsd(annual.cents) %></strong>
                   <meter min="0" max="<%= maxAnnualCents %>" value="<%= annual.cents %>" aria-hidden="true"></meter>
                 </li>
@@ -98,28 +129,18 @@
           </section>
         </div>
       <% } %>
-
-      <section class="card report-card" aria-labelledby="spending-heading">
-        <h2 id="spending-heading"><%- t('financial-reports.spending.title', "Where the money goes") %></h2>
-        <% if (categories.length) { %>
-          <p class="report-total"><span>Reported spending in <%= year %> (USD)</span><strong><%= formatUsd(totalCents) %></strong></p>
-          <dl class="spending-breakdown">
-            <% for (const category of categories) { %>
-              <div class="spending-row">
-                <dt><%= category.category %><small><%= category.pillar_name || 'Administration' %></small></dt>
-                <dd><%= formatUsd(category.cents) %></dd>
-                <% if (totalCents > 0n) { %>
-                  <progress aria-hidden="true" value="<%= category.cents %>" max="<%= totalCents %>"></progress>
-                <% } %>
-              </div>
-            <% } %>
-          </dl>
-        <% } else { %>
-          <p>No annual spending figures are available for <%= year %>.</p>
-        <% } %>
-      </section>
     <% } else { %>
       <p class="story-empty"><%- t('financial-reports.spending.empty', "Financial figures and documents will appear here when they are available.") %></p>
     <% } %>
   </div>
+
+  <section class="card report-card report-disclosures" aria-labelledby="documents-heading">
+    <h2 id="documents-heading"><%- t('financial-reports.documents.title', "Reports and filings") %><% if (year) { %> for <%= yearLabel(year) %><% } %></h2>
+    <%- include('../partials/report-document-groups', { groups: annualSections, emptyMessage: year ? (yearToDate ? `Not available until ${year} closes.` : `No public copy posted for ${year}.`) : 'No public copy posted yet.' }) %>
+  </section>
+
+  <section class="card report-card report-disclosures" aria-labelledby="disclosures-heading">
+    <h2 id="disclosures-heading"><%- t('financial-reports.disclosures.title', "Registration and governance") %></h2>
+    <%- include('../partials/report-document-groups', { groups: disclosureSections, emptyMessage: 'No public copy posted yet.' }) %>
+  </section>
 </div>
