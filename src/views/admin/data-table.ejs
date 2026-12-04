@@ -12,7 +12,8 @@
   const fkLabel = (f, v) => ((fkLookups[f.name] || []).find((o) => Number(o[f.valueCol]) === Number(v)) || {})[f.labelCol];
 %>
 <section class="wrap">
-  <%- include('../partials/back-link', { href: businessOnly ? '/admin/site-editor' : '/admin/data', label: businessOnly ? 'Site editor' : 'Records and lists' }) %>
+  <%# Stories / Programs opened from the staff menu get no back link (showRecordsBack, routes/dataEditor.js). %>
+  <% if (showRecordsBack) { %><%- include('../partials/back-link', { href: businessOnly ? '/admin/site-editor' : '/admin/data', label: businessOnly ? 'Site editor' : 'Records and lists' }) %><% } %>
   <h1><%= def.label %></h1>
   <% if (businessOnly) { %>
     <p>Edit the information shown on each business profile and its card on the Our businesses page.</p>

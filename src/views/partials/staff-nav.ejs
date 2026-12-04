@@ -66,6 +66,8 @@
   // opts.also: other paths that belong to the same menu item (e.g. one field report's page).
   const allLinks = groups.flatMap((g) => g.links.flatMap((link) => [link, ...(link[2]?.children || [])]));
   const linkOpts = Object.fromEntries(allLinks.map(([href, , opts = {}]) => [href, opts]));
+  // Stories / Programs from the menu: ?from=menu hides their "Records and lists" back link (routes/dataEditor.js).
+  const menuHref = (href) => (['/admin/data/story', '/admin/data/program'].includes(href) ? href + '?from=menu' : href);
   const under = (base) => currentPath === base || currentPath.startsWith(base + '/');
   const active = (href) => {
     if ((linkOpts[href]?.also || []).some(under)) return true;
@@ -93,7 +95,7 @@
     <ul class="site-menu__links<%= sub ? ' site-menu__subpages' : '' %>">
       <% list.forEach((entry) => { %>
         <% if (Array.isArray(entry)) { const [href, label, opts = {}] = entry; %>
-          <li><a href="<%= href %>"<%- active(href) ? ' aria-current="page"' : '' %><%- opts.newTab ? ' target="srca-field-app" rel="noopener"' : '' %>><%= label %><% if (opts.newTab) { %><span class="sr-only"> (opens in a new tab)</span><% } %></a></li>
+          <li><a href="<%= menuHref(href) %>"<%- active(href) ? ' aria-current="page"' : '' %><%- opts.newTab ? ' target="srca-field-app" rel="noopener"' : '' %>><%= label %><% if (opts.newTab) { %><span class="sr-only"> (opens in a new tab)</span><% } %></a></li>
         <% } else { %>
           <li>
             <details class="site-menu__section"<% if (entry.name) { %> name="<%= entry.name %>"<% } %><%- entry.open ? ' open' : '' %>>
@@ -139,7 +141,7 @@
           <ul>
             <% group.links.forEach(([href, label, opts = {}]) => { %>
               <li<% if (opts.children) { %> class="staff-nav__branch"<% } %>>
-                <a href="<%= href %>"<%- active(href) ? ' aria-current="page"' : '' %><%- opts.newTab ? ' target="srca-field-app" rel="noopener"' : '' %>><%= label %><% if (opts.newTab) { %><span class="sr-only"> (opens in a new tab)</span><% } %></a>
+                <a href="<%= menuHref(href) %>"<%- active(href) ? ' aria-current="page"' : '' %><%- opts.newTab ? ' target="srca-field-app" rel="noopener"' : '' %>><%= label %><% if (opts.newTab) { %><span class="sr-only"> (opens in a new tab)</span><% } %></a>
                 <% if (opts.children) { %>
                   <details class="staff-nav__subnav"<% if (under(href)) { %> open<% } %>>
                     <summary aria-label="<%= label %> submenu"></summary>

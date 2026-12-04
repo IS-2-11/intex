@@ -49,6 +49,19 @@ function createDataEditorRouter({ db, csrf }) {
   const notFound = (res) => res.status(404).render("errors/404", { title: "Not found", pageClass: "page-error" });
   const singular = (table) => (table === "story" ? "story" : "program");
 
+  // Stories and Programs are also in the staff menu. Their "Records and lists" back link only shows
+  // when the user came from Records & lists (?from=records), not from the menu (?from=menu). A
+  // cookie remembers which way they came in, so the link stays right after edits and saves.
+  const MENU_TABLES = ["story", "program"];
+  const BACK_COOKIE = "srca_data_back";
+  function showRecordsBack(req, res, tableName) {
+    if (!MENU_TABLES.includes(tableName)) return true;
+    const cookie = { path: "/admin/data", httpOnly: true, sameSite: "lax", secure: req.secure };
+    if (req.query.from === "records") { res.cookie(BACK_COOKIE, tableName, cookie); return true; }
+    if (req.query.from === "menu") { res.clearCookie(BACK_COOKIE, cookie); return false; }
+    return req.cookies?.[BACK_COOKIE] === tableName;
+  }
+
   async function renderTable(res, req, tableName, { status = 200, notice = null, error = null, editId = null, formValues = null, businessOnly = false } = {}) {
     const query = req.method === "GET" ? req.query : {};
     const data = await editor.loadTableView(tableName, businessOnly ? { ...query, f_program_type: "business" } : query, { businessOnly });
@@ -86,6 +99,7 @@ function createDataEditorRouter({ db, csrf }) {
       pendingDeletion: deletionRequests.find((request) => request.program_id === editId),
       actorId: req.user.user_id,
       filterFields: businessOnly ? data.filterFields.filter((f) => f.name !== "program_type") : data.filterFields,
+      showRecordsBack: businessOnly || showRecordsBack(req, res, tableName),
       recordPath: businessOnly ? "/admin" + BUSINESS_PAGES_PATH : `/admin/data/${tableName}`,
       publicBusinessUrl: publicBusiness ? `/businesses/${publicBusiness.slug}` : null,
       versioned,

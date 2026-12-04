@@ -261,7 +261,17 @@ test("Programs and Stories start with an Add button that opens the form; Stories
   const stories = (await agent.get("/admin/data/story")).text;
   assert.match(stories, /<summary class="btn">Add story<\/summary>/);
   assert.match(stories, /Post a new story to the website/);
-  assert.match(stories, /<a href="\/admin\/data\/story" aria-current="page">Stories<\/a>/);
+  assert.match(stories, /<a href="\/admin\/data\/story\?from=menu" aria-current="page">Stories<\/a>/);
+
+  // The "Records and lists" back link shows only when Stories was opened from Records & lists.
+  const backLink = /class="back-link" href="\/admin\/data"/;
+  assert.doesNotMatch((await agent.get("/admin/data/story?from=menu")).text, backLink, "opened from the menu");
+  assert.doesNotMatch((await agent.get("/admin/data/story")).text, backLink, "still from the menu after a reload");
+  assert.match((await agent.get("/admin/data")).text, /href="\/admin\/data\/story\?from=records"/);
+  assert.match((await agent.get("/admin/data/story?from=records")).text, backLink, "opened from Records & lists");
+  assert.match((await agent.get("/admin/data/story")).text, backLink, "remembered after a save or reload");
+  assert.match((await agent.get("/admin/data/pillar")).text, backLink, "tables not in the menu always have it");
+  await agent.get("/admin/data/story?from=menu");
 
   // A save that fails validation comes back with the form already open.
   const csrf = extractToken(stories);

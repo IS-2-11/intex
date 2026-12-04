@@ -18,7 +18,7 @@
   <ul class="grid grid--three card-list">
     <% common.forEach((t) => { %>
       <li>
-        <a class="card action-card" href="/admin/data/<%= t.name %>">
+        <a class="card action-card" href="/admin/data/<%= t.name %>?from=records">
           <strong><%= t.label %></strong>
           <span><%= t.description %></span>
         </a>
@@ -31,7 +31,7 @@
     <ul class="grid grid--three card-list">
       <% lookups.forEach((t) => { %>
         <li>
-          <a class="card action-card" href="/admin/data/<%= t.name %>">
+          <a class="card action-card" href="/admin/data/<%= t.name %>?from=records">
             <strong><%= t.label %></strong>
             <span><%= t.description %></span>
           </a>

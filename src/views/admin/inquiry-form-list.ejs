@@ -38,7 +38,10 @@
         <label for="new-form-title">Form title</label>
         <input id="new-form-title" name="title" type="text" maxlength="<%= labelLimit %>" value="<%= titleInput %>" required>
       </div>
-      <div><button class="btn" type="submit">Create form draft</button></div>
+      <div class="user-actions">
+        <button class="btn" type="submit">Create form draft</button>
+        <a class="btn btn--outline" href="/admin/site-editor/inquiry-form">Cancel</a>
+      </div>
     </form>
   </details>
 </section>
