@@ -78,7 +78,7 @@ and program profiles.
    public site changes yet.
 3. Click **Submit for review**, then **Approve and publish** (it goes live) or **Send back** with a note.
    For now one admin can do both steps. The two-admin rule (the person who submitted a draft cannot
-   approve it) is built in and comes back on when the server setting `SITE_REQUIRE_SECOND_ADMIN=1` is set. **Throw away this draft** deletes a draft.
+   approve it) is built in and comes back on when the server setting `SITE_REQUIRE_SECOND_ADMIN=1` is set. **Throw away this draft** deletes a draft. The same setting covers **business page deletion**: while it is off, the admin who asked to delete a business page can also approve the deletion.
 4. **Business manager** (under Site editor) edits each business page. Deleting a business page is a
    request that another admin reviews before it happens.
 5. **Form editor** (under Site editor) changes the inquiry form: add your own questions (short text,
