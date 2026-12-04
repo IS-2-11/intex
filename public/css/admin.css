@@ -1102,3 +1102,26 @@
 .record-photo__preview { margin: 0 0 .75rem; }
 .record-photo__preview img { display: block; max-width: min(100%, 20rem); height: auto; border-radius: 6px; border: 1px solid var(--line, #d6dde3); }
 .record-photo__note { padding: .5rem .75rem; border-left: .25rem solid #b45309; background: #fff7ed; }
+
+/* ---------- Phone menu: hamburger panel ----------
+   Below 860px the sidebar is hidden and the same links live in a hamburger at the end of the
+   Public website / Sign out row (partials/staff-nav.ejs, variant 'panel'). It reuses the public
+   site's right-side site-menu panel from site.css. */
+.staff-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem 0.85rem;
+}
+
+.site-menu__panel .staff-profile {
+  margin: 0 0 0.85rem;
+}
+
+@media (min-width: 860px) {
+  .staff-site-menu { display: none; }
+}
+
+@media (max-width: 859.98px) {
+  .staff-layout .staff-nav { display: none; }
+  .staff-header__actions { flex: 1 1 100%; justify-content: space-between; }
+}

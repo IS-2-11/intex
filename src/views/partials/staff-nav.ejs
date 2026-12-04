@@ -7,6 +7,10 @@
   A link with a third item { newTab: true } opens in its own browser tab (the field app, so the CRM
   tab stays open behind it). The tab has a name (srca-field-app), so clicking again goes back to
   the field app tab that is already open instead of opening another one.
+  variant 'panel' (included by partials/header.ejs): the same links as a hamburger menu that slides
+  in from the right on phones, using the public site's site-menu component (site.css, site-menu.js):
+  the top links stay plain, each group becomes a section that drills down. Phones see only this
+  panel; wide screens see only the sidebar (admin.css).
 -%>
 <%
   const role = user.role_name;
@@ -76,6 +80,46 @@
     return currentPath === href || (href !== '/admin' && currentPath.startsWith(href + '/'));
   };
 %>
+<% if (locals.variant === 'panel') {
+  const groupOpen = (group) => group.links.some(([href, , opts = {}]) => active(href) || (opts.children || []).some(([path]) => active(path)));
+  const flat = groups.length === 1; // field staff: one short list, nothing to drill into
+  // Each entry is a plain link [href, label, opts], or a drill-down section { label, open, links }.
+  const entries = groups.flatMap((group) => (!group.heading || flat)
+    ? group.links
+    : [{ label: group.heading, name: 'staff-menu-section', open: groupOpen(group), links: group.links.map(([href, label, opts = {}]) => opts.children
+        ? { label, open: under(href), links: [[href, label + ' overview'], ...opts.children] }
+        : [href, label, opts]) }]);
+  const renderEntries = (list, sub) => { %>
+    <ul class="site-menu__links<%= sub ? ' site-menu__subpages' : '' %>">
+      <% list.forEach((entry) => { %>
+        <% if (Array.isArray(entry)) { const [href, label, opts = {}] = entry; %>
+          <li><a href="<%= href %>"<%- active(href) ? ' aria-current="page"' : '' %><%- opts.newTab ? ' target="srca-field-app" rel="noopener"' : '' %>><%= label %><% if (opts.newTab) { %><span class="sr-only"> (opens in a new tab)</span><% } %></a></li>
+        <% } else { %>
+          <li>
+            <details class="site-menu__section"<% if (entry.name) { %> name="<%= entry.name %>"<% } %><%- entry.open ? ' open' : '' %>>
+              <summary><%= entry.label %></summary>
+              <% renderEntries(entry.links, true) %>
+            </details>
+          </li>
+        <% } %>
+      <% }) %>
+    </ul>
+  <% };
+%>
+<details class="site-menu staff-site-menu" data-site-menu>
+  <summary class="site-menu__toggle" aria-label="Staff menu"><span class="site-menu__icon" aria-hidden="true"></span></summary>
+  <nav class="site-menu__panel" aria-label="Staff menu links">
+    <div class="staff-profile">
+      <span class="staff-profile__avatar" aria-hidden="true"><%= user.first_name.slice(0, 1) %><%= user.last_name.slice(0, 1) %></span>
+      <div>
+        <strong><%= user.first_name %> <%= user.last_name %></strong>
+        <span><%= roleLabel[role] %></span>
+      </div>
+    </div>
+    <% renderEntries(entries, false) %>
+  </nav>
+</details>
+<% } else { %>
 <aside class="staff-nav">
   <div class="staff-profile">
     <span class="staff-profile__avatar" aria-hidden="true"><%= user.first_name.slice(0, 1) %><%= user.last_name.slice(0, 1) %></span>
@@ -116,3 +160,4 @@
   <script src="/js/staff-nav.js?v=2"></script>
   <script src="/js/staff-filter.js?v=1" defer></script>
 </aside>
+<% } %>
