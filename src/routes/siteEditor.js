@@ -120,7 +120,7 @@ function createSiteEditorRouter({ db, csrf, storage }) {
 
   const renderInquiryForms = (res, directory, { error = null, titleInput = "" } = {}) =>
     res.status(error ? 422 : 200).render("admin/inquiry-form-list", {
-      title: "Form editor", pageClass: "page-admin", forms: directory.forms,
+      title: "Form editor (beta)", pageClass: "page-admin", forms: directory.forms,
       editFormUrl: inquiryFormEditorUrl, labelLimit: LABEL_LIMIT, error, titleInput,
     });
 
@@ -129,7 +129,7 @@ function createSiteEditorRouter({ db, csrf, storage }) {
     if (!selected) return notFound(res);
     const form = readInquiryForm(directory.draft[formKey(slug)]);
     return res.status(error ? 422 : 200).render("admin/inquiry-form-editor", {
-      title: "Form editor", pageClass: "page-admin", form, selected,
+      title: "Form editor (beta)", pageClass: "page-admin", form, selected,
       optional: OPTIONAL, prompts: PROMPTS, questionTypes: TYPES, labelLimit: LABEL_LIMIT,
       widgets: inquiryWidgets(form), fieldWidths: FIELD_WIDTHS, formWidths: FORM_WIDTHS, textHeights: TEXT_HEIGHTS,
       layoutToken: layoutToken(directory.draft[formKey(slug)]),

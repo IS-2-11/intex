@@ -3,12 +3,14 @@
 <section class="wrap">
   <%- include('../partials/back-link', { href: '/admin/site-editor/inquiry-form', label: 'All forms' }) %>
   <header class="staff-heading">
-    <h1>Form editor</h1>
+    <%# Beta label: Spencer reported open problems on 12-03; the team chose to label it rather than remove it before the freeze. %>
+    <h1>Form editor (beta)</h1>
     <p>Editing <strong><%= selected.title %></strong></p>
   </header>
   <% if (error) { %><div class="alert" role="alert"><p><%= error %></p></div><% } %>
   <% if (saved) { %><div class="notice" role="status"><p>Draft saved.</p></div><% } %>
 
+  <p class="notice" role="note"><strong>Beta.</strong> The Form editor is still being tested. Changes stay in a draft until another administrator approves them; the live form does not change until then. After approval, open the public Contact or inquiry form and check it looks right.</p>
   <p>Form changes and new forms use the Inquiry review queue. A different administrator approves them.</p>
   <div class="user-actions">
     <a class="btn" href="/admin/site-editor/inquire">Review and submit draft</a>
