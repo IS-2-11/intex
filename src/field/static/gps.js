@@ -7,8 +7,10 @@ const WAIT_MS = 15000;
 const GOOD_ENOUGH_M = 30; // stop early when the reading is this good
 
 // onUpdate(accuracyMetres) is called for every reading so the screen can show progress.
+// waitMs: how long to look (default 15 s; "Try GPS again" passes 45 s, because without network help,
+// e.g. in airplane mode, a phone can need a minute to find the satellites).
 // Returns { source: "gps", latitude, longitude, accuracy_m, captured_at } or { source: "program", gps_error }.
-export function captureGps(onUpdate) {
+export function captureGps(onUpdate, waitMs = WAIT_MS) {
   return new Promise((resolve) => {
     if (!("geolocation" in navigator)) return resolve({ source: "program", gps_error: "unsupported" });
     let best = null;
@@ -27,7 +29,7 @@ export function captureGps(onUpdate) {
       resolve({ source: "program", gps_error: lastCode === 1 ? "permission_denied" : lastCode === 2 ? "unavailable" : "timeout" });
     };
 
-    timer = setTimeout(finish, WAIT_MS);
+    timer = setTimeout(finish, waitMs);
     try {
       watchId = navigator.geolocation.watchPosition(
         (pos) => {
@@ -42,7 +44,7 @@ export function captureGps(onUpdate) {
           lastCode = err.code;
           if (err.code === 1) finish(); // permission denied will not fix itself
         },
-        { enableHighAccuracy: true, timeout: WAIT_MS, maximumAge: 0 },
+        { enableHighAccuracy: true, timeout: waitMs, maximumAge: 0 },
       );
     } catch {
       finish();

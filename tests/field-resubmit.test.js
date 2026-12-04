@@ -96,7 +96,7 @@ const fixBody = (extra = {}) => ({
 });
 const resubmit = (clientUuid, body, headers = HDR) => request(ctx.app).post(`/field/api/entries/${clientUuid}/resubmit`).set(headers).send(body);
 
-test("my-entries gives a sent-back entry what the phone needs to fix it; other entries get no fix details", async () => {
+test("my-entries gives sent-back and still-pending entries what the phone needs to edit them; approved ones get none", async () => {
   const { clientUuid } = await sentBackEntry();
   const res = await request(ctx.app).get("/field/api/my-entries");
   assert.equal(res.status, 200);
@@ -112,7 +112,7 @@ test("my-entries gives a sent-back entry what the phone needs to fix it; other e
   });
   const pendingRow = (await request(ctx.app).get("/field/api/my-entries")).body.entries.find((r) => r.client_uuid === other.body.client_uuid);
   assert.equal(pendingRow.review_status, "Pending");
-  assert.equal(pendingRow.fix, undefined);
+  assert.ok(pendingRow.fix, "a Pending entry can still be edited from the phone (12-04)");
 });
 
 test("a fix updates the entry, keeps the old version, goes back to Pending, and new photos with consent can be sent", async () => {
@@ -179,12 +179,23 @@ test("only the worker's own sent-back entry, at the version they saw, can be fix
   assert.equal(stale.status, 409);
   assert.equal(stale.body.error, "entry_changed");
 
-  // Once it is back in Pending (or approved), a new fix is refused.
+  // Back in Pending it can still be changed from the phone (12-04: correct a mistake before the
+  // office looks), with a new resubmit id and the new version number. Approved: refused.
   assert.equal((await resubmit(clientUuid, fixBody())).status, 200);
-  const twice = await resubmit(clientUuid, fixBody({ base_version: 2 }));
-  assert.equal(twice.status, 409);
-  assert.equal(twice.body.error, "not_needs_update");
   assert.equal(await count("entry_version", { entry_id: entryId }), 1);
+  const again = await resubmit(clientUuid, fixBody({ base_version: 2, resubmit_id: uuid() }));
+  assert.equal(again.status, 200);
+  assert.equal(await count("entry_version", { entry_id: entryId }), 2);
+  const mine = (await request(ctx.app).get("/field/api/my-entries")).body.entries.find((r) => r.client_uuid === clientUuid);
+  assert.equal(mine.review_status, "Pending");
+  assert.ok(mine.fix, "a Pending entry carries what the phone needs to edit it");
+  const approvedId = (await ctx.db("review_status").where({ status_name: "Approved" }).first("review_status_id")).review_status_id;
+  await ctx.db("field_entry").where({ entry_id: entryId }).update({ review_status_id: approvedId, reviewed_at: new Date() });
+  const late = await resubmit(clientUuid, fixBody({ base_version: 3, resubmit_id: uuid() }));
+  assert.equal(late.status, 409);
+  assert.equal(late.body.error, "not_editable");
+  assert.equal(await count("entry_version", { entry_id: entryId }), 2);
+  assert.equal((await request(ctx.app).get("/field/api/my-entries")).body.entries.find((r) => r.client_uuid === clientUuid).fix, undefined);
 
   assert.equal((await resubmit(clientUuid, fixBody(), {})).status, 403);
 });

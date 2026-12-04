@@ -153,7 +153,12 @@ function findOwnEntry(db, clientUuid, userId) {
     .first("e.entry_id", "t.type_name", db.raw("(select count(*)::int from photo p where p.entry_id = e.entry_id) as photo_count"));
 }
 
-// The field worker's fix for a "Needs update" entry. Like the office's edit, the old values are kept
+// Which office statuses the worker may still change from the phone: "Needs update" (the office asked)
+// and, since the 12-04 walkthrough, "Pending" (nobody has reviewed it yet, so a worker can correct a
+// mistake before the office looks). Never "Approved": those numbers may already be public.
+const EDITABLE_STATUSES = new Set(["Needs update", "Pending"]);
+
+// The field worker's fix for a "Needs update" (or still "Pending") entry. Like the office's edit, the old values are kept
 // in entry_version and the entry goes back to "Pending" for review. Safe to repeat: the phone's
 // resubmit_id is stored in that version, so a retry after a lost answer changes nothing.
 // Returns { status: "resubmitted" | "already", entry_id, review_status, version_no, photos }.
@@ -168,7 +173,7 @@ async function resubmitFieldEntry(db, user, entryId, v, now = new Date()) {
       .whereRaw("data_snapshot->>'resubmit_id' = ?", [v.resubmit_id]).first("version_id");
     if (repeat) return { status: "already", entry_id: entryId, review_status: status, version_no: old.version_no, photos: await photosOfEntry(trx, entryId) };
 
-    if (status !== "Needs update") throw new ApiError(409, "not_needs_update", `The office has not asked for changes to this report (it is ${status.toLowerCase()}).`);
+    if (!EDITABLE_STATUSES.has(status)) throw new ApiError(409, "not_editable", `The office has already reviewed this report (it is ${status.toLowerCase()}). Ask the office to change it.`);
     if (old.version_no !== v.base_version) throw new ApiError(409, "entry_changed", "The office changed this report after you started your fix. Check the latest version, then try again.");
 
     const oldMetrics = await trx("entry_metric").where({ entry_id: entryId }).orderBy("metric_type_id").select("metric_type_id", "metric_value");
@@ -219,14 +224,14 @@ async function listMyEntries(db, userId, limit = 100) {
   const byEntry = new Map(counts.map((c) => [c.entry_id, c]));
   // Entries the office sent back also carry what the phone needs to open them for a fix, so the
   // worker can do it offline later (the list is kept on the phone).
-  const fixIds = rows.filter((r) => r.review_status === "Needs update").map((r) => r.entry_id);
+  const fixIds = rows.filter((r) => EDITABLE_STATUSES.has(r.review_status)).map((r) => r.entry_id);
   const fixMetrics = fixIds.length ? await db("entry_metric").whereIn("entry_id", fixIds).orderBy("metric_type_id").select("entry_id", "metric_type_id", "metric_value") : [];
   return rows.map((r) => ({
     client_uuid: r.client_uuid, entry_date: r.entry_date,
     program_name: r.program_name, entry_type: r.type_name, review_status: r.review_status,
     review_note: r.review_note, synced_at: r.synced_at, reviewed_at: r.reviewed_at, version_no: r.version_no,
     photos: byEntry.get(r.entry_id)?.photos || 0, photos_uploaded: byEntry.get(r.entry_id)?.photos_uploaded || 0,
-    ...(r.review_status === "Needs update" ? {
+    ...(EDITABLE_STATUSES.has(r.review_status) ? {
       fix: {
         program_id: r.program_id, entry_type_id: r.entry_type_id, note: r.note || "",
         metrics: fixMetrics.filter((m) => m.entry_id === r.entry_id).map((m) => ({ metric_type_id: m.metric_type_id, value: Number(m.metric_value) })),

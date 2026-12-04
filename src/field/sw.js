@@ -7,7 +7,15 @@
 //                page: on a slow or dead connection waiting is worse than a slightly older page
 //   - app files: cache first (they never change within one version)
 //   - /field/api and everything else: not touched here. The app handles its own offline queue.
-"use strict";
+//   - sync event (Background Sync, 12-04): when the browser says the connection is back, send the
+//     waiting reports with the SAME code the page uses (static/sync.js), even if the app is closed.
+//
+// Two versions of this file are served (src/routes/field.js): the module version (default) imports
+// sync.js; "?classic=1" drops the lines between the MODULE-ONLY markers for browsers that cannot run
+// a module service worker. The page tries the module version first and falls back (static/app.js).
+// MODULE-ONLY-START
+import { backgroundSend } from "/field/static/sync.js";
+// MODULE-ONLY-END
 
 const VERSION = "__VERSION__";
 const ASSETS = __ASSETS__;
@@ -77,3 +85,18 @@ self.addEventListener("fetch", (event) => {
     })());
   }
 });
+
+// MODULE-ONLY-START
+const OUTBOX_TAG = "srca-outbox"; // registered by the page when a report is waiting (static/app.js)
+self.addEventListener("sync", (event) => {
+  if (event.tag !== OUTBOX_TAG) return;
+  event.waitUntil((async () => {
+    try {
+      await backgroundSend(); // throws while still offline: the browser then tries again later
+    } finally {
+      // Tell any open copy of the app to redraw its list (statuses changed in IndexedDB).
+      for (const client of await self.clients.matchAll({ type: "window" })) client.postMessage({ type: "outbox-changed" });
+    }
+  })());
+});
+// MODULE-ONLY-END

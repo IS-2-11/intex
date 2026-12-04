@@ -178,7 +178,20 @@ this), so tell people to check.
    characters), then signs in at `/field` and sets up two-step sign in with an authenticator app
    on that phone. They land straight in the field app.
 5. They wait until the app says "Hello, (their name)". This saves the app and the project list on
-   the phone so it works without signal. Optional: Chrome menu, **Add to Home screen**.
+   the phone so it works without signal. Optional: tap **Install app** on the home screen of the
+   app (or Chrome menu, **Add to Home screen**).
+
+**What field workers see (updated 12-04):**
+- Reports saved without signal say **Saved on phone, waiting to send**. They send by themselves as
+  soon as the connection is back (within about 10 seconds while the app is open; in Chrome on
+  Android also after the app is closed). **Send now** forces a try. A bar shows "Sending 3 of 10".
+- A report still waiting on the phone has **Edit**. A sent report that is **Waiting for review**
+  has **Edit and resend**; one marked **Needs update** has **Fix and resend**. Approved reports
+  cannot be changed from the phone; the office edits those.
+- GPS is slow in airplane mode or indoors (no network help). After 15 seconds the app uses the
+  project's place; **Try GPS again** outside waits 45 seconds.
+- Photos are made smaller on the phone (about 0.2 to 0.9 MB each, depending on how detailed the
+  picture is); each photo shows how big it was before.
 
 **New temporary password** on a row still works for someone who can't get email: it shows a
 password once, which you give them privately; they change it at `/account/password`.
