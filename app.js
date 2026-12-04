@@ -38,7 +38,7 @@ const { createConsentAdminRouter, createPublicPhotoRouter } = require("./src/rou
 const { createDataEditorRouter } = require("./src/routes/dataEditor");
 const { createDocumentFilesRouter } = require("./src/routes/documentFiles");
 const { siteTextLocals, createSiteEditorRouter, createSiteImageRouter } = require("./src/routes/siteEditor");
-const { renderMarkup } = require("./src/services/siteText");
+const { renderMarkup, secondAdminRequired } = require("./src/services/siteText");
 const { inquiryFormView } = require("./src/services/inquiryForm");
 
 // Field app access: signed-in staff with the field, admin or editor role. requireRole sends pages to
@@ -61,6 +61,7 @@ function createApp({
   app.disable("x-powered-by"); // don't advertise the framework
   app.set("db", db); // read by loadUser (src/middleware/auth.js) so other route files can reuse it
   app.set("config", config);
+  app.locals.siteSecondAdmin = secondAdminRequired; // views hide "approve your own draft" only while the rule is on
   app.locals.triage = triage; // tests wait on triage.idle() because triage runs in the background
   app.locals.mailer = mailer; // server.js starts its timer; tests call mailer.processQueue()
   app.set("trust proxy", config.trustProxyHops); // see config: exact number of proxies in front of us

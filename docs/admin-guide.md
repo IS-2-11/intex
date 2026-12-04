@@ -76,9 +76,9 @@ and program profiles.
 2. Click any outlined text and type. Use `**bold**` for bold and `[words](https://...)` for a link.
    Background pictures can be replaced (they are saved as WebP). Click **Save draft**. Nothing on the
    public site changes yet.
-3. Click **Submit for review**. A **different admin** opens **Site editor**, checks the draft, and
-   clicks **Approve and publish** (it goes live) or **Send back** with a note. The person who submitted a draft
-   cannot approve it. **Throw away this draft** deletes a draft.
+3. Click **Submit for review**, then **Approve and publish** (it goes live) or **Send back** with a note.
+   For now one admin can do both steps. The two-admin rule (the person who submitted a draft cannot
+   approve it) is built in and comes back on when the server setting `SITE_REQUIRE_SECOND_ADMIN=1` is set. **Throw away this draft** deletes a draft.
 4. **Business manager** (under Site editor) edits each business page. Deleting a business page is a
    request that another admin reviews before it happens.
 5. **Form editor** (under Site editor) changes the inquiry form: add your own questions (short text,

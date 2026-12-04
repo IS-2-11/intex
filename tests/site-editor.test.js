@@ -3,6 +3,8 @@
 // On-page Site editor: admins only, drafts never change the public site, a DIFFERENT admin must
 // approve, **bold** / [links](url) render safely, and no HTML from staff ever reaches the page.
 
+// These tests cover the two-admin rule, so they turn it on (it is off by default since 12-03).
+process.env.SITE_REQUIRE_SECOND_ADMIN = "1";
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const request = require("supertest");

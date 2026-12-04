@@ -2,7 +2,7 @@
     buttons and version history. Approve needs a different admin than the one who submitted. %>
 <%
   const r = d.draft ? d.draft.review : null;
-  const mine = r && Number(r.by) === Number(me);
+  const mine = r && Number(r.by) === Number(me) && siteSecondAdmin(); // with the rule off, the submitter sees Approve too
   const imgUrl = (v) => v ? `/site-images/${String(v).slice(5)}` : null;
   const prettyKey = (k) => k.replace(/^img:/, 'Photo: ').replace(/^[a-z-]+\./, '').replace(/[.-]/g, ' ');
 %>
