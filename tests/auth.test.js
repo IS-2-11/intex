@@ -281,12 +281,44 @@ test("session idle timeout and 12 hour absolute limit", async () => {
 });
 
 // ---------- roles ----------
+test("Staff (editor) see and manage only Viewer and Field staff users; admins manage everyone", async () => {
+  const editorUser = await addUser("editor");
+  const staff = await signIn(editorUser.email);
+  const otherAdmin = await addUser("admin");
+  const otherEditor = await addUser("editor");
+  const v = await addUser("viewer");
+  const roles = Object.fromEntries((await ctx.db("role").select("role_id", "role_name")).map((r) => [r.role_name, r.role_id]));
+  const page = await staff.get("/admin/users");
+  assert.equal(page.status, 200);
+  assert.ok(page.text.includes(v.email), "sees viewers");
+  assert.ok(!page.text.includes(otherAdmin.email) && !page.text.includes(otherEditor.email), "doesn't see admins or Staff");
+  assert.doesNotMatch(page.text, /<option value="\d+"[^>]*>Administrator</);
+  assert.doesNotMatch(page.text, /reset-password/);
+  const csrf = extractToken(page.text);
+  // Viewer -> Field staff: allowed.
+  assert.equal((await staff.post(`/admin/users/${v.userId}/role`).type("form").send({ _csrf: csrf, role_id: roles.field })).status, 200);
+  assert.equal((await ctx.db("staff_user").where({ user_id: v.userId }).first("role_id")).role_id, roles.field);
+  // Field -> Admin, and changing an admin: refused.
+  assert.equal((await staff.post(`/admin/users/${v.userId}/role`).type("form").send({ _csrf: csrf, role_id: roles.admin })).status, 422);
+  assert.equal((await staff.post(`/admin/users/${otherAdmin.userId}/role`).type("form").send({ _csrf: csrf, role_id: roles.viewer })).status, 422);
+  assert.equal((await ctx.db("staff_user").where({ user_id: otherAdmin.userId }).first("role_id")).role_id, roles.admin);
+  // Create: viewer ok, admin refused. Reset / deactivate stay admin-only.
+  assert.equal((await staff.post("/admin/users").type("form").send({ _csrf: csrf, email: uniq("newv"), first_name: "N", last_name: "V", role_id: roles.viewer })).status, 201);
+  assert.equal((await staff.post("/admin/users").type("form").send({ _csrf: csrf, email: uniq("newa"), first_name: "N", last_name: "A", role_id: roles.admin })).status, 422);
+  assert.equal((await staff.post(`/admin/users/${v.userId}/deactivate`).type("form").send({ _csrf: csrf })).status, 403);
+  // Admins see everyone.
+  const admin = await signIn(otherAdmin.email);
+  const all = (await admin.get("/admin/users")).text;
+  assert.ok(all.includes(otherEditor.email) && all.includes(v.email));
+});
+
+
 test("requireRole: viewers and editors get 403 on admin pages, admins get in, anonymous visitors go to login", async () => {
   const viewer = await signIn((await addUser("viewer")).email);
   const editor = await signIn((await addUser("editor")).email);
   for (const a of [viewer, editor]) {
     assert.equal((await a.get("/admin")).status, 200);
-    for (const p of ["/admin/users", "/admin/audit"]) {
+    for (const p of a === editor ? ["/admin/audit"] : ["/admin/users", "/admin/audit"]) {
       const r = await a.get(p);
       assert.equal(r.status, 403);
       assert.match(r.text, /don't have access/);

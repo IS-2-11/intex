@@ -52,7 +52,7 @@
           heading: 'Settings & help',
           links: [
             ['/admin/data', 'Records & lists'],
-            ...(role === 'admin' ? [['/admin/users', 'Staff & access'], ['/admin/audit', 'Activity log']] : []),
+            ...(role === 'admin' ? [['/admin/users', 'Staff & access'], ['/admin/audit', 'Activity log']] : role === 'editor' ? [['/admin/users', 'Staff & access']] : []),
             ['/admin/help', 'Help & backups'],
             ['/account/password', 'Change password'],
           ],

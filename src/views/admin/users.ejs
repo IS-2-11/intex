@@ -9,6 +9,7 @@
 <% const roleLabels = { admin: 'Administrator', editor: 'Staff', viewer: 'Viewer', field: 'Field staff' }; /* role_name 'editor' is shown as Staff */ %>
 <section class="wrap">
   <h1>Staff users</h1>
+  <% if (!canManageAccounts) { %><p>As Staff you can see Viewer and Field staff accounts, add new ones, and switch them between those two roles. Ask an administrator to deactivate an account or reset a password or two-step sign in.</p><% } %>
   <% if (adminStatus.warn) { %><div class="alert" role="alert"><p>Only <%= adminStatus.activeAdmins %> active admin. Keep at least 2 so one can reset the other's sign-in.</p></div><% } %>
   <% if (error) { %><div class="alert" role="alert"><p><%= error %></p></div><% } %>
   <% if (notice) { %><div class="notice" role="status"><p><%= notice %></p></div><% } %>
@@ -41,7 +42,7 @@
     <button class="btn" type="submit">Create user</button>
   </form>
 
-  <h2>All users</h2>
+  <h2><%= canManageAccounts ? 'All users' : 'Viewer and Field staff users' %></h2>
   <div class="table-wrap" role="region" aria-label="Staff users" tabindex="0">
   <table class="table">
     <caption class="hp">Staff users and their actions</caption>
@@ -65,6 +66,7 @@
               </select>
               <button class="btn btn--small btn--outline" type="submit">Change role<span class="hp"> for <%= who %></span></button>
             </form>
+            <% if (canManageAccounts) { %>
             <form class="inline-form" method="post" action="/admin/users/<%= u.user_id %>/<%= u.is_active ? 'deactivate' : 'reactivate' %>">
               <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
               <button class="btn--link" type="submit"><%= u.is_active ? 'Deactivate' : 'Reactivate' %><span class="hp"> <%= who %></span></button>
@@ -77,6 +79,7 @@
               <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
               <button class="btn--link" type="submit">New temporary password<span class="hp"> for <%= who %></span></button>
             </form>
+            <% } %>
           </div>
         </td>
       </tr>

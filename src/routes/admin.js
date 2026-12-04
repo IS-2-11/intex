@@ -62,38 +62,70 @@ function createAdminRouter({ db, csrf, users, mailer, now = () => Date.now() }) 
   });
 
   // ---------- users ----------
-  async function renderUsers(res, { status = 200, error = null, notice = null, created = null } = {}) {
-    const [list, roles, adminStatus] = await Promise.all([users.list(), users.listRoles(), users.adminStatus()]);
-    res.status(status).render("admin/users", { title: "Staff users", list, roles, adminStatus, error, notice, created });
+  // Admins see and manage everyone. Staff (role_name 'editor') see only Viewer and Field staff
+  // accounts, can add new ones, and can switch them between Viewer and Field staff. Deactivating
+  // and resetting passwords or two-step sign in stay admin-only. Enforced here on the server; the
+  // page only hides what a Staff user can't use.
+  const manageUsers = requireRole("admin", "editor");
+  const LIMITED_ROLES = ["viewer", "field"];
+  const isAdmin = (req) => req.user.role_name === "admin";
+
+  async function roleById(roleId) {
+    return db("role").where({ role_id: Number(roleId) || 0 }).first("role_id", "role_name");
+  }
+  // Throws a RuleError (shown on the page as a 422) if a Staff user reaches outside their scope.
+  async function checkScope(req, { targetId = null, roleId = null } = {}) {
+    if (isAdmin(req)) return;
+    const denied = new users.RuleError("Staff accounts can only manage Viewer and Field staff users.");
+    if (roleId !== null) {
+      const role = await roleById(roleId);
+      if (!role || !LIMITED_ROLES.includes(role.role_name)) throw denied;
+    }
+    if (targetId !== null) {
+      const target = await users.findById(targetId);
+      if (!target || !LIMITED_ROLES.includes(target.role_name)) throw denied;
+    }
   }
 
-  router.get("/users", adminOnly, (req, res) => renderUsers(res));
+  async function renderUsers(req, res, { status = 200, error = null, notice = null, created = null } = {}) {
+    const admin = isAdmin(req);
+    const [all, allRoles, adminStatus] = await Promise.all([users.list(), users.listRoles(), admin ? users.adminStatus() : { warn: false }]);
+    const list = admin ? all : all.filter((u) => LIMITED_ROLES.includes(u.role_name));
+    const roles = admin ? allRoles : allRoles.filter((r) => LIMITED_ROLES.includes(r.role_name));
+    res.status(status).render("admin/users", { title: "Staff users", list, roles, adminStatus, error, notice, created, canManageAccounts: admin });
+  }
+
+  router.get("/users", manageUsers, (req, res) => renderUsers(req, res));
 
   // Small wrapper for the user-management buttons: validates the :id, runs the action, then
   // re-renders the users page with a notice or the error message.
   const act = (fn, notice) => async (req, res) => {
     const id = Number(req.params.id);
-    if (!Number.isInteger(id)) return renderUsers(res, { status: 404, error: "User not found." });
+    if (!Number.isInteger(id)) return renderUsers(req, res, { status: 404, error: "User not found." });
     try {
       const extra = await fn(req, id);
-      return renderUsers(res, { notice, ...(extra || {}) });
+      return renderUsers(req, res, { notice, ...(extra || {}) });
     } catch (err) {
-      if (err instanceof users.RuleError) return renderUsers(res, { status: 422, error: err.message });
+      if (err instanceof users.RuleError) return renderUsers(req, res, { status: 422, error: err.message });
       throw err;
     }
   };
 
-  router.post("/users", adminOnly, checkCsrf, async (req, res) => {
+  router.post("/users", manageUsers, checkCsrf, async (req, res) => {
     try {
+      await checkScope(req, { roleId: req.body.role_id });
       const r = await users.create(req.user.user_id, { email: req.body.email, firstName: req.body.first_name, lastName: req.body.last_name, roleId: req.body.role_id });
-      return renderUsers(res, { status: 201, created: { email: String(req.body.email).trim().toLowerCase(), password: r.tempPassword } });
+      return renderUsers(req, res, { status: 201, created: { email: String(req.body.email).trim().toLowerCase(), password: r.tempPassword } });
     } catch (err) {
-      if (err instanceof users.RuleError) return renderUsers(res, { status: 422, error: err.message });
+      if (err instanceof users.RuleError) return renderUsers(req, res, { status: 422, error: err.message });
       throw err;
     }
   });
 
-  router.post("/users/:id/role", adminOnly, checkCsrf, act((req, id) => users.changeRole(req.user.user_id, id, req.body.role_id), "Role updated."));
+  router.post("/users/:id/role", manageUsers, checkCsrf, act(async (req, id) => {
+    await checkScope(req, { targetId: id, roleId: req.body.role_id });
+    await users.changeRole(req.user.user_id, id, req.body.role_id);
+  }, "Role updated."));
   router.post("/users/:id/deactivate", adminOnly, checkCsrf, act((req, id) => users.setActive(req.user.user_id, id, false), "User deactivated. Any open session ends on their next click."));
   router.post("/users/:id/reactivate", adminOnly, checkCsrf, act((req, id) => users.setActive(req.user.user_id, id, true), "User reactivated."));
   router.post("/users/:id/reset-mfa", adminOnly, checkCsrf, act(async (req, id) => { await users.resetMfa(req.user.user_id, id); mailer.notifyStaff(id, "mfa_reset", req.user.user_id); }, "Two-step sign in reset. They will set it up again at their next sign in."));
