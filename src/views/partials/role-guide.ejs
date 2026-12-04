@@ -1,44 +1,27 @@
 <%#
-  "What each role can do" table, shown on Staff & access (admin/users.ejs) and Help
-  (admin/help.ejs). Plain-language summary of the rules the server enforces with requireRole()
-  and role.can_publish (src/middleware/auth.js). If a role's rights change in code, update this.
+  "What each role can do", shown on Staff & access (admin/users.ejs) and Help (admin/help.ejs).
+  Plain-language summary of the rules the server enforces with requireRole() and
+  role.can_publish (src/middleware/auth.js). If a role's rights change in code, update this.
+  A simple bordered list (not a table or cards) so it reads well on phones too.
 -%>
-<section class="card help-card role-guide" aria-labelledby="role-guide-heading">
+<%
+  const roleGuide = [
+    ['Administrator', 'CRM', 'Everything an editor can, plus manage staff accounts and roles, reset passwords and two-step sign in, read the activity log, export inquiries to CSV, correct field entries and settle sync conflicts.', 'Nothing. Keep at least two admins so one can reset the other.'],
+    ['Editor', 'CRM', 'Approve or send back field reports, answer inquiries, add programs and stories, edit and publish website pages, record or withdraw consent, use the field app.', 'Manage staff, read the activity log, export CSV.'],
+    ['Viewer', 'CRM', 'Read everything in the CRM: impact reports, field entries, inquiries, programs, stories.', 'Change, approve or publish anything; use the field app.'],
+    ['Field staff', 'field app', 'Record visits, people served and business numbers with GPS and photos (works offline), and fix reports the office sent back.', 'Open the CRM.'],
+  ];
+%>
+<section class="role-guide" aria-labelledby="role-guide-heading">
   <h2 id="role-guide-heading">What each role can do</h2>
-  <div class="table-wrap" role="region" aria-label="Staff roles" tabindex="0">
-    <table class="table">
-      <thead><tr><th scope="col">Role</th><th scope="col">Who it is for</th><th scope="col">Can do</th><th scope="col">Cannot do</th><th scope="col">Lands on after sign in</th></tr></thead>
-      <tbody>
-        <tr>
-          <th scope="row">Administrator</th>
-          <td>SR&amp;C leadership and whoever runs the site</td>
-          <td>Everything an editor can, plus add staff and change roles, reset passwords and two-step sign in, read the activity log, export inquiries to CSV, correct field entries and settle sync conflicts.</td>
-          <td>Nothing is blocked. Keep at least two admins so one can reset the other.</td>
-          <td>CRM workspace</td>
-        </tr>
-        <tr>
-          <th scope="row">Editor</th>
-          <td>Office staff and program managers</td>
-          <td>Approve or send back field reports, answer and assign inquiries, add programs and stories, edit website pages and publish them live, record or withdraw consent, use the field app.</td>
-          <td>Manage staff accounts, read the activity log, export CSV.</td>
-          <td>CRM workspace</td>
-        </tr>
-        <tr>
-          <th scope="row">Viewer</th>
-          <td>Board members, partners or donors who need to see results</td>
-          <td>Read everything in the CRM: impact reports, field entries, inquiries, programs, stories and page history.</td>
-          <td>Change, approve or publish anything; use the field app.</td>
-          <td>CRM workspace</td>
-        </tr>
-        <tr>
-          <th scope="row">Field staff</th>
-          <td>Workers visiting villages and businesses</td>
-          <td>Use the field app (works offline): record visits, people served and business numbers with GPS and photos, and fix reports the office sent back.</td>
-          <td>Open the CRM workspace.</td>
-          <td>Field app</td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
+  <ul class="role-guide__list">
+    <% roleGuide.forEach(([name, home, can, cannot]) => { %>
+      <li>
+        <h3><%= name %> <span class="table-meta">opens the <%= home %> after sign in</span></h3>
+        <p><strong>Can:</strong> <%= can %></p>
+        <p><strong>Cannot:</strong> <%= cannot %></p>
+      </li>
+    <% }) %>
+  </ul>
   <p class="table-meta">Only administrators and editors can publish to the public website. Every change is written to the activity log.</p>
 </section>

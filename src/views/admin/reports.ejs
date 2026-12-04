@@ -26,14 +26,14 @@
     </p>
   </div>
 
-  <p class="form__hint">Click any card, pillar or month to see the reports it is counted from.</p>
+  <p class="form__hint">Click a number, pillar or month to see the reports behind it.</p>
   <dl class="metrics">
-    <%- include('../partials/metric-card', { label: 'People served', value: metrics.peopleServed, href: '/admin/reports/people-served', hint: 'People reached, from approved reports. See it by program.' }) %>
-    <%- include('../partials/metric-card', { label: 'Approved reports', value: metrics.approvedEntries, href: '/admin/entries?status=approved', hint: 'Field reports checked and approved by the office.' }) %>
-    <%- include('../partials/metric-card', { label: 'Pending review', value: metrics.pendingEntries, href: '/admin/review?tab=pending', hint: 'Reports waiting for someone to approve them.' }) %>
-    <%- include('../partials/metric-card', { label: 'Needs update', value: metrics.needsUpdateEntries, href: '/admin/review?tab=needs-update', hint: 'Reports sent back to the field worker for changes.' }) %>
-    <%- include('../partials/metric-card', { label: 'Employees reported', value: metrics.employees, href: '/admin/reports/employees', hint: 'Jobs reported by social businesses. See it by business.' }) %>
-    <%- include('../partials/metric-card', { label: 'Overdue inquiries', value: metrics.overdueInquiries, href: '/admin/inquiries?overdue=1', hint: 'No reply after 5 business days.' }) %>
+    <%- include('../partials/metric-card', { label: 'People served', value: metrics.peopleServed, href: '/admin/reports/people-served' }) %>
+    <%- include('../partials/metric-card', { label: 'Approved reports', value: metrics.approvedEntries, href: '/admin/entries?status=approved' }) %>
+    <%- include('../partials/metric-card', { label: 'Pending review', value: metrics.pendingEntries, href: '/admin/review?tab=pending' }) %>
+    <%- include('../partials/metric-card', { label: 'Needs update', value: metrics.needsUpdateEntries, href: '/admin/review?tab=needs-update' }) %>
+    <%- include('../partials/metric-card', { label: 'Employees reported', value: metrics.employees, href: '/admin/reports/employees' }) %>
+    <%- include('../partials/metric-card', { label: 'Overdue inquiries', value: metrics.overdueInquiries, href: '/admin/inquiries?overdue=1' }) %>
   </dl>
 
   <h2>Impact by pillar</h2>

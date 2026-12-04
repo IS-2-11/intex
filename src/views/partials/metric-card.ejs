@@ -1,14 +1,12 @@
 <%#
   One clickable dashboard number (used inside a <dl class="metrics">). The whole card is the
   link (the ::after of .metric__link stretches over it), so staff can click any number to drill
-  down to the records it is counted from. Expects label, value, href, and optional hint (one short
-  sentence saying what the number means).
+  down to the records it is counted from. Expects label, value, href. The drill-down page says
+  what the number means, so the card itself stays small.
 -%>
 <div class="card metric metric--link">
   <dt>
-    <a class="metric__link" href="<%= href %>"><%= label %></a>
-    <% if (typeof hint !== 'undefined' && hint) { %><span class="metric__hint"><%= hint %></span><% } %>
-    <span class="metric__more" aria-hidden="true">See details &rarr;</span>
+    <a class="metric__link" href="<%= href %>"><%= label %></a><span class="metric__arrow" aria-hidden="true"> &rarr;</span>
   </dt>
   <dd><%= Number(value).toLocaleString('en') %></dd>
 </div>

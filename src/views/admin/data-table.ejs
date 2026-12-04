@@ -7,7 +7,7 @@
     when editing a row or when a save came back with an error. %>
 <%
   const noun = tableName === "story" ? "story" : "program";
-  const addLabel = versioned ? `Add ${noun}` : `Add ${def.label.toLowerCase()} record`;
+  const addLabel = versioned ? `Add ${noun}` : 'Add record';
   const formOpen = Boolean(editRow || formValues || error);
   const fkLabel = (f, v) => ((fkLookups[f.name] || []).find((o) => Number(o[f.valueCol]) === Number(v)) || {})[f.labelCol];
 %>
@@ -16,15 +16,15 @@
   <h1><%= def.label %></h1>
   <% if (tableName === 'document') { %><p><%= def.description %></p><% } %>
   <% if (tableName === 'story') { %>
-    <div class="card help-card">
-      <h2>Post a new story to the website</h2>
+    <section class="story-steps" aria-labelledby="story-steps-heading">
+      <h2 id="story-steps-heading">Post a new story to the website</h2>
       <ol>
         <li>Click <strong>Add story</strong>, write the title and text, and pick the program it belongs to.</li>
         <li>Tick the consent record for every person in the story. <a href="/admin/consent">Record consent first</a> if it is missing.</li>
         <li>Click <strong>Save draft</strong>. Nothing is public yet, so you can come back and edit it.</li>
-        <li>When it is ready<%= canPublish ? '' : ', an admin or editor' %> clicks <strong>Publish live</strong>. It then shows on that pillar's stories page.</li>
+        <li>When it is ready, <%= canPublish ? 'click' : 'an admin or editor clicks' %> <strong>Publish live</strong>. It then shows on that pillar's stories page.</li>
       </ol>
-    </div>
+    </section>
   <% } %>
   <% if (error) { %><div class="alert" role="alert"><p><%= error %></p></div><% } %>
   <% if (notice) { %><div class="notice" role="status"><p><%= notice %></p></div><% } %>
