@@ -18,7 +18,6 @@
   <div class="page-hero__inner business-hero__inner">
     <%- include('../partials/business-logo', { b: business, large: true }) %>
     <div>
-      <p class="eyebrow"><a class="business-back" href="/businesses">Our businesses</a></p>
       <h1><%= business.program_name %></h1>
       <% if (business.tagline) { %><p class="page-hero__lead"><%= business.tagline %></p><% } %>
       <p class="business-hero__meta"><%= business.location_name %>, <%= business.province_name %><% if (business.start_date) { %> · started <%= fmtMonth(business.start_date) %><% } %><% if (statusLabel) { %> · <%= statusLabel %><% } %><% if (business.isSample) { %> · <span class="sample-tag sample-tag--light">Sample business</span><% } %></p>
