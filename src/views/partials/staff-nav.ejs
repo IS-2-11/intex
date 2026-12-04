@@ -41,6 +41,7 @@
         {
           heading: 'Website',
           links: [
+            ...(role === 'admin' ? [['/admin/site-editor', 'Site editor']] : []),
             ['/admin/content', 'Website pages'],
             ['/admin/data/story', 'Stories'],
             ['/admin/data/program', 'Programs'],

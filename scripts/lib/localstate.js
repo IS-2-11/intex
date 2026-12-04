@@ -13,6 +13,7 @@ const DB_DIR = path.join(VAR_DIR, "devdb");
 
 const DEMO_USERS = [
   { email: "admin@example.com", role: "admin" },
+  { email: "admin2@example.com", role: "admin", firstName: "Demo", lastName: "Admin Two" }, // second admin: approves site edits
   { email: "editor@example.com", role: "editor" },
   { email: "viewer@example.com", role: "viewer" },
   { email: "field@example.com", role: "field" },

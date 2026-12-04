@@ -1,0 +1,29 @@
+/* On-page site editor (admins only, ?edit=1 / ?preview=1). Loaded only in those modes. */
+body.se-editing { padding-bottom: 7rem; }
+.se-block { outline: 2px dashed rgba(232, 140, 48, .85); outline-offset: 2px; border-radius: 2px; cursor: text; transition: background-color .15s; }
+.se-block:hover { background-color: rgba(255, 214, 153, .25); }
+.se-block:focus { outline: 3px solid #e88c30; background-color: rgba(255, 255, 255, .12); }
+.se-block.se-changed { outline-color: #2f9e44; outline-style: solid; }
+.se-bar, .se-preview-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9999; background: #082e47; color: #fff; box-shadow: 0 -4px 18px rgba(0,0,0,.25); font-size: 1rem; }
+.se-bar__inner, .se-preview-bar__inner { max-width: 72rem; margin: 0 auto; padding: .75rem 1rem; display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; }
+.se-bar__title { font-weight: 700; margin: 0; }
+.se-bar__hint { margin: 0; opacity: .85; flex: 1 1 16rem; }
+.se-bar__tools, .se-bar__actions { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
+.se-bar button, .se-bar .se-link-btn, .se-preview-bar a { font: inherit; border: 1px solid rgba(255,255,255,.5); background: transparent; color: #fff; border-radius: 6px; padding: .45rem .8rem; cursor: pointer; text-decoration: none; line-height: 1.2; }
+.se-bar button:hover, .se-bar .se-link-btn:hover, .se-preview-bar a:hover { background: rgba(255,255,255,.12); }
+.se-bar button.se-primary { background: #e88c30; border-color: #e88c30; color: #082e47; font-weight: 700; }
+.se-bar button:disabled { opacity: .5; cursor: default; }
+.se-bar__count { font-weight: 600; }
+.se-msg { width: 100%; margin: 0; padding: .4rem .6rem; border-radius: 6px; background: #fff3bf; color: #5c3c00; }
+.se-msg--ok { background: #d3f9d8; color: #14532d; }
+.se-msg--err { background: #ffe3e3; color: #7f1d1d; }
+.se-panel { position: fixed; right: 1rem; bottom: 6.5rem; z-index: 10000; width: min(26rem, calc(100vw - 2rem)); max-height: 60vh; overflow: auto; background: #fff; color: #082e47; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.3); padding: 1rem; }
+.se-panel h2 { font-size: 1.15rem; margin: 0 0 .5rem; }
+.se-panel ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
+.se-panel li { display: grid; grid-template-columns: 6rem 1fr; gap: .6rem; align-items: center; }
+.se-panel li img { width: 6rem; height: 4rem; object-fit: cover; border-radius: 6px; }
+.se-panel label { display: grid; gap: .3rem; font-weight: 600; }
+.se-panel .se-status { grid-column: 1 / -1; margin: 0; font-size: .9rem; }
+.se-review-table td { vertical-align: top; }
+.se-review-table .se-old { color: #6b7280; }
+.se-review-table img { max-width: 14rem; height: auto; border-radius: 6px; }

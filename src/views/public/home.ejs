@@ -9,11 +9,11 @@
 <section class="hero hero--shore">
   <%- include('../partials/home-sunrise') %>
   <div class="hero__inner">
-    <h1>Solomon Rise &amp; Care Association</h1>
-    <p class="hero__lead">Uplift families in the Solomon Islands by bridging the gap between need and opportunity, with dignity, faith and self-reliance.</p>
+    <h1><%- t('home.hero.title', 'Solomon Rise & Care Association') %></h1>
+    <p class="hero__lead"><%- t('home.hero.lead', 'Uplift families in the Solomon Islands by bridging the gap between need and opportunity, with dignity, faith and self-reliance.') %></p>
     <div class="hero__actions">
-      <a class="btn" href="/get-involved">Get involved</a>
-      <a class="btn btn--ghost" href="/about">Learn more</a>
+      <a class="btn" href="/get-involved"><%- t('home.hero.button-involved', 'Get involved') %></a>
+      <a class="btn btn--ghost" href="/about"><%- t('home.hero.button-about', 'Learn more') %></a>
     </div>
   </div>
   <%- include('../partials/hero-edge') %>
@@ -22,9 +22,9 @@
 <section class="impact-band" aria-labelledby="impact-heading">
   <div class="impact-band__inner">
     <div class="section-intro impact-band__intro">
-      <p class="eyebrow impact-band__eyebrow">Our work, measured</p>
-      <h2 id="impact-heading">Live community results</h2>
-      <p>Numbers below come only from staff-reviewed and approved field reports.</p>
+      <p class="eyebrow impact-band__eyebrow"><%- t('home.impact.eyebrow', 'Our work, measured') %></p>
+      <h2 id="impact-heading"><%- t('home.impact.title', 'Live community results') %></h2>
+      <p><%- t('home.impact.intro', 'Numbers below come only from staff-reviewed and approved field reports.') %></p>
       <% if (metrics.asOfDate) { %>
         <p class="impact-band__as-of">As of <%= metrics.asOfDate.toISOString().slice(0, 10) %> (UTC).</p>
       <% } else { %>
@@ -51,9 +51,9 @@
 <section class="work-section" aria-labelledby="work-heading">
   <div class="wrap wrap--pillars">
     <div class="section-intro">
-      <p class="eyebrow eyebrow--dark">Where effort grows into opportunity</p>
-      <h2 id="work-heading">Where we focus our work</h2>
-      <p>Through local partnerships, we help families build on the opportunities in their own communities.</p>
+      <p class="eyebrow eyebrow--dark"><%- t('home.focus.eyebrow', 'Where effort grows into opportunity') %></p>
+      <h2 id="work-heading"><%- t('home.focus.title', 'Where we focus our work') %></h2>
+      <p><%- t('home.focus.intro', 'Through local partnerships, we help families build on the opportunities in their own communities.') %></p>
     </div>
   </div>
   <ul class="pillars" aria-labelledby="work-heading">
@@ -61,12 +61,12 @@
       <div class="pillar-row__background" aria-hidden="true"></div>
       <div class="pillar-row__inner">
         <div class="pillar-row__content">
-          <div class="pillar-row__title"><span class="pillar-row__index" aria-hidden="true">01</span><h3>Education</h3></div>
-          <p>Support learning and help students build skills they can use close to home.</p>
+          <div class="pillar-row__title"><span class="pillar-row__index" aria-hidden="true">01</span><h3><%- t('home.education.title', 'Education') %></h3></div>
+          <p><%- t('home.education.text', 'Support learning and help students build skills they can use close to home.') %></p>
           <% const ed = metrics.byPillar.find((p) => p.slug === 'education'); if (ed) { %>
             <p class="table-meta"><%= ed.peopleServed.toLocaleString('en') %> served · <%= ed.approvedEntries %> approved reports</p>
           <% } %>
-          <a class="btn btn--story" href="/stories/education">See stories</a>
+          <a class="btn btn--story" href="/stories/education"><%- t('home.education.button', 'See stories') %></a>
         </div>
       </div>
     </li>
@@ -74,12 +74,12 @@
       <div class="pillar-row__background" aria-hidden="true"></div>
       <div class="pillar-row__inner">
         <div class="pillar-row__content">
-          <div class="pillar-row__title"><span class="pillar-row__index" aria-hidden="true">02</span><h3>Basic needs</h3></div>
-          <p>Work with communities on essentials like clean water, sanitation and shelter.</p>
+          <div class="pillar-row__title"><span class="pillar-row__index" aria-hidden="true">02</span><h3><%- t('home.basic-needs.title', 'Basic needs') %></h3></div>
+          <p><%- t('home.basic-needs.text', 'Work with communities on essentials like clean water, sanitation and shelter.') %></p>
           <% const bn = metrics.byPillar.find((p) => p.slug === 'basic-needs'); if (bn) { %>
             <p class="table-meta"><%= bn.peopleServed.toLocaleString('en') %> served · <%= bn.approvedEntries %> approved reports</p>
           <% } %>
-          <a class="btn btn--story" href="/stories/basic-needs">See stories</a>
+          <a class="btn btn--story" href="/stories/basic-needs"><%- t('home.basic-needs.button', 'See stories') %></a>
         </div>
       </div>
     </li>
@@ -87,12 +87,12 @@
       <div class="pillar-row__background" aria-hidden="true"></div>
       <div class="pillar-row__inner">
         <div class="pillar-row__content">
-          <div class="pillar-row__title"><span class="pillar-row__index" aria-hidden="true">03</span><h3>Jobs</h3></div>
-          <p>Help people earn a living, from a first job to the skills to grow a small business.</p>
+          <div class="pillar-row__title"><span class="pillar-row__index" aria-hidden="true">03</span><h3><%- t('home.jobs.title', 'Jobs') %></h3></div>
+          <p><%- t('home.jobs.text', 'Help people earn a living, from a first job to the skills to grow a small business.') %></p>
           <% const jb = metrics.byPillar.find((p) => p.slug === 'jobs'); if (jb) { %>
             <p class="table-meta"><%= jb.peopleServed.toLocaleString('en') %> served · <%= jb.approvedEntries %> approved reports</p>
           <% } %>
-          <a class="btn btn--story" href="/stories/jobs">See stories</a>
+          <a class="btn btn--story" href="/stories/jobs"><%- t('home.jobs.button', 'See stories') %></a>
         </div>
       </div>
     </li>
@@ -110,9 +110,9 @@
 <section class="home-map" aria-labelledby="home-map-heading">
   <div class="wrap">
     <div class="section-intro home-map__intro" data-reveal>
-      <p class="eyebrow eyebrow--dark">Where the work happens</p>
-      <h2 id="home-map-heading">Impact map</h2>
-      <p>Every point is a group of field reports our staff have reviewed and approved.</p>
+      <p class="eyebrow eyebrow--dark"><%- t('home.map.eyebrow', 'Where the work happens') %></p>
+      <h2 id="home-map-heading"><%- t('home.map.title', 'Impact map') %></h2>
+      <p><%- t('home.map.intro', 'Every point is a group of field reports our staff have reviewed and approved.') %></p>
     </div>
     <div id="impact-map" class="impact-map home-map__map" role="region" aria-label="Map of places with reviewed field work" hidden></div>
     <ol class="home-map__places" hidden>
@@ -126,7 +126,7 @@
         </li>
       <% }) %>
     </ol>
-    <a class="btn btn--outline home-map__more" href="/impact">See more on the impact map <span aria-hidden="true">→</span></a>
+    <a class="btn btn--outline home-map__more" href="/impact"><%- t('home.map.button', 'See more on the impact map') %> <span aria-hidden="true">→</span></a>
   </div>
 </section>
 <% } %>
@@ -134,15 +134,15 @@
 <section class="partner-band" aria-labelledby="partner-heading">
   <div class="wrap partner-band__inner">
     <div class="partner-band__copy">
-      <p class="eyebrow partner-band__eyebrow">Join the work</p>
-      <h2 id="partner-heading">Work with Solomon Rise</h2>
-      <p>Choose a path for donors, universities or businesses to support community-led opportunities.</p>
+      <p class="eyebrow partner-band__eyebrow"><%- t('home.partner.eyebrow', 'Join the work') %></p>
+      <h2 id="partner-heading"><%- t('home.partner.title', 'Work with Solomon Rise') %></h2>
+      <p><%- t('home.partner.intro', 'Choose a path for donors, universities or businesses to support community-led opportunities.') %></p>
       <ul class="partner-paths">
-        <li><a href="/get-involved/donors">For donors</a></li>
-        <li><a href="/get-involved/universities">For universities</a></li>
-        <li><a href="/get-involved/businesses">For businesses</a></li>
+        <li><a href="/get-involved/donors"><%- t('home.partner.donors', 'For donors') %></a></li>
+        <li><a href="/get-involved/universities"><%- t('home.partner.universities', 'For universities') %></a></li>
+        <li><a href="/get-involved/businesses"><%- t('home.partner.businesses', 'For businesses') %></a></li>
       </ul>
     </div>
-    <a class="btn" href="/get-involved">Explore partnership options <span aria-hidden="true">→</span></a>
+    <a class="btn" href="/get-involved"><%- t('home.partner.button', 'Explore partnership options') %> <span aria-hidden="true">→</span></a>
   </div>
 </section>

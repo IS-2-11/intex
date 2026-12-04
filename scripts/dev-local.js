@@ -191,8 +191,9 @@ async function main() {
         "",
         ...DEMO_USERS.map((u) => `${u.email}   role: ${u.role}`),
         "",
-        generatedPassword ? `Password for all four: ${demoPassword}` : "Password for all four: the LOCAL_DEMO_PASSWORD from your .env",
+        generatedPassword ? `Password for all of them: ${demoPassword}` : "Password for all of them: the LOCAL_DEMO_PASSWORD from your .env",
         "Two-step code: run  npm run dev:code",
+        "Or skip both: http://localhost:3000/dev/sign-in (one-click test sign in, local only)",
         "",
       ].join("\n"),
       { mode: 0o600 }
@@ -222,6 +223,7 @@ async function main() {
         MFA_ENCRYPTION_KEY: mfaKeyHex,
         PHOTOS_BUCKET: "", // photos go to var/photos, never to S3
         EMAIL_ENABLED: "false", // mail is only printed as a masked line
+        DEV_LOGIN_BYPASS: "1", // one-click test sign in at /dev/sign-in (src/routes/devLogin.js)
       },
     });
     child.on("exit", (code) => shutdown(code || 0));

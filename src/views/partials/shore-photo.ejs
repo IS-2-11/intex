@@ -1,6 +1,10 @@
-<%# The photo is a background for text. Phones get the smaller file. %>
+<%# The photo is a background for text. Phones get the smaller file. A page can pass photoKey
+    (for example 'about.hero') so admins can replace it in the Site editor for that page only. %>
+<% const pk = typeof photoKey !== 'undefined' ? photoKey : null; const custom = pk && siteImgCustom(pk); %>
 <picture class="shore-photo" aria-hidden="true">
+  <% if (!custom) { %>
   <source media="(prefers-reduced-data: reduce)" srcset="/assets/waterfront-small.webp">
   <source media="(max-width: 620px)" srcset="/assets/waterfront-small.webp">
-  <img src="/assets/waterfront.webp" alt="" width="1440" height="1080" fetchpriority="high">
+  <% } %>
+  <img src="<%= pk ? siteImg(pk, '/assets/waterfront.webp') : '/assets/waterfront.webp' %>"<%- pk ? seImg(pk) : '' %> data-se-label="Top photo" alt="" width="1440" height="1080" fetchpriority="high">
 </picture>

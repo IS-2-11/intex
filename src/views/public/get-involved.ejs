@@ -7,15 +7,16 @@
 <section class="page-hero page-hero--shore page-hero--compact">
   <%- include('../partials/involved-background') %>
   <div class="page-hero__inner">
-    <h1><%= heading %></h1>
-    <p class="page-hero__lead"><%= intro %></p>
+    <% const gk = path ? `get-involved.${path.slug}` : 'get-involved.overview'; %>
+    <h1><%- t(`${gk}.title`, heading) %></h1>
+    <p class="page-hero__lead"><%- t(`${gk}.intro`, intro) %></p>
     <% if (path?.type === 'university') { %>
       <div class="hero__actions">
-        <a class="btn" href="/project-board">Browse student projects</a>
-        <a class="btn btn--ghost" href="/inquire?type=university&amp;from=/get-involved/universities"><%= path.formCta %></a>
+        <a class="btn" href="/project-board"><%- t(`${gk}.board-button`, 'Browse student projects') %></a>
+        <a class="btn btn--ghost" href="/inquire?type=university&amp;from=/get-involved/universities"><%- t(`${gk}.form-button`, path.formCta) %></a>
       </div>
     <% } else if (path) { %>
-      <a class="btn hero__cta" href="/inquire?type=<%= path.type %>&amp;from=/get-involved/<%= path.slug %>"><%= path.formCta %></a>
+      <a class="btn hero__cta" href="/inquire?type=<%= path.type %>&amp;from=/get-involved/<%= path.slug %>"><%- t(`${gk}.form-button`, path.formCta) %></a>
     <% } %>
   </div>
   <%- include('../partials/hero-edge') %>
@@ -24,33 +25,33 @@
 <section class="wrap involvement-content">
   <% if (!path) { %>
     <div class="section-intro">
-      <p class="eyebrow eyebrow--dark">Choose your path</p>
-      <h2 id="partner-options-heading">Ways to partner</h2>
-      <p>Each partnership starts with listening to local priorities and finding a practical way to contribute.</p>
+      <p class="eyebrow eyebrow--dark"><%- t('get-involved.paths.eyebrow', 'Choose your path') %></p>
+      <h2 id="partner-options-heading"><%- t('get-involved.paths.title', 'Ways to partner') %></h2>
+      <p><%- t('get-involved.paths.intro', 'Each partnership starts with listening to local priorities and finding a practical way to contribute.') %></p>
     </div>
     <ol class="option-list" aria-labelledby="partner-options-heading">
       <% paths.forEach((p, index) => { %>
         <li class="option-row option-row--<%= p.slug %>" data-reveal>
           <span class="option-row__number" aria-hidden="true"><%= String(index + 1).padStart(2, '0') %></span>
-          <div class="option-row__copy"><h3><%= p.label %></h3><p><%= p.blurb %></p></div>
-          <a class="btn btn--outline option-row__action" href="/get-involved/<%= p.slug %>"><%= p.cta %><span aria-hidden="true">→</span></a>
+          <div class="option-row__copy"><h3><%- t(`get-involved.${p.slug}.label`, p.label) %></h3><p><%- t(`get-involved.${p.slug}.blurb`, p.blurb) %></p></div>
+          <a class="btn btn--outline option-row__action" href="/get-involved/<%= p.slug %>"><%- t(`get-involved.${p.slug}.button`, p.cta) %><span aria-hidden="true">→</span></a>
         </li>
       <% }) %>
     </ol>
-    <p class="involvement-contact">Have a different idea? <a href="/inquire?from=/get-involved">Send us a message</a>.</p>
+    <p class="involvement-contact"><%- t('get-involved.overview.contact', 'Have a different idea? [Send us a message](/inquire?from=/get-involved).') %></p>
   <% } else { %>
     <div class="section-intro">
-      <p class="eyebrow eyebrow--dark">Ways to contribute</p>
-      <h2 id="partner-options-heading">How you can help</h2>
+      <p class="eyebrow eyebrow--dark"><%- t(`${gk}.points-eyebrow`, 'Ways to contribute') %></p>
+      <h2 id="partner-options-heading"><%- t(`${gk}.points-title`, 'How you can help') %></h2>
     </div>
     <ol class="option-list option-list--detail" aria-labelledby="partner-options-heading">
       <% path.points.forEach((pt, index) => { %>
         <li class="option-row" data-reveal>
           <span class="option-row__number" aria-hidden="true"><%= String(index + 1).padStart(2, '0') %></span>
-          <div class="option-row__copy"><h3><%= pt.title %></h3><p><%= pt.text %></p></div>
+          <div class="option-row__copy"><h3><%- t(`${gk}.point-${index + 1}-title`, pt.title) %></h3><p><%- t(`${gk}.point-${index + 1}-text`, pt.text) %></p></div>
         </li>
       <% }) %>
     </ol>
-    <p class="involvement-contact">Tell us what you’re interested in and the team will follow up about ways to give or partner.</p>
+    <p class="involvement-contact"><%- t(`${gk}.contact`, 'Tell us what you’re interested in and the team will follow up about ways to give or partner.') %></p>
   <% } %>
 </section>
