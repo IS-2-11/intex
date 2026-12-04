@@ -27,6 +27,7 @@ const { createUsers } = require("./src/services/users");
 const { createFieldRouter } = require("./src/routes/field");
 const { createPhotoStorage } = require("./src/services/photoStorage");
 const { createMailer } = require("./src/services/mailer");
+const { createInviteLinks } = require("./src/services/inviteLinks");
 const { createTransport } = require("./src/services/email");
 const { createCrmRouter } = require("./src/routes/crm");
 const { createTriage } = require("./src/services/triage");
@@ -159,14 +160,16 @@ function createApp({
   const passwords = createPasswords({ cost: config.bcryptCost });
   const users = createUsers({ db, passwords });
   const mfa = createMfa({ key: config.mfaKey, now, db });
+  // Signed one-time "choose your password" links for new staff (no extra table; see inviteLinks.js).
+  const inviteLinks = createInviteLinks({ secret: config.sessionSecret, baseUrl: config.email.baseUrl, now });
   app.use(sessionMiddleware);
   app.use(loadUser);
   app.use(staffCsrf({ csrf: staffCsrfInstance, now }));
   // Live (or, for an admin in edit/preview mode, draft) site text for every page that renders a view.
   const siteText = siteTextLocals({ db });
   app.use((req, res, next) => (req.method === "GET" && !/^\/(field|photos|site-images|files|api|health)(\/|$)/.test(req.path) ? siteText(req, res, next) : next()));
-  app.use("/", createAuthRouter({ db, config, csrf: staffCsrfInstance, users, passwords, mfa, mailer }));
-  app.use("/admin", createAdminRouter({ db, csrf: staffCsrfInstance, users, mailer, now }));
+  app.use("/", createAuthRouter({ db, config, csrf: staffCsrfInstance, users, passwords, mfa, mailer, inviteLinks, now }));
+  app.use("/admin", createAdminRouter({ db, csrf: staffCsrfInstance, users, mailer, inviteLinks, now }));
   app.use("/admin", createCrmRouter({ db, csrf: staffCsrfInstance, mailer, triage, now }));
   app.use("/admin", createReviewRouter({ db, csrf: staffCsrfInstance, storage: photoStorage, now }));
   app.use("/admin", createContentRouter({ db, csrf: staffCsrfInstance }));

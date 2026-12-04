@@ -6,7 +6,7 @@ The app has four staff roles. The server enforces them (`requireRole()` and `rol
 
 | Role | Who it is for | Can do | Cannot do | After sign in |
 |---|---|---|---|---|
-| **Administrator** (`admin`) | SR&C leadership, whoever runs the site | Everything Staff can, plus the Site editor (page text, Business manager, Form editor; a second admin approves each draft), all staff accounts and roles, password / two-step resets, activity log, inquiry CSV export, correcting field entries, settling sync conflicts | Approving their own site draft | CRM (`/admin`) |
+| **Administrator** (`admin`) | SR&C leadership, whoever runs the site | Everything Staff can, plus the Site editor (page text, Business manager, Form editor; a second admin approves each draft), all staff accounts and roles, invite emails (one-time "choose your password" links) and password / two-step resets, activity log, inquiry CSV export, correcting field entries, settling sync conflicts | Approving their own site draft | CRM (`/admin`) |
 | **Staff** (`editor`; shown as "Staff" in the app) | Office staff, program managers | Approve or send back field reports, answer and assign inquiries, add and publish programs and stories, upload accountability documents, record or withdraw consent, add Viewer or Field accounts, use the field app | Site editor, Admin accounts, activity log, CSV export | CRM (`/admin`) |
 | **Viewer** (`viewer`) | Board members, partners, donors | Read everything in the CRM | Change, approve or publish anything, use the field app | CRM (`/admin`) |
 | **Field staff** (`field`) | Workers in villages and businesses | Field app (works offline): visits, people served, business numbers with GPS and photos, fix reports sent back | Open the CRM | Field app (`/field`) |

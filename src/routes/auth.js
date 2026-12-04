@@ -1,4 +1,5 @@
-// Staff sign-in (P-02), TOTP second step (P-03), sign-out, and "change my password".
+// Staff sign-in (P-02), TOTP second step (P-03), sign-out, "change my password", and the public
+// "choose your password" page that new staff reach from their invite email (/set-password).
 //
 // Sign-in has two stages so a password alone never gives access:
 //   1. POST /login checks email + password. On success the session id is replaced and holds only
@@ -46,7 +47,7 @@ function landingFor(user, next) {
   return next;
 }
 
-function createAuthRouter({ db, config, csrf, users, passwords, mfa, mailer }) {
+function createAuthRouter({ db, config, csrf, users, passwords, mfa, mailer, inviteLinks }) {
   const router = express.Router();
   const { createRateLimiter } = require("../middleware/rateLimit");
   const ipLimiter = createRateLimiter(config.loginRateLimit);
@@ -88,13 +89,14 @@ function createAuthRouter({ db, config, csrf, users, passwords, mfa, mailer }) {
   }
 
   // ---------- password step ----------
-  const renderLogin = (res, { status = 200, next = "", email = "", error = null }) =>
-    res.status(status).render("auth/login", { title: "Staff sign in", pageClass: "page-auth", next, email, error });
+  const renderLogin = (res, { status = 200, next = "", email = "", error = null, notice = null }) =>
+    res.status(status).render("auth/login", { title: "Staff sign in", pageClass: "page-auth", next, email, error, notice });
 
   router.get("/login", (req, res) => {
     const next = safeNext(req.query.next, "");
     if (req.user) return res.redirect(303, landingFor(req.user, next));
-    renderLogin(res, { next });
+    // ?set=1 comes from /set-password: a fixed message, nothing from the URL is echoed.
+    renderLogin(res, { next, notice: req.query.set === "1" ? "Your password is set. Sign in below; the first time, you'll set up two-step sign in." : null });
   });
 
   router.post("/login", checkCsrf, async (req, res) => {
@@ -215,6 +217,53 @@ function createAuthRouter({ db, config, csrf, users, passwords, mfa, mailer }) {
     await users.changeOwnPassword(req.user.user_id, next, req.sessionID);
     mailer.notifyStaff(req.user.user_id, "password_changed");
     renderPassword(res, { done: true });
+  });
+
+  // ---------- choose a password from an invite link (public, not signed in) ----------
+  // The token comes from the invite email (src/services/inviteLinks.js). Every failure shows the
+  // same friendly page, so the page doesn't reveal whether a user id exists. A good password does
+  // NOT sign the user in: they go to /login and do the normal password + two-step sign in, which
+  // also makes a brand new user set up MFA. The IP limiter (same settings as /login) slows down
+  // anyone guessing tokens; a guess would also need to forge an HMAC, so this is belt and braces.
+  const INVITE_BAD = "This link is not valid any more. It may have been used already, or it expired (links last 72 hours). Ask an administrator to send a new invite.";
+  const setPasswordLimiter = createRateLimiter(config.loginRateLimit);
+  const renderSetPassword = (res, { status = 200, token = "", email = "", error = null, bad = false }) =>
+    res.status(status).render("auth/set-password", { title: "Choose your password", pageClass: "page-auth", token, email, error, bad });
+
+  // Returns the active user the token belongs to, or a reason it can't be used.
+  async function inviteUser(token) {
+    const parsed = inviteLinks.parse(token);
+    if (!parsed) return { problem: "invalid" };
+    const user = await users.findById(parsed.userId);
+    if (!user || !user.is_active) return { problem: "invalid" };
+    const result = inviteLinks.verify(parsed, user);
+    return result === "ok" ? { user } : { problem: result };
+  }
+
+  router.get("/set-password", async (req, res) => {
+    const token = typeof req.query.token === "string" ? req.query.token : "";
+    const { user } = await inviteUser(token);
+    if (!user) return renderSetPassword(res, { status: 410, bad: true, error: INVITE_BAD });
+    renderSetPassword(res, { token, email: user.email });
+  });
+
+  router.post("/set-password", checkCsrf, async (req, res) => {
+    if (setPasswordLimiter.isLimited(req.ip)) return tooMany(res);
+    const { token = "", new_password: next = "", confirm_password: confirm = "" } = req.body;
+    const { user } = await inviteUser(typeof token === "string" ? token : "");
+    if (!user) {
+      setPasswordLimiter.record(req.ip);
+      return renderSetPassword(res, { status: 410, bad: true, error: INVITE_BAD });
+    }
+    const problem = checkPassword(next, { email: user.email });
+    if (problem) return renderSetPassword(res, { status: 422, token, email: user.email, error: problem });
+    if (next !== confirm) return renderSetPassword(res, { status: 422, token, email: user.email, error: "The two passwords don't match." });
+    // Changing password_hash is what makes the link single use (the HMAC covers the old hash).
+    if (!(await users.setPasswordFromInvite(user.user_id, user.password_hash, next))) {
+      return renderSetPassword(res, { status: 410, bad: true, error: INVITE_BAD });
+    }
+    mailer.notifyStaff(user.user_id, "password_changed"); // background security notice, same as change-password
+    res.redirect(303, "/login?set=1");
   });
 
   return router;

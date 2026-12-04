@@ -126,4 +126,33 @@ function inquiryAssigned({ firstName, inquiryId, typeName, contactName, baseUrl 
   return { subject: cleanHeader(`Inquiry #${inquiryId} assigned to you`, 150), ...wrap(text, html) };
 }
 
-module.exports = { autoReply, ownerNotification, staffReply, securityNotice, inquiryAssigned, NOTICES };
+// New staff account (and "Resend invite"): a one-time link to choose a password. The link is a
+// secret, so it appears only in this email to the user's own address. Role labels match the
+// Staff users page ('editor' is shown as Staff).
+const ROLE_LABELS = { admin: "Administrator", editor: "Staff", viewer: "Viewer", field: "Field staff" };
+function staffInvite({ firstName, email, roleName, link }) {
+  const name = safeFirstName(firstName);
+  const role = ROLE_LABELS[roleName] || cleanHeader(roleName, 40);
+  const signInEmail = cleanHeader(email, 254);
+  const text = [
+    name ? `Hello ${name},` : "Hello,",
+    "An administrator created a Solomon Rise staff account for you.",
+    `Your sign-in email: ${signInEmail}\nYour role: ${role}`,
+    `Choose your password here: ${link}`,
+    "This link works once and expires in 72 hours. After choosing a password you'll set up two-step sign-in with an authenticator app the first time you sign in.",
+    "If you weren't expecting this, you can ignore this email.",
+    SIGN_OFF,
+  ].join("\n\n");
+  const html = [
+    `<p>${escapeHtml(name ? `Hello ${name},` : "Hello,")}</p>`,
+    "<p>An administrator created a Solomon Rise staff account for you.</p>",
+    `<p>Your sign-in email: ${escapeHtml(signInEmail)}<br>Your role: ${escapeHtml(role)}</p>`,
+    `<p><a href="${escapeHtml(link)}">Choose your password</a></p>`,
+    "<p>This link works once and expires in 72 hours. After choosing a password you'll set up two-step sign-in with an authenticator app the first time you sign in.</p>",
+    "<p>If you weren't expecting this, you can ignore this email.</p>",
+    `<p>${escapeHtml(SIGN_OFF)}</p>`,
+  ].join("\n");
+  return { subject: "Set up your Solomon Rise staff account", ...wrap(text, html) };
+}
+
+module.exports = { autoReply, ownerNotification, staffReply, securityNotice, inquiryAssigned, staffInvite, NOTICES };

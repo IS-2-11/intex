@@ -1,7 +1,8 @@
 <%#
   Staff user management, admin only (src/routes/admin.js -> src/services/users.js).
-  Admins can add users, change roles, deactivate/reactivate, reset two-step sign in and issue a
-  temporary password. A new temporary password is shown ONCE here and never stored in plain
+  Admins can add users, change roles, deactivate/reactivate, reset two-step sign in, resend the
+  "choose your password" invite email and issue a temporary password. A new user gets an invite
+  email instead of a temporary password (src/services/inviteLinks.js). A new temporary password is shown ONCE here and never stored in plain
   text (only its bcrypt hash). Every action is a separate POST form with its own CSRF token and is
   written to the audit log. The visually hidden (.hp) text gives screen readers the user's name
   on each button.
@@ -13,8 +14,21 @@
   <% if (adminStatus.warn) { %><div class="alert" role="alert"><p>Only <%= adminStatus.activeAdmins %> active admin. Keep at least 2 so one can reset the other's sign-in.</p></div><% } %>
   <% if (error) { %><div class="alert" role="alert"><p><%= error %></p></div><% } %>
   <% if (notice) { %><div class="notice" role="status"><p><%= notice %></p></div><% } %>
-  <%# One-time display of a new temporary password; it is not stored anywhere in plain text. -%>
-  <% if (created) { %>
+  <%# Invite result (new user or "Resend invite"). Normally the link went by email and is NOT shown.
+      If email is off or the send failed, the link is shown here ONCE so the admin can pass it on
+      privately; it is not stored anywhere, and it stops working once used or after 72 hours. -%>
+  <% if (created && created.invite) { %>
+    <div class="notice" role="status">
+      <h2><%= created.resend ? 'Invite' : 'User created' %></h2>
+      <% if (created.sent) { %>
+        <p>Invite sent to <strong><%= created.email %></strong>. The link lets them choose a password; it works once and expires in 72 hours.</p>
+      <% } else { %>
+        <p>Email is off or the invite email failed. Copy this link and send it privately to <strong><%= created.email %></strong>. It is shown <strong>only once</strong>, works once and expires in 72 hours.</p>
+        <p><span class="temp-password invite-link"><%= created.link %></span></p>
+      <% } %>
+    </div>
+  <%# One-time display of a new temporary password (admin reset); it is not stored anywhere in plain text. -%>
+  <% } else if (created) { %>
     <div class="notice" role="status">
       <h2><%= created.reset ? 'New temporary password' : 'User created' %></h2>
       <p>Give this temporary password to <strong><%= created.email %></strong> privately. It is shown <strong>only once</strong>; ask them to change it under "Change password" after signing in.</p>
@@ -50,11 +64,40 @@
   </div>
 
   <h2><%= canManageAccounts ? 'All users' : 'Viewer and Field staff users' %></h2>
+  <%# Search and filters (GET, so the URL keeps them and Back works), same pattern as the other staff
+      lists (data-table.ejs). The server applies them in users.list(); the action forms below carry
+      the same query string so the filtered list comes back after each action. %>
+  <% const filtering = Boolean(filters.q || filters.role || filters.status); %>
+  <form class="staff-filter" method="get" action="/admin/users" aria-label="Search and filter staff users">
+    <div class="field">
+      <label for="uf-q">Search</label>
+      <input id="uf-q" name="q" type="search" maxlength="100" value="<%= filters.q %>" placeholder="Name or email...">
+    </div>
+    <div class="field">
+      <label for="uf-role">Role</label>
+      <select id="uf-role" name="role">
+        <option value="">All</option>
+        <% roles.forEach((r) => { %><option value="<%= r.role_name %>"<%- filters.role === r.role_name ? ' selected' : '' %>><%= roleLabels[r.role_name] || r.role_name %></option><% }) %>
+      </select>
+    </div>
+    <div class="field">
+      <label for="uf-status">Status</label>
+      <select id="uf-status" name="status">
+        <option value="">All</option>
+        <option value="active"<%- filters.status === 'active' ? ' selected' : '' %>>Active</option>
+        <option value="inactive"<%- filters.status === 'inactive' ? ' selected' : '' %>>Deactivated</option>
+      </select>
+    </div>
+    <button class="btn btn--small" type="submit">Apply</button>
+    <% if (filtering) { %><a href="/admin/users">Clear filters</a><% } %>
+  </form>
+  <% if (filtering) { %><p class="table-meta" role="status"><%= list.length %> matching user<%= list.length === 1 ? '' : 's' %>.</p><% } %>
   <div class="table-wrap" role="region" aria-label="Staff users" tabindex="0">
   <table class="table">
     <caption class="hp">Staff users and their actions</caption>
     <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Two-step</th><th scope="col">Last sign in</th><th scope="col">Actions</th></tr></thead>
     <tbody>
+    <% if (!list.length) { %><tr><td colspan="7"><%= filtering ? 'No users match this search. Try part of a name or email, or clear the filters.' : 'No users yet.' %></td></tr><% } %>
     <% list.forEach((u) => { const who = u.first_name + ' ' + u.last_name; %>
       <tr>
         <th scope="row"><%= who %></th>
@@ -65,7 +108,7 @@
         <td><%= u.last_login_at ? new Date(u.last_login_at).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : 'Never' %></td>
         <td>
           <div class="user-actions">
-            <form class="inline-form user-actions" method="post" action="/admin/users/<%= u.user_id %>/role">
+            <form class="inline-form user-actions" method="post" action="/admin/users/<%= u.user_id %>/role<%= filters.qs %>">
               <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
               <label class="hp" for="role-<%= u.user_id %>">Role for <%= who %></label>
               <select id="role-<%= u.user_id %>" name="role_id">
@@ -74,15 +117,22 @@
               <button class="btn btn--small btn--outline" type="submit">Change role<span class="hp"> for <%= who %></span></button>
             </form>
             <% if (canManageAccounts) { %>
-            <form class="inline-form" method="post" action="/admin/users/<%= u.user_id %>/<%= u.is_active ? 'deactivate' : 'reactivate' %>">
+            <form class="inline-form" method="post" action="/admin/users/<%= u.user_id %>/<%= u.is_active ? 'deactivate' : 'reactivate' %><%= filters.qs %>">
               <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
               <button class="btn--link" type="submit"><%= u.is_active ? 'Deactivate' : 'Reactivate' %><span class="hp"> <%= who %></span></button>
             </form>
-            <form class="inline-form" method="post" action="/admin/users/<%= u.user_id %>/reset-mfa">
+            <form class="inline-form" method="post" action="/admin/users/<%= u.user_id %>/reset-mfa<%= filters.qs %>">
               <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
               <button class="btn--link" type="submit">Reset two-step<span class="hp"> for <%= who %></span></button>
             </form>
-            <form class="inline-form" method="post" action="/admin/users/<%= u.user_id %>/reset-password">
+            <% if (u.is_active) { %>
+            <%# Emails a fresh one-time "choose your password" link (POST /admin/users/:id/send-invite). -%>
+            <form class="inline-form" method="post" action="/admin/users/<%= u.user_id %>/send-invite<%= filters.qs %>">
+              <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+              <button class="btn--link" type="submit">Resend invite<span class="hp"> to <%= who %></span></button>
+            </form>
+            <% } %>
+            <form class="inline-form" method="post" action="/admin/users/<%= u.user_id %>/reset-password<%= filters.qs %>">
               <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
               <button class="btn--link" type="submit">New temporary password<span class="hp"> for <%= who %></span></button>
             </form>
