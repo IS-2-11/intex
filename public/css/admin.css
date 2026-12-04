@@ -1125,3 +1125,46 @@
   .staff-layout .staff-nav { display: none; }
   .staff-header__actions { flex: 1 1 100%; justify-content: space-between; }
 }
+
+/* ---------- Account page & the name box that links to it ---------- */
+a.staff-profile { display: flex; color: inherit; text-decoration: none; }
+.staff-layout a.staff-profile:hover,
+.staff-layout a.staff-profile[aria-current="page"] { border-color: var(--teal); background: #eef7f6; }
+.staff-profile__more { color: var(--teal); font-weight: 600; }
+img.staff-profile__avatar { border-radius: 50%; object-fit: cover; }
+
+.account-card + .account-card { margin-top: 1rem; }
+.account-card h2 { scroll-margin-top: 5rem; }
+.account-photo { display: flex; gap: 1rem; align-items: center; margin-bottom: 1rem; }
+.account-photo__img { width: 6rem; height: 6rem; flex: none; border-radius: 50%; object-fit: cover; }
+.account-photo__initials { display: grid; place-items: center; background: var(--navy); color: #fff; font-size: 1.6rem; font-weight: 700; }
+.account-photo input[type="file"] { display: block; margin-top: 0.35rem; }
+.account-list { margin: 0 0 1rem; padding: 0; list-style: none; }
+.account-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem 1rem; padding: 0.75rem 0; border-bottom: 1px solid #e3ecf0; }
+.account-list li > div > strong, .account-list li > div > span { display: block; }
+.account-choices { margin: 0 0 1rem; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 0.35rem 1.25rem; }
+.account-choices legend { margin-bottom: 0.35rem; font-weight: 700; }
+.account-reset > summary { cursor: pointer; font-weight: 700; color: var(--teal); }
+
+/* Text size (Account page). Staff pages size text in rem, so a larger root size scales everything. */
+html.text-large { font-size: 112.5%; }
+html.text-larger { font-size: 125%; }
+
+/* Dark mode (Account page). The staff portal's colours are set in many places, so dark mode inverts
+   the page (menu, content, footer and the phone menu panel) and turns photos back to their real
+   colours. The header is already dark, so it is left alone; the filter is not put on <html> or the
+   header because that would break the phone menu's fixed panel. "Match my device" follows the system. */
+html.theme-dark body.staff-layout { background: #0e1215; }
+html.theme-dark .staff-shell,
+html.theme-dark .site-footer,
+html.theme-dark .staff-site-menu > .site-menu__panel { filter: invert(1) hue-rotate(180deg); }
+html.theme-dark :is(.staff-shell, .site-footer, .site-menu__panel) :is(img, video, picture) { filter: invert(1) hue-rotate(180deg); }
+html.theme-dark .staff-site-menu[open] > .site-menu__toggle { color: #e7f6fa; }
+@media (prefers-color-scheme: dark) {
+  html.theme-system body.staff-layout { background: #0e1215; }
+  html.theme-system .staff-shell,
+  html.theme-system .site-footer,
+  html.theme-system .staff-site-menu > .site-menu__panel { filter: invert(1) hue-rotate(180deg); }
+  html.theme-system :is(.staff-shell, .site-footer, .site-menu__panel) :is(img, video, picture) { filter: invert(1) hue-rotate(180deg); }
+  html.theme-system .staff-site-menu[open] > .site-menu__toggle { color: #e7f6fa; }
+}

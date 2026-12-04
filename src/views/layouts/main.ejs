@@ -9,12 +9,15 @@
   The ?v=... on CSS/JS links is a manual cache-buster: change it when the file changes.
 -%>
 <%
-  const staffLayout = Boolean(user && (pageClass === 'page-admin' || currentPath === '/account/password'));
+  const staffLayout = Boolean(user && (pageClass === 'page-admin' || currentPath === '/account' || currentPath.startsWith('/account/')));
+  // The signed-in user's Account page settings (src/routes/account.js) apply to staff pages only.
+  const prefs = staffLayout ? (locals.userPrefs || {}) : {};
+  const htmlClass = [prefs.text_size && prefs.text_size !== 'normal' ? `text-${prefs.text_size}` : '', prefs.theme && prefs.theme !== 'light' ? `theme-${prefs.theme}` : ''].filter(Boolean).join(' ');
   const authLayout = pageClass === 'page-auth' && !staffLayout;
   const extraText = !staffLayout && !authLayout ? siteExtraText(typeof business === 'undefined' ? null : business.program_id) : null;
 %>
 <!doctype html>
-<html lang="en">
+<html lang="<%= prefs.language || 'en' %>"<% if (htmlClass) { %> class="<%= htmlClass %>"<% } %>>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">

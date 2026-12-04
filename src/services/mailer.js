@@ -18,6 +18,7 @@
 const { audit } = require("./audit");
 const { cleanHeader, isSandboxRejection, isPermanentError, maskAddress } = require("./email");
 const templates = require("./emailTemplates");
+const { createAccountSettings } = require("./accountSettings");
 
 const MAX_ATTEMPTS = 5;
 const BACKOFF_MS = [60_000, 120_000, 240_000, 480_000];
@@ -35,6 +36,7 @@ const withTimeout = (promise, ms) => {
 
 function createMailer({ db, config, transport, now = () => Date.now(), logger = console }) {
   const email = config.email;
+  const accountSettings = createAccountSettings({ db });
   const attempts = new Map(); // email_id -> attempts so far
   const retryAt = new Map(); // email_id -> earliest time of the next attempt
   const pending = new Set(); // background promises (so tests and shutdown can wait for them)
@@ -288,7 +290,9 @@ function createMailer({ db, config, transport, now = () => Date.now(), logger = 
               .where("i.inquiry_id", inquiryId).first("i.inquiry_id", "it.type_name", "c.first_name", "c.last_name"),
           ]);
           if (!owner || !inq) return;
-          if (!email.enabled) {
+          if (!(await accountSettings.wantsAssignedEmail(ownerUserId))) {
+            outcome = "turned_off"; // the owner switched this email off on their Account page
+          } else if (!email.enabled) {
             outcome = "skipped";
           } else {
             const content = templates.inquiryAssigned({

@@ -16,6 +16,8 @@
   const role = user.role_name;
   const businessManager = '/admin/site-editor/business-pages';
   const formEditor = '/admin/site-editor/inquiry-form';
+  const prefs = locals.userPrefs || {};
+  const photoUrl = prefs.photo_path ? `/account/photo/${user.user_id}.webp?v=${prefs.photo_path.slice(6, 14)}` : null;
   const roleLabel = { admin: 'Administrator', editor: 'Staff', viewer: 'Viewer', field: 'Field staff' };
   const groups = role === 'field'
     ? [
@@ -111,25 +113,27 @@
 <details class="site-menu staff-site-menu" data-site-menu>
   <summary class="site-menu__toggle" aria-label="Staff menu"><span class="site-menu__icon" aria-hidden="true"></span></summary>
   <nav class="site-menu__panel" aria-label="Staff menu links">
-    <div class="staff-profile">
-      <span class="staff-profile__avatar" aria-hidden="true"><%= user.first_name.slice(0, 1) %><%= user.last_name.slice(0, 1) %></span>
+    <%# The name box opens the Account page (src/routes/account.js). %>
+    <a class="staff-profile" href="/account"<%- currentPath === '/account' ? ' aria-current="page"' : '' %>>
+      <% if (photoUrl) { %><img class="staff-profile__avatar" src="<%= photoUrl %>" alt="" width="40" height="40"><% } else { %><span class="staff-profile__avatar" aria-hidden="true"><%= user.first_name.slice(0, 1) %><%= user.last_name.slice(0, 1) %></span><% } %>
       <div>
         <strong><%= user.first_name %> <%= user.last_name %></strong>
-        <span><%= roleLabel[role] %></span>
+        <span><%= roleLabel[role] %><span class="staff-profile__more"> · Account</span></span>
       </div>
-    </div>
+    </a>
     <% renderEntries(entries, false) %>
   </nav>
 </details>
 <% } else { %>
 <aside class="staff-nav">
-  <div class="staff-profile">
-    <span class="staff-profile__avatar" aria-hidden="true"><%= user.first_name.slice(0, 1) %><%= user.last_name.slice(0, 1) %></span>
+  <%# The name box opens the Account page (src/routes/account.js). %>
+  <a class="staff-profile" href="/account"<%- currentPath === '/account' ? ' aria-current="page"' : '' %>>
+    <% if (photoUrl) { %><img class="staff-profile__avatar" src="<%= photoUrl %>" alt="" width="40" height="40"><% } else { %><span class="staff-profile__avatar" aria-hidden="true"><%= user.first_name.slice(0, 1) %><%= user.last_name.slice(0, 1) %></span><% } %>
     <div>
       <strong><%= user.first_name %> <%= user.last_name %></strong>
-      <span><%= roleLabel[role] %></span>
+      <span><%= roleLabel[role] %><span class="staff-profile__more"> · Account</span></span>
     </div>
-  </div>
+  </a>
   <%# On phones the menu folds behind a "Menu" toggle; /js/staff-nav.js keeps it open on wide screens.
       It is rendered open so it still works if the script does not load. %>
   <details class="staff-nav__menu" id="staff-menu" open>
