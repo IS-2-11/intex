@@ -66,7 +66,7 @@ function createDataEditorRouter({ db, csrf }) {
         formValues = formValues || editView.form;
       }
     }
-    const label = businessOnly ? "Business pages" : def.label;
+    const label = businessOnly ? "Business manager" : def.label;
     const publicBusiness = businessOnly && editView?.isLive
       ? (await listPublishedBusinesses(db)).find((b) => b.program_id === editId)
       : null;
