@@ -87,12 +87,12 @@ function createAdminRouter({ db, csrf, users, mailer, now = () => Date.now() }) 
     }
   }
 
-  async function renderUsers(req, res, { status = 200, error = null, notice = null, created = null } = {}) {
+  async function renderUsers(req, res, { status = 200, error = null, notice = null, created = null, addOpen = false } = {}) {
     const admin = isAdmin(req);
     const [all, allRoles, adminStatus] = await Promise.all([users.list(), users.listRoles(), admin ? users.adminStatus() : { warn: false }]);
     const list = admin ? all : all.filter((u) => LIMITED_ROLES.includes(u.role_name));
     const roles = admin ? allRoles : allRoles.filter((r) => LIMITED_ROLES.includes(r.role_name));
-    res.status(status).render("admin/users", { title: "Staff users", list, roles, adminStatus, error, notice, created, canManageAccounts: admin });
+    res.status(status).render("admin/users", { title: "Staff users", list, roles, adminStatus, error, notice, created, canManageAccounts: admin, addOpen });
   }
 
   router.get("/users", manageUsers, (req, res) => renderUsers(req, res));
@@ -117,7 +117,7 @@ function createAdminRouter({ db, csrf, users, mailer, now = () => Date.now() }) 
       const r = await users.create(req.user.user_id, { email: req.body.email, firstName: req.body.first_name, lastName: req.body.last_name, roleId: req.body.role_id });
       return renderUsers(req, res, { status: 201, created: { email: String(req.body.email).trim().toLowerCase(), password: r.tempPassword } });
     } catch (err) {
-      if (err instanceof users.RuleError) return renderUsers(req, res, { status: 422, error: err.message });
+      if (err instanceof users.RuleError) return renderUsers(req, res, { status: 422, error: err.message, addOpen: true });
       throw err;
     }
   });

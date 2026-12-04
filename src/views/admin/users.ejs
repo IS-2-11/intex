@@ -24,7 +24,9 @@
 
   <%- include('../partials/role-guide') %>
 
-  <h2>Add a user</h2>
+  <%# Add user sits behind a button, like "Add program" in Records & lists; it opens again after an error. %>
+  <details class="add-record"<%- addOpen ? ' open' : '' %>>
+  <summary class="btn">Add user</summary>
   <form class="card form" method="post" action="/admin/users" novalidate>
     <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
     <div class="field-row">
@@ -41,6 +43,7 @@
     </div>
     <button class="btn" type="submit">Create user</button>
   </form>
+  </details>
 
   <h2><%= canManageAccounts ? 'All users' : 'Viewer and Field staff users' %></h2>
   <div class="table-wrap" role="region" aria-label="Staff users" tabindex="0">
