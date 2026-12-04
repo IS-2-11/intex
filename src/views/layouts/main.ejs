@@ -47,7 +47,8 @@
     <main id="main" tabindex="-1" class="auth-stage">
       <%- include('../partials/shore-photo') %>
       <div class="auth-panel">
-        <img class="auth-brand" src="/assets/brand-full-color.svg" alt="Solomon Rise" width="203" height="48">
+        <%# ?v=2: browsers cached the old logo (cut-off "e") for 30 days; a new URL makes them load the fixed file from #42. -%>
+        <img class="auth-brand" src="/assets/brand-full-color.svg?v=2" alt="Solomon Rise" width="203" height="48">
         <%- body %>
       </div>
     </main>

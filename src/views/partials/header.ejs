@@ -132,6 +132,12 @@
             <li><a href="/financial-reports"<%- isCurrent('/financial-reports') || isCurrent('/accountability') ? ' aria-current="page"' : '' %>>Yearly financial reports</a></li>
             <li><a href="/about"<%- isCurrent('/about') ? ' aria-current="page"' : '' %>>About</a></li>
             <li><a href="/contact"<%- isCurrent('/contact') ? ' aria-current="page"' : '' %>>Contact</a></li>
+            <%# Staff reach sign in from the menu on phones too (the footer link is easy to miss); signed-in staff get their workspace instead. %>
+            <% if (user) { %>
+              <li><a href="<%= user.role_name === 'field' ? '/field' : '/admin' %>">Staff workspace</a></li>
+            <% } else { %>
+              <li><a href="/login"<%- isCurrent('/login') ? ' aria-current="page"' : '' %>>Staff sign in</a></li>
+            <% } %>
           </ul>
         </nav>
       </details>
