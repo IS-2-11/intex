@@ -103,7 +103,7 @@ const TABLES = {
       { name: "title", label: "Title", type: "text", required: true, max: 150 },
       { name: "doc_type_id", label: "Document type", type: "fk", required: true, table: "doc_type", valueCol: "doc_type_id", labelCol: "type_name" },
       { name: "period_year", label: "Reporting year (leave blank for standing records)", type: "number", required: false, step: "1" },
-      { name: "file_path", label: "Public HTTPS URL or site PDF path (for example, /docs/annual-report.pdf)", type: "text", required: true, max: 255 },
+      { name: "file_path", label: "File: upload a PDF, or paste a public HTTPS link", type: "text", required: true, max: 255, upload: "pdf" },
       { name: "is_published", label: "Published", type: "boolean", required: false },
     ],
   },
@@ -364,7 +364,7 @@ function validateTableRules(tableName, data) {
   } else if (tableName === "open_problem") {
     if (data.funding_amount !== null && data.funding_amount < 0) throw new ValidationError("Funding (USD) must be 0 or more, or leave it blank.");
   } else if (tableName === "document" && data.is_published && !publicDocumentUrl(data.file_path)) {
-    throw new ValidationError("Use a public HTTPS URL or a PDF path in /docs/ or /assets/ to publish this document.");
+    throw new ValidationError("Upload a PDF, or use a public HTTPS link, to publish this document.");
   }
 }
 

@@ -902,3 +902,9 @@
 .role-guide-toggle > summary { display: inline-flex; list-style: none; cursor: pointer; }
 .role-guide-toggle > summary::-webkit-details-marker { display: none; }
 .role-guide-toggle[open] > summary { margin-bottom: 0.75rem; }
+
+/* PDF upload under the File box (Records & lists > Accountability documents, public/js/doc-upload.js). */
+.doc-upload { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-top: 0.5rem; }
+.doc-upload__pick { cursor: pointer; }
+.doc-upload:focus-within .doc-upload__pick { outline: 3px solid var(--teal, #0b6b66); outline-offset: 2px; }
+.doc-upload__status--error { color: #9b1c1c; font-weight: 700; }

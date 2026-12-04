@@ -32,6 +32,7 @@
       <a class="btn btn--small btn--outline" href="/admin/data/document">Add document</a>
     <% } %>
     <a class="btn btn--small btn--outline" href="/financial-reports?year=<%= finance.year %>" target="_blank" rel="noopener">Public page<span class="sr-only"> (opens in a new tab)</span></a>
+    <a class="btn btn--small btn--outline" href="/financial-reports/download?year=<%= finance.year %>">Download <%= finance.year %> documents (ZIP)</a>
   </form>
 
   <h2>Documents for <%= finance.year %></h2>

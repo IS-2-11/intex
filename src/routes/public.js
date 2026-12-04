@@ -78,7 +78,7 @@ const STORY_PILLARS = [
 
 // Factory: app.js passes in the Knex database connection, which keeps the router easy to test.
 // `csrf` is the inquiry form's token issuer, so the Contact page can show the form itself.
-function createPublicRouter({ db, csrf = null }) {
+function createPublicRouter({ db, csrf = null, now = () => Date.now() }) {
   const router = express.Router();
 
   // Editable page text from the CMS. Only PUBLISHED versions are ever shown to the public.
@@ -162,7 +162,7 @@ function createPublicRouter({ db, csrf = null }) {
   });
 
   router.get(["/financial-reports", "/accountability"], async (req, res) => {
-    const report = await getFinancialReport(db, req.query.year);
+    const report = await getFinancialReport(db, req.query.year, new Date(now()));
     res.set("Cache-Control", "no-store");
     res.render("public/financial-reports", {
       title: "Yearly financial reports",

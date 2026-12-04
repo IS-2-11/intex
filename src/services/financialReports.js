@@ -8,34 +8,69 @@
 // unsafe link can never be published.
 "use strict";
 
+// Section titles and wording follow SR&C's real setting: a charitable trust registered in the Solomon
+// Islands (Charitable Trusts Act, Cap. 55), cash-based accounts, an annual return to the Registrar
+// after each annual general meeting. It is NOT a US 501(c)(3), so US terms (Form 990, IRS determination
+// letter, executive compensation) are not shown. The doc_type names in the database are unchanged (no
+// migration needed); older US type names are still listed in `types` so any row using them keeps its
+// section, and TYPE_LABELS gives each type the name visitors see.
 const ANNUAL_SECTIONS = [
-  { title: "Annual reports", types: ["Annual report"] },
-  { title: "Financial statements", types: ["Financial", "Audited financial statements", "Reviewed financial statements"], description: "Audited or reviewed statements, when available." },
-  { title: "Regulatory and tax filings", types: ["Annual regulatory filing", "Form 990", "Form 990-EZ", "Form 990-PF", "Form 990-N", "Form 990-T"], description: "Public filings and amendments, including Form 990 returns where applicable." },
+  { title: "Annual reports", types: ["Annual report"], description: "What we did in the year, with a summary of the money." },
+  { title: "Financial statements", types: ["Financial", "Audited financial statements", "Reviewed financial statements"],
+    description: "Money received and money paid out in the year (our accounts are kept on a cash basis), with the reviewer's or auditor's report when there is one." },
+  { title: "Registrar filings", types: ["Annual regulatory filing", "Form 990", "Form 990-EZ", "Form 990-PF", "Form 990-N", "Form 990-T"],
+    description: "The annual return filed with the Registrar under the Charitable Trusts Act after each annual general meeting." },
 ];
 
 const DISCLOSURE_SECTIONS = [
-  { title: "Registration and tax status", types: ["Registration and tax status", "Tax exemption application", "Tax exemption letter and correspondence"],
-    description: "Registration records and, where applicable, exemption applications, determination letters, and supporting correspondence.", statusLink: true },
-  { title: "Board and affiliations", types: ["Board roster and affiliations"], description: "Board members and their organizational affiliations." },
-  { title: "Governance policies", types: ["Bylaws", "Governance", "Conflict of interest policy", "Executive compensation policy", "Financial policy and internal controls", "Expense reimbursement policy", "Whistleblower policy"],
-    description: "Bylaws, conflict of interest, executive compensation, financial controls, reimbursement, and reporting concerns." },
-  { title: "Donor reporting", types: ["Use of funds and donor reporting", "Candid profile"], description: "Use-of-funds reports and published nonprofit profiles." },
+  { title: "Registration", types: ["Registration and tax status", "Tax exemption application", "Tax exemption letter and correspondence"],
+    description: "Our incorporation as a charitable trust and any tax registration with the Inland Revenue Division.", statusLink: true },
+  { title: "Trustees and committee", types: ["Board roster and affiliations"], description: "The people responsible for the trust and their other roles." },
+  { title: "Trust deed and policies", types: ["Bylaws", "Governance", "Conflict of interest policy", "Executive compensation policy", "Financial policy and internal controls", "Expense reimbursement policy", "Whistleblower policy"],
+    description: "Our rules, how spending is approved, conflicts of interest, staff pay, reimbursements, and how to raise a concern." },
+  { title: "Donor reporting", types: ["Use of funds and donor reporting", "Candid profile"], description: "How donated money was used, including Church tuition funds." },
 ];
 
+// The name shown above each document link (the doc_type name if it is not listed here).
+const TYPE_LABELS = {
+  "Annual regulatory filing": "Annual return to the Registrar",
+  // Older US type names (kept in the database): shown as a plain "Annual filing".
+  "Form 990": "Annual filing", "Form 990-EZ": "Annual filing", "Form 990-PF": "Annual filing", "Form 990-N": "Annual filing", "Form 990-T": "Annual filing",
+  Financial: "Financial report",
+  "Audited financial statements": "Audited statement",
+  "Reviewed financial statements": "Independently reviewed statement",
+  "Registration and tax status": "Registration",
+  "Tax exemption application": "Tax registration",
+  "Tax exemption letter and correspondence": "Tax correspondence",
+  "Board roster and affiliations": "Trustees and committee",
+  Bylaws: "Trust deed and rules",
+  "Executive compensation policy": "Staff pay policy",
+  "Financial policy and internal controls": "Spending approval and controls",
+  "Whistleblower policy": "Raising concerns policy",
+  "Use of funds and donor reporting": "Donor report",
+};
+const typeLabel = (typeName) => TYPE_LABELS[typeName] || typeName;
+
 function groupDocuments(sections, documents) {
+  const labelled = documents.map((document) => ({ ...document, type_label: typeLabel(document.type_name) }));
   const grouped = sections.map((section) => ({
     ...section,
-    documents: documents.filter((document) => section.types.includes(document.type_name)),
+    documents: labelled.filter((document) => section.types.includes(document.type_name)),
   }));
-  const other = documents.filter((document) => !sections.some((section) => section.types.includes(document.type_name)));
+  const other = labelled.filter((document) => !sections.some((section) => section.types.includes(document.type_name)));
   if (other.length) grouped.push({ title: "Other public records", documents: other });
   return grouped;
 }
 
-// CRM documents reference either a public PDF in the site's static folders or a public HTTPS URL.
+// Sample documents (scripts/demo-extras.js) live under /assets/sample-docs/ and end in "(sample)".
+// The public page says so at the top whenever one is shown.
+const isSampleDocument = (document) => /\(sample\)$/i.test(document.title) && /^\/assets\/sample-docs\//.test(document.href || "");
+
+// CRM documents reference an uploaded PDF (/files/<uuid>.pdf), a PDF in the site's static folders, or a public HTTPS URL.
 function publicDocumentUrl(path) {
   const value = path.trim();
+  // A PDF a staff member uploaded (src/routes/documentFiles.js).
+  if (/^\/files\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.pdf$/.test(value)) return value;
   if (/^\/?(?:docs|assets)\/(?:[a-z\d_-]+\/)*[a-z\d_-][a-z\d_.-]*\.pdf$/i.test(value)) {
     return `/${value.replace(/^\//, "")}`;
   }
@@ -46,7 +81,10 @@ function publicDocumentUrl(path) {
   return null;
 }
 
-async function getFinancialReport(db, requestedYear) {
+// The year shown first is the LAST FINISHED year (an unfinished year has no annual report yet). The
+// current year can still be chosen and is labelled "year to date". `now` is injectable for tests.
+async function getFinancialReport(db, requestedYear, now = new Date()) {
+  const currentYear = now.getUTCFullYear();
   const [spending, publishedDocuments] = await Promise.all([
     db("spending as s")
       .leftJoin("pillar as p", "p.pillar_id", "s.pillar_id")
@@ -73,7 +111,7 @@ async function getFinancialReport(db, requestedYear) {
   const disclosureDocuments = documents.filter((row) => row.year === null);
   const annualDocuments = documents.filter((row) => row.year !== null);
   const years = [...new Set([...totalsByYear.keys(), ...annualDocuments.map((row) => row.year)])].sort((a, b) => b - a);
-  const year = years.find((item) => String(item) === requestedYear) ?? years[0];
+  const year = years.find((item) => String(item) === requestedYear) ?? years.find((item) => item < currentYear) ?? years[0];
   const categories = spending.filter((row) => row.year === year);
   const totalsByArea = new Map();
   for (const row of categories) {
@@ -89,7 +127,9 @@ async function getFinancialReport(db, requestedYear) {
   const yearDocuments = annualDocuments.filter((row) => row.year === year);
 
   return {
-    years, year, categories, areas, annualSpending, maxAnnualCents,
+    years, year, currentYear, categories, areas, annualSpending, maxAnnualCents,
+    yearToDate: year >= currentYear,
+    hasSample: documents.some(isSampleDocument),
     totalCents: totalsByYear.get(year) ?? 0n,
     annualSections: groupDocuments(ANNUAL_SECTIONS, yearDocuments),
     disclosureSections: groupDocuments(DISCLOSURE_SECTIONS, disclosureDocuments),
@@ -161,4 +201,4 @@ async function getStaffFinancialOverview(db, requestedYear, now = new Date()) {
   };
 }
 
-module.exports = { getFinancialReport, getStaffFinancialOverview, publicDocumentUrl, ANNUAL_SECTIONS };
+module.exports = { getFinancialReport, getStaffFinancialOverview, publicDocumentUrl, ANNUAL_SECTIONS, TYPE_LABELS };
