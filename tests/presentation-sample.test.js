@@ -115,6 +115,16 @@ test("load writes real rows, the public pages show them, and remove undoes every
   assert.equal(Number((await ctx.db("spending").count({ n: "*" }).first()).n), 0);
 });
 
+test("repeated cleanup preserves a staff decision to unpublish a business", async () => {
+  await ctx.db("program").where({ program_id: oldBusinessId }).update({ is_published: true });
+  await load(ctx.db, { storage });
+  assert.equal((await remove(ctx.db)).republishedBusinesses, 1);
+  await ctx.db("program").where({ program_id: oldBusinessId }).update({ is_published: false });
+  assert.equal((await remove(ctx.db)).republishedBusinesses, 0);
+  const business = await ctx.db("program").where({ program_id: oldBusinessId }).first("is_published");
+  assert.equal(business.is_published, false);
+});
+
 test("load refuses to add invented spending next to real figures", async () => {
   await ctx.db("spending").insert({ fiscal_year: 2026, category: "Real figure", amount_usd: 10 });
   await assert.rejects(load(ctx.db, { storage }), /Spending rows already exist/);
