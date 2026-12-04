@@ -21,32 +21,40 @@
     <p><%= total %> inquir<%= total === 1 ? 'y' : 'ies' %>, newest first.</p>
   </div>
 
-  <form class="inline-form staff-filter" method="get" action="/admin/inquiries" data-auto-filter>
-    <label for="f-status">Status</label>
-    <select id="f-status" name="status">
-      <option value="">All (not spam)</option>
-      <% statuses.forEach((s) => { %><option value="<%= s.status_id %>"<%- String(s.status_id) === filters.status ? ' selected' : '' %>><%= s.status_name %></option><% }) %>
-      <option value="spam"<%- filters.status === 'spam' ? ' selected' : '' %>>Marked as spam</option>
-    </select>
+  <form class="staff-filter" method="get" action="/admin/inquiries" data-auto-filter>
+    <div class="field">
+      <label for="f-status">Status</label>
+      <select id="f-status" name="status">
+        <option value="">All (not spam)</option>
+        <% statuses.forEach((s) => { %><option value="<%= s.status_id %>"<%- String(s.status_id) === filters.status ? ' selected' : '' %>><%= s.status_name %></option><% }) %>
+        <option value="spam"<%- filters.status === 'spam' ? ' selected' : '' %>>Marked as spam</option>
+      </select>
+    </div>
 
-    <label for="f-type">Type</label>
-    <select id="f-type" name="type">
-      <option value="">All types</option>
-      <% types.forEach((t) => { %><option value="<%= t.inquiry_type_id %>"<%- String(t.inquiry_type_id) === filters.type ? ' selected' : '' %>><%= t.type_name %></option><% }) %>
-    </select>
+    <div class="field">
+      <label for="f-type">Type</label>
+      <select id="f-type" name="type">
+        <option value="">All types</option>
+        <% types.forEach((t) => { %><option value="<%= t.inquiry_type_id %>"<%- String(t.inquiry_type_id) === filters.type ? ' selected' : '' %>><%= t.type_name %></option><% }) %>
+      </select>
+    </div>
 
-    <label for="f-pillar">Pillar</label>
-    <select id="f-pillar" name="pillar">
-      <option value="">All pillars</option>
-      <% pillars.forEach((p) => { %><option value="<%= p.pillar_id %>"<%- String(p.pillar_id) === filters.pillar ? ' selected' : '' %>><%= p.pillar_name %></option><% }) %>
-    </select>
+    <div class="field">
+      <label for="f-pillar">Pillar</label>
+      <select id="f-pillar" name="pillar">
+        <option value="">All pillars</option>
+        <% pillars.forEach((p) => { %><option value="<%= p.pillar_id %>"<%- String(p.pillar_id) === filters.pillar ? ' selected' : '' %>><%= p.pillar_name %></option><% }) %>
+      </select>
+    </div>
 
-    <label for="f-owner">Owner</label>
-    <select id="f-owner" name="owner">
-      <option value="">Anyone</option>
-      <option value="unassigned"<%- filters.owner === 'unassigned' ? ' selected' : '' %>>Unassigned</option>
-      <% staff.forEach((u) => { %><option value="<%= u.user_id %>"<%- String(u.user_id) === filters.owner ? ' selected' : '' %>><%= u.first_name %> <%= u.last_name %></option><% }) %>
-    </select>
+    <div class="field">
+      <label for="f-owner">Owner</label>
+      <select id="f-owner" name="owner">
+        <option value="">Anyone</option>
+        <option value="unassigned"<%- filters.owner === 'unassigned' ? ' selected' : '' %>>Unassigned</option>
+        <% staff.forEach((u) => { %><option value="<%= u.user_id %>"<%- String(u.user_id) === filters.owner ? ' selected' : '' %>><%= u.first_name %> <%= u.last_name %></option><% }) %>
+      </select>
+    </div>
 
     <label class="check-inline"><input type="checkbox" name="overdue" value="1"<%- filters.overdue ? ' checked' : '' %>> Overdue (5+ bus. days)</label>
     <label class="check-inline"><input type="checkbox" name="awaiting" value="1"<%- filters.awaiting ? ' checked' : '' %>> Awaiting first reply</label>

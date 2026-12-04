@@ -214,8 +214,9 @@ test("a new page shows a saved draft only in the admin preview until a different
   assert.match((await request(ctx.app).get("/contact")).text, /<h1>Get in touch with our team<\/h1>/);
 });
 
-test("the Site editor manages each business page and removes a page without deleting its record", async () => {
+test("business page deletion requires a different administrator and preserves the program record", async () => {
   const admin = await signIn(creds.adminA);
+  const reviewer = await signIn(creds.adminB);
   const staff = await signIn(creds.editor);
   const link = "/admin/site-editor/business-pages";
   const publicPath = "/businesses/site-editor-market";
@@ -225,7 +226,10 @@ test("the Site editor manages each business page and removes a page without dele
   const province = await ctx.db("province").first("province_id");
 
   const home = await admin.get("/admin/site-editor").expect(200);
-  assert.ok(home.text.includes(`href="${link}">Manage business pages`));
+  const manageButton = home.text.indexOf(`href="${link}">Manage business pages`);
+  const areaList = home.text.indexOf('aria-label="Editable areas"');
+  assert.ok(areaList >= 0 && manageButton > areaList);
+  assert.match(home.text, /staff-nav__subnav[\s\S]*?>Business manager<\/a>/);
   const listing = await admin.get(link).expect(200);
   assert.match(listing.text, /Add business page/);
   assert.doesNotMatch(listing.text, /name="program_type"|\/delete"/);
@@ -248,7 +252,7 @@ test("the Site editor manages each business page and removes a page without dele
   assert.match(edit.text, /Saved as a hidden draft/);
   await admin.post(`${link}/${id}/publish`).type("form").send(form).expect(303);
   assert.match((await visitor.get(publicPath).expect(200)).text, /Fresh food for the market/);
-  assert.match((await admin.get(`${link}?edit=${id}`).expect(200)).text, /Remove from website/);
+  assert.match((await admin.get(`${link}?edit=${id}`).expect(200)).text, /Request business page deletion/);
 
   const changed = { ...form, description: "We now sell fresh fruit." };
   await admin.post(`${link}/${id}`).type("form").send(changed).expect(303);
@@ -256,14 +260,52 @@ test("the Site editor manages each business page and removes a page without dele
   await admin.post(`${link}/${id}/publish`).type("form").send(changed).expect(303);
   assert.match((await visitor.get(publicPath).expect(200)).text, /fresh fruit/);
 
-  await admin.post(`${link}/${id}/unpublish`).type("form").send({ _csrf: form._csrf }).expect(303);
+  const requestPath = `${link}/${id}/request-deletion`;
+  const approvePath = `${link}/${id}/approve-deletion`;
+  const declinePath = `${link}/${id}/decline-deletion`;
+  const credentials = { _csrf: form._csrf };
+  await staff.post(requestPath).type("form").send(credentials).expect(403);
+  await admin.post(`/admin/data/program/${id}/delete`).type("form").send(credentials).expect(422);
+  await admin.post(`/admin/data/program/${id}/unpublish`).type("form").send(credentials).expect(422);
+  await admin.post(requestPath).type("form").send({ ...credentials, reason: "This business is no longer operating." }).expect(303);
+  await visitor.get(publicPath).expect(200);
+  const requester = await admin.get(link).expect(200);
+  assert.match(requester.text, /Waiting for another administrator/);
+  assert.doesNotMatch(requester.text, /Approve deletion/);
+
+  const firstReview = await reviewer.get(link).expect(200);
+  assert.match(firstReview.text, /This business is no longer operating/);
+  assert.match(firstReview.text, /Approve deletion/);
+  assert.match(firstReview.text, /business-pages" aria-current="page">Business manager/);
+  const reviewCsrf = extractToken(firstReview.text);
+  const requestId = (html) => html.match(/name="request_id" value="(\d+)"/)[1];
+  const firstId = requestId(firstReview.text);
+  await reviewer.post(approvePath).type("form").send({ request_id: firstId }).expect(403);
+  await admin.post(approvePath).type("form").send({ ...credentials, request_id: firstId }).expect(422);
+  await admin.post(`${link}/${id}/publish`).type("form").send(changed).expect(422);
+  await reviewer.post(declinePath).type("form").send({ _csrf: reviewCsrf, request_id: firstId }).expect(303);
+  await visitor.get(publicPath).expect(200);
+
+  await admin.post(requestPath).type("form").send(credentials).expect(303);
+  const requestAgain = await reviewer.get(link).expect(200);
+  const secondId = requestId(requestAgain.text);
+  assert.notEqual(secondId, firstId);
+  await reviewer.post(approvePath).type("form").send({ _csrf: reviewCsrf, request_id: firstId }).expect(422);
+  await visitor.get(publicPath).expect(200);
+  await reviewer.post(approvePath).type("form").send({ _csrf: reviewCsrf, request_id: secondId }).expect(303);
   await visitor.get(publicPath).expect(404);
+  assert.doesNotMatch((await admin.get(link).expect(200)).text, /Site Editor Market/);
+  await admin.get(`${link}?edit=${id}`).expect(404);
+  await admin.post(`/admin/data/program/${id}/publish`).type("form").send({ ...changed, program_type: "business" }).expect(422);
   await visitor.get(otherPath).expect(200);
   const kept = await ctx.db("program").where({ program_id: id }).first();
   assert.equal(kept.is_published, false);
   assert.equal(kept.description, changed.description);
   const history = await ctx.db("content_version").where({ program_id: id });
   assert.ok(history.length >= 2);
+  const deletionAudit = await ctx.db("audit_log").where({ table_name: "program", record_id: id, action: "delete" }).first();
+  assert.equal(deletionAudit.user_id, creds.adminB.userId);
+  assert.equal(deletionAudit.details.request_id, secondId);
 
   const [project] = await ctx.db("program").insert({
     program_name: "Field test project", program_type: "project", pillar_id: pillar.pillar_id,
@@ -272,7 +314,7 @@ test("the Site editor manages each business page and removes a page without dele
   }).returning("program_id");
   assert.doesNotMatch((await admin.get(link).expect(200)).text, /Field test project/);
   await admin.get(`${link}?edit=${project.program_id}`).expect(404);
-  await admin.post(`${link}/${project.program_id}/unpublish`).type("form").send({ _csrf: form._csrf }).expect(404);
+  await admin.post(`${link}/${project.program_id}/request-deletion`).type("form").send({ _csrf: form._csrf }).expect(404);
 });
 
 test("photo upload: admin only, WebP only, served from /site-images after approval", async () => {

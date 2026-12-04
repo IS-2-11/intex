@@ -10,6 +10,7 @@
 -%>
 <%
   const role = user.role_name;
+  const businessManager = '/admin/site-editor/business-pages';
   const roleLabel = { admin: 'Administrator', editor: 'Staff', viewer: 'Viewer', field: 'Field staff' };
   const groups = role === 'field'
     ? [
@@ -41,7 +42,7 @@
         {
           heading: 'Website',
           links: [
-            ...(role === 'admin' ? [['/admin/site-editor', 'Site editor']] : []),
+            ...(role === 'admin' ? [['/admin/site-editor', 'Site editor', { children: [[businessManager, 'Business manager']] }]] : []),
             ['/admin/data/story', 'Stories'],
             ['/admin/data/program', 'Programs'],
             ['/admin/consent', 'Photo consent'],
@@ -58,10 +59,12 @@
         },
       ];
   // opts.also: other paths that belong to the same menu item (e.g. one field report's page).
-  const linkOpts = Object.fromEntries(groups.flatMap((g) => g.links).map(([href, , opts = {}]) => [href, opts]));
+  const allLinks = groups.flatMap((g) => g.links.flatMap((link) => [link, ...(link[2]?.children || [])]));
+  const linkOpts = Object.fromEntries(allLinks.map(([href, , opts = {}]) => [href, opts]));
   const under = (base) => currentPath === base || currentPath.startsWith(base + '/');
   const active = (href) => {
     if ((linkOpts[href]?.also || []).some(under)) return true;
+    if ((linkOpts[href]?.children || []).some(([path]) => under(path))) return false;
     if (href === '/admin/data') {
       return currentPath === '/admin/data' || (
         currentPath.startsWith('/admin/data/') &&
@@ -83,14 +86,26 @@
   <%# On phones the menu folds behind a "Menu" toggle; /js/staff-nav.js keeps it open on wide screens.
       It is rendered open so it still works if the script does not load. %>
   <details class="staff-nav__menu" id="staff-menu" open>
-    <summary class="staff-nav__toggle">Menu<% const here = groups.flatMap((g) => g.links).find(([href]) => active(href)); if (here) { %><span class="staff-nav__here">· <%= here[1] %></span><% } %></summary>
+    <summary class="staff-nav__toggle">Menu<% const here = allLinks.find(([href]) => active(href)); if (here) { %><span class="staff-nav__here">· <%= here[1] %></span><% } %></summary>
     <nav aria-label="Staff navigation">
       <% groups.forEach((group) => { %>
         <div class="staff-nav__group">
           <% if (group.heading) { %><p class="staff-nav__heading"><%= group.heading %></p><% } %>
           <ul>
             <% group.links.forEach(([href, label, opts = {}]) => { %>
-              <li><a href="<%= href %>"<%- active(href) ? ' aria-current="page"' : '' %><%- opts.newTab ? ' target="srca-field-app" rel="noopener"' : '' %>><%= label %><% if (opts.newTab) { %><span class="sr-only"> (opens in a new tab)</span><% } %></a></li>
+              <li<% if (opts.children) { %> class="staff-nav__branch"<% } %>>
+                <a href="<%= href %>"<%- active(href) ? ' aria-current="page"' : '' %><%- opts.newTab ? ' target="srca-field-app" rel="noopener"' : '' %>><%= label %><% if (opts.newTab) { %><span class="sr-only"> (opens in a new tab)</span><% } %></a>
+                <% if (opts.children) { %>
+                  <details class="staff-nav__subnav"<% if (under(href)) { %> open<% } %>>
+                    <summary aria-label="<%= label %> submenu"></summary>
+                    <ul>
+                      <% opts.children.forEach(([path, name]) => { %>
+                        <li><a href="<%= path %>"<%- active(path) ? ' aria-current="page"' : '' %>><%= name %></a></li>
+                      <% }) %>
+                    </ul>
+                  </details>
+                <% } %>
+              </li>
             <% }) %>
           </ul>
         </div>

@@ -32,6 +32,7 @@
   <% } %>
   <% if (error) { %><div class="alert" role="alert"><p><%= error %></p></div><% } %>
   <% if (notice) { %><div class="notice" role="status"><p><%= notice %></p></div><% } %>
+  <% if (deletionRequests.length) { %><%- include('business-deletion-requests') %><% } %>
 
   <% if (versioned && editView) { %>
     <p>Status: <span class="status-label"><%= editView.statusLine %></span></p>
@@ -102,8 +103,12 @@
           <% } %>
           <% if (consentOptions.length > 1) { %>
             <%# Name filter: public/js/consent-filter.js hides non-matching people as you type. Ticked boxes stay visible. %>
-            <label class="consent-filter" for="consent-filter-input">Search by name</label>
-            <input id="consent-filter-input" class="consent-filter__input" type="search" autocomplete="off" placeholder="Type a first or last name" data-consent-filter>
+            <div class="staff-filter">
+              <div class="field">
+                <label for="consent-filter-input">Search by name</label>
+                <input id="consent-filter-input" type="search" autocomplete="off" placeholder="First or last name" data-consent-filter>
+              </div>
+            </div>
             <p class="table-meta" id="consent-filter-status" aria-live="polite"></p>
             <script src="/js/consent-filter.js?v=1" defer></script>
           <% } %>
@@ -115,7 +120,7 @@
       <div class="user-actions">
         <% if (versioned) { %>
           <button class="btn" type="submit">Save draft</button>
-          <% if (editRow && canPublish) { %>
+          <% if (editRow && canPublish && !pendingDeletion) { %>
             <button class="btn btn--outline" type="submit" formaction="<%= recordPath %>/<%= editRow[def.pk] %>/publish">Publish live</button>
           <% } %>
         <% } else { %>
@@ -129,11 +134,22 @@
   <% } %>
 
   <% if (versioned && editView) { %>
-    <% if (canWrite && canPublish && editView.isLive) { %>
+    <% if (businessOnly && !pendingDeletion) { %>
+      <form class="card form" method="post" action="<%= recordPath %>/<%= editRow[def.pk] %>/request-deletion">
+        <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
+        <div class="field">
+          <label for="business-deletion-reason">Reason for deletion (optional)</label>
+          <textarea id="business-deletion-reason" name="reason" rows="2" maxlength="500"></textarea>
+        </div>
+        <p class="table-meta">Another administrator must approve. Deleting the page keeps the program record and its reports.</p>
+        <div><button class="btn btn--outline" type="submit">Request business page deletion</button></div>
+      </form>
+    <% } else if (!businessOnly && editRow.program_type === 'business' && canWrite && canPublish) { %>
+      <% if (user.role_name === 'admin') { %><p><a href="/admin/site-editor/business-pages?edit=<%= editRow[def.pk] %>">Manage this business page in the Site editor</a></p><% } %>
+    <% } else if (!businessOnly && canWrite && canPublish && editView.isLive) { %>
       <form class="inline-form" method="post" action="<%= recordPath %>/<%= editRow[def.pk] %>/unpublish">
         <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
-        <button class="btn btn--small btn--outline" type="submit"><%= businessOnly ? "Remove from website" : "Unpublish (take off the website)" %></button>
-        <% if (businessOnly) { %><p class="table-meta">The record and its reporting history are kept. Publish again to put the page back.</p><% } %>
+        <button class="btn btn--small btn--outline" type="submit">Unpublish (take off the website)</button>
       </form>
     <% } %>
     <h2>Version history</h2>
@@ -166,17 +182,21 @@
       the 100-row cap (dataEditor.parseListFilters / applyListFilters). %>
   <% const filtering = Boolean(filters && (filters.q || filterFields.some((f) => Object.hasOwn(filters.fields, f.name)))); %>
   <h2 class="hp" id="list-filter-heading">Search and filter <%= def.label.toLowerCase() %></h2>
-  <form class="inline-form staff-filter" method="get" action="<%= recordPath %>" aria-labelledby="list-filter-heading">
-    <label for="lf-q">Search</label>
-    <input id="lf-q" name="q" type="search" maxlength="100" value="<%= filters.q %>" placeholder="Name, place, description...">
+  <form class="staff-filter" method="get" action="<%= recordPath %>" aria-labelledby="list-filter-heading">
+    <div class="field">
+      <label for="lf-q">Search</label>
+      <input id="lf-q" name="q" type="search" maxlength="100" value="<%= filters.q %>" placeholder="Name, place, description...">
+    </div>
     <% filterFields.forEach((f) => { const cur = filters.fields[f.name]; %>
-      <label for="lf-<%= f.name %>"><%= f.label %></label>
-      <select id="lf-<%= f.name %>" name="f_<%= f.name %>">
-        <option value="">All</option>
-        <% if (f.type === 'select') { f.options.forEach((opt) => { %><option value="<%= opt %>"<%- cur === opt ? ' selected' : '' %>><%= opt %></option><% }) } %>
-        <% if (f.type === 'fk') { (fkLookups[f.name] || []).forEach((o) => { %><option value="<%= o[f.valueCol] %>"<%- Number(cur) === Number(o[f.valueCol]) ? ' selected' : '' %>><%= o[f.labelCol] %></option><% }) } %>
-        <% if (f.type === 'boolean') { %><option value="yes"<%- cur === 'yes' ? ' selected' : '' %>>Yes</option><option value="no"<%- cur === 'no' ? ' selected' : '' %>>No</option><% } %>
-      </select>
+      <div class="field">
+        <label for="lf-<%= f.name %>"><%= f.label %></label>
+        <select id="lf-<%= f.name %>" name="f_<%= f.name %>">
+          <option value="">All</option>
+          <% if (f.type === 'select') { f.options.forEach((opt) => { %><option value="<%= opt %>"<%- cur === opt ? ' selected' : '' %>><%= opt %></option><% }) } %>
+          <% if (f.type === 'fk') { (fkLookups[f.name] || []).forEach((o) => { %><option value="<%= o[f.valueCol] %>"<%- Number(cur) === Number(o[f.valueCol]) ? ' selected' : '' %>><%= o[f.labelCol] %></option><% }) } %>
+          <% if (f.type === 'boolean') { %><option value="yes"<%- cur === 'yes' ? ' selected' : '' %>>Yes</option><option value="no"<%- cur === 'no' ? ' selected' : '' %>>No</option><% } %>
+        </select>
+      </div>
     <% }) %>
     <button class="btn btn--small" type="submit">Apply</button>
     <% if (filtering) { %><a href="<%= recordPath %>">Clear filters</a><% } %>
@@ -208,7 +228,7 @@
               <td>
                 <div class="user-actions">
                   <a class="btn btn--small btn--outline" href="<%= recordPath %>?edit=<%= id %>"><%= businessOnly ? "Edit business page" : "Edit" %></a>
-                  <% if (!businessOnly) { %>
+                  <% if (!businessOnly && r.program_type !== 'business') { %>
                     <form class="inline-form" method="post" action="<%= recordPath %>/<%= id %>/delete">
                       <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
                       <button class="btn btn--small btn--outline" type="submit">Delete</button>

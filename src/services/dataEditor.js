@@ -3,6 +3,7 @@
 "use strict";
 
 const { audit } = require("./audit");
+const { withoutDeletedBusinessPages } = require("./businessPageDeletion");
 const { publicDocumentUrl } = require("./financialReports");
 
 class ValidationError extends Error {}
@@ -416,7 +417,7 @@ async function validateDocumentYear(trx, data) {
 }
 
 function createDataEditor({ db }) {
-  async function loadTableView(tableName, query = {}) {
+  async function loadTableView(tableName, query = {}, { businessOnly = false } = {}) {
     const def = getTableDef(tableName);
     if (!def) return null;
     const filters = parseListFilters(def, query);
@@ -429,7 +430,8 @@ function createDataEditor({ db }) {
         })
     );
     // Filters run in the database first, then the 100-row cap, so a search finds older records too.
-    const rows = await applyListFilters(db, db(tableName), def, filters).orderBy(def.pk, "desc").limit(100);
+    const table = businessOnly ? withoutDeletedBusinessPages(db, db(tableName)) : db(tableName);
+    const rows = await applyListFilters(db, table, def, filters).orderBy(def.pk, "desc").limit(100);
     let consentOptions = [];
     const consentLinks = {};
     if (def.consentLinks) {
@@ -522,6 +524,12 @@ function createDataEditor({ db }) {
     if (!def) return { ok: false, notFound: true };
     try {
       return await db.transaction(async (trx) => {
+        if (tableName === "program") {
+          const program = await trx("program").where({ program_id: id }).forUpdate().first("program_type");
+          if (program?.program_type === "business") {
+            throw new ValidationError("Request business page deletion in Site editor → Business pages.");
+          }
+        }
         // Stories/programs keep their draft history in content_version; remove it with the record.
         if (VERSIONED_TABLES.includes(tableName)) await trx("content_version").where({ [def.pk]: id }).del();
         const count = await trx(tableName).where({ [def.pk]: id }).del();

@@ -139,6 +139,35 @@
   font-weight: 700;
 }
 
+/* The overview link and its disclosure are separate targets for both pointer and keyboard users. */
+.staff-nav__branch { position: relative; }
+.staff-nav__branch > a { margin-right: 2rem; }
+.staff-nav__subnav > summary {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 2rem;
+  min-height: 2.15rem;
+  color: var(--navy);
+  border-radius: 0.45rem;
+  list-style: none;
+  cursor: pointer;
+}
+.staff-nav__subnav > summary::-webkit-details-marker { display: none; }
+.staff-nav__subnav > summary:hover { background: #eff6f8; }
+.staff-nav__subnav > summary::after {
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+.staff-nav__subnav[open] > summary::after { transform: rotate(45deg); }
+.staff-nav__subnav > ul { padding-inline-start: 0.9rem; }
+
 .staff-nav__toggle {
   cursor: pointer;
   font-weight: 700;
@@ -403,6 +432,42 @@
 }
 .staff-layout .add-record[open] > summary {
   display: none;
+}
+
+/* CRM list filters share one width, height, and label layout across screens. */
+.staff-layout .staff-filter {
+  --staff-filter-height: 2.9rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.65rem 0.75rem;
+  margin-bottom: 1rem;
+}
+.staff-layout .staff-filter > .field {
+  flex: 0 0 12rem;
+  max-width: 100%;
+}
+.staff-layout .staff-filter label {
+  color: var(--navy);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+.staff-layout .staff-filter .field > :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  height: var(--staff-filter-height);
+  min-height: var(--staff-filter-height);
+  padding: 0.48rem 0.72rem;
+  border: 1px solid var(--control-line);
+  border-radius: 0.5rem;
+  background-color: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+.staff-layout .staff-filter .field > select { padding-right: 2rem; }
+.staff-layout .staff-filter > :is(.btn, .check-inline) { min-height: var(--staff-filter-height); }
+@media (max-width: 520px) {
+  .staff-layout .staff-filter > .field { flex-basis: 100%; }
 }
 
 /* ---------- Tabler-style tables & status pills ---------- */

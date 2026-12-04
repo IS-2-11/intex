@@ -11,6 +11,7 @@
 "use strict";
 
 const { audit } = require("./audit");
+const { latestDeletion, withoutDeletedBusinessPages, deletionPublishError } = require("./businessPageDeletion");
 const {
   TABLES, ValidationError, coerceBody, fillProgramCoords, validateTableRules,
   parseConsentIds, validateConsentLinks, saveConsentLinks, friendlyPgError,
@@ -53,7 +54,7 @@ function createRecordVersions({ db }) {
   // as well as when it is displayed, so a concurrent Records & lists change can't expose a project.
   function matchingRecord(q, table, id, businessOnly) {
     const query = q(table).where({ [KEY[table]]: id });
-    return businessOnly ? query.where({ program_type: "business" }) : query;
+    return businessOnly ? withoutDeletedBusinessPages(q, query.where({ program_type: "business" })) : query;
   }
 
   // Validates the form exactly like the old direct save did, and returns the snapshot to store.
@@ -153,6 +154,10 @@ function createRecordVersions({ db }) {
     return guard(() => db.transaction(async (trx) => {
       const rec = await matchingRecord(trx, table, id, businessOnly).forUpdate().first();
       if (!rec) return { ok: false, notFound: true };
+      if (table === "program" && rec.program_type === "business") {
+        const error = deletionPublishError(await latestDeletion(trx, id));
+        if (error) throw new ValidationError(error);
+      }
       let ver;
       if (versionId) {
         ver = await trx("content_version").where({ version_id: versionId, [KEY[table]]: id }).first();
@@ -199,6 +204,9 @@ function createRecordVersions({ db }) {
     return db.transaction(async (trx) => {
       const rec = await matchingRecord(trx, table, id, businessOnly).forUpdate().first();
       if (!rec) return { ok: false, notFound: true };
+      if (table === "program" && rec.program_type === "business") {
+        return { ok: false, error: "Request business page deletion in Site editor → Business pages." };
+      }
       if (!isLiveRecord(table, rec)) return { ok: false, error: "This is not live, so there is nothing to unpublish." };
       if (table === "story") await trx("story").where({ story_id: id }).update({ status: "withdrawn", withdrawn_at: new Date() });
       else await trx("program").where({ program_id: id }).update({ is_published: false });
