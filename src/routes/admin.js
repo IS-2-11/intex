@@ -4,6 +4,8 @@
 const express = require("express");
 const { requireRole, requireCsrf } = require("../middleware/auth");
 const { getStaffDashboard, getMetricBreakdown } = require("../services/metrics");
+const { getTodo, isAllClear } = require("../services/todo");
+const { getStaffFinancialOverview } = require("../services/financialReports");
 
 const PAGE_SIZE = 50;
 
@@ -23,26 +25,20 @@ function createAdminRouter({ db, csrf, users, mailer, now = () => Date.now() }) 
   // (e.g. when they click the logo or an old bookmark). Other /admin pages still answer 403.
   router.get("/", (req, res, next) => (req.user?.role_name === "field" ? res.redirect(303, "/field") : next()));
 
-  // Workspace home: dashboard numbers and the admin-count warning.
+  // Workspace home: the "Needs your attention" to-do list and the admin-count warning.
   router.get("/", staff, async (req, res) => {
-    const [adminStatus, metrics] = await Promise.all([
+    const [adminStatus, todo] = await Promise.all([
       req.user.role_name === "admin" ? users.adminStatus() : null,
-      getStaffDashboard(db, new Date(now())),
+      getTodo(db, req.user, new Date(now())),
     ]);
-    res.render("admin/index", {
-      title: "Staff area",
-      adminStatus,
-      metrics,
-      inquiryTotal: metrics.inquiryTotal,
-      awaitingReply: metrics.awaitingReply,
-    });
+    res.render("admin/index", { title: "Staff area", adminStatus, todo, allClear: isAllClear(todo) });
   });
 
-  // Impact reports page (approved data only).
+  // Program results page (approved field reports only).
   router.get("/reports", staff, async (req, res) => {
     const metrics = await getStaffDashboard(db, new Date(now()));
     res.render("admin/reports", {
-      title: "Impact reports",
+      title: "Program results",
       metrics,
     });
   });
@@ -53,6 +49,16 @@ function createAdminRouter({ db, csrf, users, mailer, now = () => Date.now() }) 
     const breakdown = await getMetricBreakdown(db, req.params.metric);
     if (!breakdown) return res.status(404).render("errors/404", { title: "Not found", pageClass: "page-error" });
     res.render("admin/report-metric", { title: breakdown.label, breakdown });
+  });
+
+  // Financial reports: one year's spending (vs the year before) and the annual documents checklist.
+  router.get("/financial", staff, async (req, res) => {
+    const finance = await getStaffFinancialOverview(db, req.query.year, new Date(now()));
+    res.render("admin/financial", {
+      title: "Financial reports",
+      finance,
+      canWrite: ["admin", "editor"].includes(req.user.role_name),
+    });
   });
 
   // ---------- users ----------

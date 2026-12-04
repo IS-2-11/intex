@@ -1,0 +1,10 @@
+<%#
+  Status tabs for Field reports (admin/review.ejs and admin/entries.ejs). Pending / Needs update /
+  Approved open the review queue; "All" opens every report with filters. Expects tabs (key ->
+  label), counts (key -> number) and current ('pending' | 'needs-update' | 'approved' | 'all').
+-%>
+<% const allCount = Object.values(counts).reduce((a, b) => a + b, 0); %>
+<nav class="status-tabs" aria-label="Field report status">
+  <% Object.entries(tabs).forEach(([key, label]) => { %><a class="status-tab status-tab--<%= key %>" href="/admin/review?tab=<%= key %>"<%- key === current ? ' aria-current="page"' : '' %>><span class="status-dot" aria-hidden="true"></span><%= label %> <span class="status-tab__count"><span class="sr-only">(</span><%= counts[key] %><span class="sr-only">)</span></span></a><% }) %>
+  <a class="status-tab status-tab--all" href="/admin/entries"<%- current === 'all' ? ' aria-current="page"' : '' %>>All <span class="status-tab__count"><span class="sr-only">(</span><%= allCount %><span class="sr-only">)</span></span></a>
+</nav>

@@ -96,4 +96,69 @@ async function getFinancialReport(db, requestedYear) {
   };
 }
 
-module.exports = { getFinancialReport, publicDocumentUrl };
+// Staff "Financial reports" page (GET /admin/financial). One year at a time: spending by category
+// compared with the year before, and a checklist of the annual documents for that year (published,
+// saved but not published, or missing). Unlike the public page it also sees unpublished documents.
+// The default year is the last finished year, the same year the Home to-do list checks.
+async function getStaffFinancialOverview(db, requestedYear, now = new Date()) {
+  const defaultYear = now.getUTCFullYear() - 1;
+  const asked = /^\d{4}$/.test(String(requestedYear || "")) ? Number(requestedYear) : null;
+  const year = asked && asked >= 1990 && asked <= defaultYear + 1 ? asked : defaultYear;
+
+  const [spendYears, docYears, spending, documents, standing] = await Promise.all([
+    db("spending").distinct("fiscal_year as y"),
+    db("document").whereNotNull("period_year").distinct("period_year as y"),
+    db("spending as s")
+      .leftJoin("pillar as p", "p.pillar_id", "s.pillar_id")
+      .whereIn("s.fiscal_year", [year, year - 1])
+      .groupBy("s.fiscal_year", "s.category", "p.pillar_name")
+      .select("s.fiscal_year as year", "s.category", "p.pillar_name")
+      .sum({ cents: db.raw("(s.amount_usd * 100)::bigint") }),
+    db("document as d")
+      .join("doc_type as t", "t.doc_type_id", "d.doc_type_id")
+      .where("d.period_year", year)
+      .select("d.document_id", "d.title", "d.file_path", "d.is_published", "t.type_name")
+      .orderBy("d.title"),
+    db("document as d")
+      .join("doc_type as t", "t.doc_type_id", "d.doc_type_id")
+      .whereNull("d.period_year")
+      .select(db.raw("count(*) filter (where d.is_published)::int as published"), db.raw("count(*)::int as total"))
+      .first(),
+  ]);
+
+  const years = [...new Set([defaultYear, year, ...spendYears.map((r) => Number(r.y)), ...docYears.map((r) => Number(r.y))])].sort((a, b) => b - a);
+
+  // Spending rows keyed by category + area, with this year and last year side by side.
+  const rows = new Map();
+  for (const r of spending) {
+    const area = r.pillar_name || "Administration";
+    const key = `${r.category}|${area}`;
+    const row = rows.get(key) || { category: r.category, area, cents: 0n, lastCents: 0n };
+    if (Number(r.year) === year) row.cents += BigInt(r.cents);
+    else row.lastCents += BigInt(r.cents);
+    rows.set(key, row);
+  }
+  const spendingRows = [...rows.values()].sort((a, b) => (b.cents > a.cents ? 1 : b.cents < a.cents ? -1 : a.category.localeCompare(b.category)));
+  const totalCents = spendingRows.reduce((sum, r) => sum + r.cents, 0n);
+  const lastTotalCents = spendingRows.reduce((sum, r) => sum + r.lastCents, 0n);
+
+  const checklist = ANNUAL_SECTIONS.map((section) => {
+    const docs = documents.filter((d) => section.types.includes(d.type_name));
+    const published = docs.filter((d) => d.is_published);
+    return {
+      title: section.title,
+      status: published.length ? "published" : docs.length ? "saved" : "missing",
+      documents: docs.map((d) => ({ title: d.title, isPublished: d.is_published, href: d.is_published ? publicDocumentUrl(d.file_path) : null })),
+    };
+  });
+
+  return {
+    year, years, spendingRows, totalCents, lastTotalCents,
+    hasLastYear: spendingRows.some((r) => r.lastCents > 0n),
+    checklist,
+    missing: checklist.filter((c) => c.status !== "published").length,
+    standing: { published: Number(standing?.published || 0), total: Number(standing?.total || 0) },
+  };
+}
+
+module.exports = { getFinancialReport, getStaffFinancialOverview, publicDocumentUrl, ANNUAL_SECTIONS };

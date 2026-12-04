@@ -132,14 +132,16 @@ test("W-02 / P-05: public home shows ONLY approved metrics with as-of date; staf
   assert.doesNotMatch(afterApprove.text, /999/);
 
   const staff = await signInViewer();
+  // Home is a to-do list now; the approved numbers live on Program results.
   const dash = await staff.get("/admin");
   assert.equal(dash.status, 200);
-  assert.match(dash.text, /Program impact/);
-  assert.match(dash.text, /42/);
+  assert.match(dash.text, /Needs your attention/);
 
   const reports = await staff.get("/admin/reports");
   assert.equal(reports.status, 200);
-  assert.match(reports.text, /Impact by pillar/);
+  assert.match(reports.text, /Program results/);
+  assert.match(reports.text, /42/);
+  assert.match(reports.text, /Results by pillar/);
   assert.match(reports.text, /Education/);
 });
 

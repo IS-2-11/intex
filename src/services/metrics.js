@@ -120,7 +120,7 @@ const DRILLDOWN_METRICS = {
   },
   employees: {
     metricName: "employees",
-    label: "Employees reported",
+    label: "Jobs reported",
     explanation: "The number of employees reported by SR&C's social businesses, added up from approved \"Business metrics\" field reports.",
   },
 };
