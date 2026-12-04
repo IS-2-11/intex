@@ -13,7 +13,7 @@
     <input type="hidden" name="_csrf" value="<%= csrfToken() %>">
     <%# Optimistic locking token (see header). -%>
     <input type="hidden" name="version" value="<%= form.version %>">
-    <div class="field"><label for="e-program">Project or business</label>
+    <div class="field"><label for="e-program">Program</label>
       <select id="e-program" name="program_id"><% programs.forEach((p) => { %><option value="<%= p.program_id %>"<%- String(p.program_id) === String(form.program_id) ? ' selected' : '' %>><%= p.program_name %></option><% }) %></select></div>
     <div class="field"><label for="e-date">Date</label><input id="e-date" name="entry_date" type="date" value="<%= form.entry_date %>" required></div>
     <% metricTypes.forEach((t) => { const key = 'metric_' + t.metric_type_id; const name = t.metric_name.replace(/_/g, ' '); %>

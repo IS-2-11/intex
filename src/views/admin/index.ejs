@@ -1,87 +1,77 @@
 <%#
-  Staff workspace home / dashboard (GET /admin in src/routes/admin.js).
-  Shows program impact and inquiry counts from getStaffDashboard() (src/services/metrics.js) and
-  a set of action cards. The card list is built from the user's role: admins/editors see actions,
-  viewers see read-only wording, and only admins see Staff & access and the Activity log.
-  It also warns when there is only one active admin, so nobody gets locked out of MFA resets.
-  Each metric card links to the records behind it (drill-down). Field app links open in a new tab
-  so the workspace stays open.
+  Staff workspace home (GET /admin in src/routes/admin.js): a "Needs your attention" to-do list
+  built by getTodo() in src/services/todo.js. The four core lines (overdue, awaiting a first reply,
+  pending review, needs update) always show; the others (assigned to you, unassigned, sync
+  conflicts, drafts, missing financial documents) only show when there is something to do.
+  Each line opens its list with the filter already applied. Viewers get "View" instead of an
+  action word, because they can only read. Program numbers live on Program results, not here.
 -%>
 <%
-  // Viewers can only read, so their cards describe what they can see, not actions they can't take.
-  const canWrite = user.role_name === 'admin' || user.role_name === 'editor';
-  const actions = {
-    main: canWrite ? [
-      ['/admin/review', 'Review field reports', 'Check and approve visits submitted from the field app.'],
-      ['/admin/inquiries', 'Answer inquiries', 'Read messages from donors and partners, assign staff, and reply.'],
-      ['/admin/data/program', 'Programs & businesses', 'Add or update SRCA projects and social businesses.'],
-      ['/admin/content', 'Website pages', 'Edit public pages like Home and About.'],
-    ] : [
-      ['/admin/review', 'Field reports', 'See visits submitted from the field app and their review status.'],
-      ['/admin/inquiries', 'Inquiries', 'Read messages from donors and partners and see who is following up.'],
-      ['/admin/data/program', 'Programs & businesses', 'See SRCA projects and social businesses.'],
-      ['/admin/content', 'Website pages', 'See public page content like Home and About, and its history.'],
-    ],
-    more: [
-      ['/admin/reports', 'Impact reports', 'See approved metrics by pillar and month.'],
-      ['/admin/consent', 'Photo & story consent', canWrite ? 'Search consents and withdraw if requested.' : 'Search photo and story consents.'],
-      ['/admin/entries', 'All field entries', 'Browse and filter all recorded visits.'],
-      ['/admin/data', 'Records & lists', canWrite ? 'Manage team contacts, stories, documents, spending, and dropdown options.' : 'See team contacts, stories, documents, spending, and dropdown options.'],
-      ['/admin/help', 'Help & backups', 'Staff how-to guide and backup/restore notes.'],
-      ...(canWrite ? [['/field', 'Open field app', 'Record visits, photos and program results. Opens in a new tab.', { newTab: true }]] : []),
-      ...(user.role_name === 'admin' ? [
-        ['/admin/users', 'Staff & access', 'Manage access, roles and sign-in resets.'],
-        ['/admin/audit', 'Activity log', 'Review changes made in the workspace.'],
-      ] : []),
-    ],
-  };
+  const verb = (word) => (todo.canWrite ? word : 'View');
+  const plural = (n, one, many) => (n === 1 ? one : many);
+  const waited = (days) => (days === null ? '' : days === 0 ? 'oldest came in today' : `oldest waiting ${days} ${plural(days, 'day', 'days')}`);
+  const sections = [
+    {
+      id: 'todo-inquiries',
+      title: 'Inquiries',
+      rows: [
+        { n: todo.inquiries.overdue, text: 'overdue: no reply after 5 business days', href: '/admin/inquiries?overdue=1', action: verb('Answer'), always: true, urgent: true },
+        { n: todo.inquiries.awaiting, text: 'awaiting a first reply', meta: waited(todo.inquiries.oldestDays), href: '/admin/inquiries?awaiting=1', action: verb('Open'), always: true },
+        { n: todo.inquiries.mine, text: `assigned to you and not answered yet`, href: `/admin/inquiries?owner=${user.user_id}&awaiting=1`, action: verb('Open') },
+        { n: todo.inquiries.unassigned, text: 'not assigned to anyone yet', href: '/admin/inquiries?owner=unassigned&awaiting=1', action: verb('Assign') },
+      ],
+    },
+    {
+      id: 'todo-field',
+      title: 'Field reports',
+      rows: [
+        { n: todo.fieldReports.pending, text: 'pending review', meta: waited(todo.fieldReports.oldestPendingDays), href: '/admin/review?tab=pending', action: verb('Review'), always: true },
+        { n: todo.fieldReports.needsUpdate, text: 'sent back for changes (waiting on field staff)', href: '/admin/review?tab=needs-update', action: 'View', always: true },
+        { n: todo.fieldReports.conflicts || 0, text: plural(todo.fieldReports.conflicts, 'report where the phone and office copies differ', 'reports where the phone and office copies differ'), href: '/admin/conflicts', action: 'Compare' },
+      ],
+    },
+    ...(todo.drafts ? [{
+      id: 'todo-drafts',
+      title: 'Drafts waiting to publish',
+      rows: [
+        { n: todo.drafts.pages, text: plural(todo.drafts.pages, 'website page', 'website pages'), href: '/admin/content', action: 'Publish' },
+        { n: todo.drafts.stories, text: plural(todo.drafts.stories, 'story', 'stories'), href: '/admin/data/story', action: 'Publish' },
+        { n: todo.drafts.programs, text: plural(todo.drafts.programs, 'program', 'programs'), href: '/admin/data/program', action: 'Publish' },
+      ],
+    }] : []),
+    {
+      id: 'todo-finance',
+      title: 'Financial reports',
+      rows: [
+        { n: todo.finance.missing.length, text: `${plural(todo.finance.missing.length, 'document', 'documents')} missing for ${todo.finance.year}`, meta: todo.finance.missing.join(', '), href: `/admin/financial?year=${todo.finance.year}`, action: verb('Upload') },
+      ],
+    },
+  ].map((s) => ({ ...s, rows: s.rows.filter((r) => r.always || r.n > 0) })).filter((s) => s.rows.length);
 %>
 <section class="wrap workspace-overview">
   <div class="workspace-heading">
     <p class="eyebrow">Staff workspace</p>
     <h1>Welcome, <%= user.first_name %></h1>
-    <p>Live program impact, incoming inquiries, and staff management tools.</p>
   </div>
   <% if (adminStatus && adminStatus.warn) { %>
     <div class="alert" role="alert"><p>There is only <%= adminStatus.activeAdmins %> active admin. Add a second admin so someone can reset sign-in problems if one admin is unavailable.</p></div>
   <% } %>
 
-  <section aria-labelledby="impact-overview">
-    <h2 id="impact-overview">Program impact</h2>
-    <dl class="metrics">
-      <%- include('../partials/metric-card', { label: 'People served', value: metrics.peopleServed, href: '/admin/reports/people-served' }) %>
-      <%- include('../partials/metric-card', { label: 'Approved reports', value: metrics.approvedEntries, href: '/admin/review?tab=approved' }) %>
-      <%- include('../partials/metric-card', { label: 'Pending review', value: metrics.pendingEntries, href: '/admin/review?tab=pending' }) %>
-      <%- include('../partials/metric-card', { label: 'Active programs', value: metrics.activePrograms, href: '/admin/data/program' }) %>
-    </dl>
-    <p class="form__hint">Click a number to see the records behind it, or <a href="/admin/reports">view the full impact breakdown</a>.</p>
-  </section>
-
-  <section aria-labelledby="inquiry-overview">
-    <h2 id="inquiry-overview">Inquiry activity</h2>
-    <dl class="metrics">
-      <%- include('../partials/metric-card', { label: 'Overdue inquiries', value: metrics.overdueInquiries, href: '/admin/inquiries?overdue=1' }) %>
-      <%- include('../partials/metric-card', { label: 'Awaiting a first reply', value: awaitingReply, href: '/admin/inquiries?awaiting=1' }) %>
-      <%- include('../partials/metric-card', { label: 'Inquiries received', value: inquiryTotal, href: '/admin/inquiries' }) %>
-    </dl>
-    <p class="form__hint">Overdue means no reply after 5 business days. Counts exclude inquiries marked as spam.</p>
-  </section>
-
-  <section aria-labelledby="actions-heading">
-    <h2 id="actions-heading"><%= canWrite ? 'What would you like to do?' : 'Where would you like to go?' %></h2>
-    <ul class="grid card-list workspace-actions">
-      <% actions.main.forEach(([href, title, text]) => { %>
-        <li><a class="card action-card" href="<%= href %>"><strong><%= title %></strong><span><%= text %></span></a></li>
-      <% }) %>
-    </ul>
-
-    <details class="more-tools">
-      <summary>More staff tools &amp; settings</summary>
-      <ul class="grid card-list workspace-actions">
-        <% actions.more.forEach(([href, title, text, opts = {}]) => { %>
-          <li><a class="card action-card" href="<%= href %>"<%- opts.newTab ? ' target="_blank" rel="noopener"' : '' %>><strong><%= title %></strong><span><%= text %></span></a></li>
+  <h2>Needs your attention</h2>
+  <% if (allClear) { %><p>All caught up.</p><% } %>
+  <% sections.forEach((section) => { %>
+    <section class="todo" aria-labelledby="<%= section.id %>">
+      <h3 id="<%= section.id %>"><%= section.title %></h3>
+      <ul class="todo__list">
+        <% section.rows.forEach((r) => { %>
+          <li class="todo__row<%= r.n === 0 ? ' todo__row--done' : '' %><%= r.urgent && r.n > 0 ? ' todo__row--urgent' : '' %>">
+            <span class="todo__count"><%= r.n.toLocaleString('en') %></span>
+            <span class="todo__text"><%= r.text %><% if (r.meta) { %><span class="table-meta"><%= r.meta %></span><% } %></span>
+            <a class="btn btn--small<%= r.n === 0 ? ' btn--outline' : '' %>" href="<%= r.href %>"><%= r.action %><span class="sr-only">: <%= r.n %> <%= r.text %></span></a>
+          </li>
         <% }) %>
       </ul>
-    </details>
-  </section>
+    </section>
+  <% }) %>
+
 </section>

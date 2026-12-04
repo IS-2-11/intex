@@ -18,6 +18,7 @@ const { makeTestApp, extractToken } = require("./helpers/app");
 const { createPasswords } = require("../src/services/passwords");
 const { createMfa } = require("../src/services/mfa");
 const { getMetricBreakdown } = require("../src/services/metrics");
+const { getTodo } = require("../src/services/todo");
 const { landingFor } = require("../src/routes/auth");
 
 let testDb;
@@ -111,38 +112,91 @@ test("field staff who open /admin are sent to the field app; other admin pages s
   assert.equal((await agent.get("/admin/reports/people-served")).status, 403);
 });
 
-test("the Field app link in the CRM opens in a new tab", async () => {
+test("the Field app link in the CRM menu opens in a new tab", async () => {
   const { agent } = await signIn(creds.editor);
   const page = (await agent.get("/admin")).text;
-  assert.match(page, /<a href="\/field"[^>]*target="_blank" rel="noopener"/, "side navigation");
-  assert.match(page, /<a class="card action-card" href="\/field" target="_blank" rel="noopener"/, "dashboard card");
+  assert.match(page, /<a href="\/field"[^>]*target="srca-field-app" rel="noopener"/, "side navigation: its own named tab");
   assert.match(page, /opens in a new tab/);
 });
 
-test("impact report cards link to their drill-down, and the drill-down only counts approved reports", async () => {
+test("menu: Home, Inquiries, Field app on top; Reports, Website, Settings & help groups", async () => {
+  const { agent } = await signIn(creds.admin);
+  const page = (await agent.get("/admin")).text;
+  const nav = page.slice(page.indexOf('aria-label="Staff navigation"'), page.indexOf("</nav>", page.indexOf('aria-label="Staff navigation"')));
+  const items = [...nav.matchAll(/staff-nav__heading">([^<]+)<|<a href="([^"]+)"[^>]*>([^<]+)</g)].map((m) => m[1] ? `# ${m[1].replace(/&amp;/g, "&")}` : m[3].replace(/&amp;/g, "&"));
+  assert.deepEqual(items, [
+    "Home", "Inquiries", "Field app",
+    "# Reports", "Field reports", "Program results", "Financial reports",
+    "# Website", "Website pages", "Stories", "Programs", "Photo consent",
+    "# Settings & help", "Records & lists", "Staff & access", "Activity log", "Help & backups", "Change password",
+  ]);
+  // One report's page, the All tab and conflicts all belong to Field reports.
+  for (const url of ["/admin/entries", "/admin/review?tab=approved"]) {
+    assert.match((await agent.get(url)).text, /<a href="\/admin\/review" aria-current="page">Field reports<\/a>/, url);
+  }
+});
+
+test("Home is a to-do list: overdue / awaiting inquiries, pending / needs update reports, and missing documents", async () => {
+  const viewer = (await signIn(creds.viewer)).agent;
+  const home = (await viewer.get("/admin")).text.replace(/&amp;/g, "&");
+  assert.ok(!home.includes("Live program impact"), "no explanation line under the welcome");
+  const row = (text) => home.match(new RegExp(`todo__count">([\\d,]+)</span>\\s*<span class="todo__text">${text}[\\s\\S]*?href="([^"]+)">([A-Za-z]+)`));
+  const year = new Date(ctx.clock.t).getUTCFullYear() - 1;
+  const expect = [
+    ["overdue: no reply", "/admin/inquiries?overdue=1"],
+    ["awaiting a first reply", "/admin/inquiries?awaiting=1"],
+    ["pending review", "/admin/review?tab=pending"],
+    ["sent back for changes", "/admin/review?tab=needs-update"],
+    [`documents missing for ${year}`, `/admin/financial?year=${year}`],
+  ];
+  for (const [text, href] of expect) {
+    const m = row(text);
+    assert.ok(m, `row: ${text}`);
+    assert.equal(m[2], href, text);
+    assert.equal(m[3], "View", "viewers only get View");
+  }
+  assert.equal(row("pending review")[1], "1");
+  assert.ok(!home.includes("Drafts waiting to publish"), "viewers don't see drafts");
+  assert.ok(!home.includes("phone and office copies differ"), "no conflicts row when there are none");
+  assert.ok(!home.includes('class="metric__link"'), "program numbers moved to Program results");
+
+  const editorHome = (await (await signIn(creds.editor)).agent.get("/admin")).text;
+  assert.match(editorHome, /href="\/admin\/review\?tab=pending">Review/, "editors get action words");
+
+  const editorTodo = await getTodo(ctx.db, { user_id: creds.editor.userId, role_name: "editor" }, new Date(ctx.clock.t));
+  assert.deepEqual(Object.keys(editorTodo.drafts), ["pages", "stories", "programs"]);
+  assert.equal(editorTodo.fieldReports.conflicts, null, "conflicts are for admins");
+  assert.equal(editorTodo.finance.missing.length, 3);
+  const viewerTodo = await getTodo(ctx.db, { user_id: creds.viewer.userId, role_name: "viewer" }, new Date(ctx.clock.t));
+  assert.equal(viewerTodo.drafts, null);
+});
+
+test("Field reports has status tabs plus an All tab with filters", async () => {
+  const { agent } = await signIn(creds.viewer);
+  const all = (await agent.get("/admin/entries")).text;
+  assert.match(all, /<h1>Field reports<\/h1>/);
+  assert.match(all, /href="\/admin\/entries" aria-current="page">All <span class="status-tab__count"><span class="sr-only">\(<\/span>3</);
+  assert.match(all, /name="pillar"/);
+  const pending = (await agent.get("/admin/review?tab=pending")).text;
+  assert.match(pending, /<h1>Field reports<\/h1>/);
+  assert.match(pending, /href="\/admin\/entries">All/);
+});
+
+test("Program results cards drill down, and the drill-down only counts approved reports", async () => {
   const { agent } = await signIn(creds.viewer);
   const reports = (await agent.get("/admin/reports")).text.replace(/&amp;/g, "&");
-  // Impact reports cards, left to right, and where each one leads.
+  assert.match(reports, /<h1>Program results<\/h1>/);
   const cardHrefs = [...reports.matchAll(/class="metric__link" href="([^"]+)">([^<]+)</g)].map((m) => [m[2], m[1]]);
   assert.deepEqual(cardHrefs, [
-    ["Overdue inquiries", "/admin/inquiries?overdue=1"],
-    ["Pending review", "/admin/review?tab=pending"],
-    ["Needs update", "/admin/review?tab=needs-update"],
+    ["People served", "/admin/reports/people-served"],
+    ["Jobs reported", "/admin/reports/employees"],
     ["Approved reports", "/admin/review?tab=approved"],
-    ["Employees reported", "/admin/reports/employees"],
+    ["Active programs", "/admin/data/program"],
   ]);
-  for (const href of cardHrefs.map(([, h]) => h)) {
-    assert.ok(reports.includes(`href="${href}"`), `report card links to ${href}`);
-  }
   assert.ok(reports.includes(`href="/admin/entries?status=approved&pillar=${pillarId}"`), "pillar row links to its entries");
   assert.match(reports, /href="\/admin\/entries\?status=approved&from=2026-11-01&to=2026-11-30"|No approved reports in the last 6 months/);
 
-  const home = (await agent.get("/admin")).text.replace(/&amp;/g, "&");
-  const homeCards = [...home.matchAll(/class="metric__link" href="([^"]+)">([^<]+)</g)].map((m) => m[2]);
-  assert.deepEqual(homeCards.slice(-3), ["Overdue inquiries", "Awaiting a first reply", "Inquiries received"], "inquiry cards order");
-  assert.ok(home.includes('href="/admin/inquiries?awaiting=1"'), "dashboard inquiry card drills down");
-
-  // Each card's target page opens with its filter already selected.
+  // Each target page opens with its filter already selected.
   assert.match((await agent.get("/admin/inquiries?overdue=1")).text, /name="overdue" value="1" checked/);
   for (const tab of ["pending", "needs-update", "approved"]) {
     assert.match((await agent.get(`/admin/review?tab=${tab}`)).text, new RegExp(`href="/admin/review\\?tab=${tab}" aria-current="page"`));
@@ -159,6 +213,24 @@ test("impact report cards link to their drill-down, and the drill-down only coun
   assert.equal(data.total, 42);
   assert.equal(data.recent.length, 2);
   assert.equal(await getMetricBreakdown(ctx.db, "nope"), null);
+});
+
+test("Financial reports: year picker, spending vs the year before, and a documents checklist", async () => {
+  const year = new Date(ctx.clock.t).getUTCFullYear() - 1;
+  await ctx.db("spending").insert([
+    { fiscal_year: year, category: "Backlog test supplies", amount_usd: 1500, pillar_id: pillarId },
+    { fiscal_year: year - 1, category: "Backlog test supplies", amount_usd: 1000, pillar_id: pillarId },
+  ]);
+  const viewer = (await signIn(creds.viewer)).agent;
+  const page = await viewer.get("/admin/financial");
+  assert.equal(page.status, 200);
+  assert.match(page.text, new RegExp(`<option value="${year}" selected>`));
+  assert.match(page.text, /Backlog test supplies[\s\S]*?\$1,500[\s\S]*?\$1,000[\s\S]*?\+\$500/);
+  assert.equal((page.text.match(/doc-checklist__row--missing/g) || []).length, 3);
+  assert.ok(!page.text.includes("Add spending"), "viewers can't add");
+  const editor = (await signIn(creds.editor)).agent;
+  assert.match((await editor.get(`/admin/financial?year=${year - 1}`)).text, new RegExp(`<option value="${year - 1}" selected>[\\s\\S]*Add spending`));
+  assert.equal((await viewer.get("/admin/financial?year=abc")).status, 200, "a bad year falls back to the default");
 });
 
 test("inquiries can be filtered to those awaiting a first reply", async () => {
@@ -178,7 +250,6 @@ test("Programs and Stories start with an Add button that opens the form; Stories
   assert.match(stories, /<summary class="btn">Add story<\/summary>/);
   assert.match(stories, /Post a new story to the website/);
   assert.match(stories, /<a href="\/admin\/data\/story" aria-current="page">Stories<\/a>/);
-  assert.match(stories, /<a href="\/admin\/review">Reports<\/a>/, "menu tab is named Reports");
 
   // A save that fails validation comes back with the form already open.
   const csrf = extractToken(stories);

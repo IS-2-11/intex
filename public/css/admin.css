@@ -118,8 +118,8 @@
 }
 
 .staff-layout .staff-nav a {
-  min-height: 2.35rem;
-  padding: 0.35rem 0.65rem;
+  min-height: 2.15rem;
+  padding: 0.3rem 0.65rem;
   border-left: 3px solid transparent;
   border-radius: 0.45rem;
   color: #234054;
@@ -156,13 +156,24 @@
     align-items: start;
   }
 
-  .staff-layout .staff-nav {
+  /* The header stays at the top and the menu scrolls on its own underneath it, so a long menu
+     (Settings & help at the bottom) never jumps back to the top when a page opens.
+     public/js/staff-nav.js remembers the menu's scroll position between pages. */
+  .staff-layout .site-header--staff {
     position: sticky;
     top: 0;
-    min-height: calc(100vh - 3.35rem);
+    z-index: 20;
+  }
+
+  .staff-layout .staff-nav {
+    position: sticky;
+    top: var(--staff-header-h, 3.45rem);
+    height: calc(100vh - var(--staff-header-h, 3.45rem));
+    overflow-y: auto;
+    overscroll-behavior: contain;
     border-bottom: 0;
     border-right: 1px solid #d7e3e9;
-    padding: 1.15rem 0.85rem;
+    padding: 1rem 0.85rem;
   }
 
   .staff-layout .staff-profile {
@@ -260,7 +271,76 @@
     font-size: 0.92rem;
     line-height: 1.3;
   }
+  .staff-layout .todo__row {
+    grid-template-columns: 2.2rem minmax(0, 1fr) auto;
+    gap: 0.55rem;
+    padding: 0.55rem 0.7rem;
+  }
+  .staff-layout .todo__count {
+    font-size: 1.3rem;
+  }
 }
+/* Home "Needs your attention" list (admin/index.ejs): plain rows, not cards. */
+.staff-layout .todo {
+  margin: 0.8rem 0 1.2rem;
+}
+.staff-layout .todo h3 {
+  margin: 0 0 0.3rem;
+  font-size: 1.02rem;
+}
+.staff-layout .todo__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid #d7e3e9;
+  border-radius: 0.65rem;
+  background: #fff;
+}
+.staff-layout .todo__row {
+  display: grid;
+  grid-template-columns: 3.2rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.9rem;
+}
+.staff-layout .todo__row + .todo__row {
+  border-top: 1px solid #e4edf1;
+}
+.staff-layout .todo__count {
+  color: var(--teal-dark);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.staff-layout .todo__row--urgent .todo__count {
+  color: var(--danger);
+}
+.staff-layout .todo__row--done .todo__count,
+.staff-layout .todo__row--done .todo__text {
+  color: var(--muted);
+}
+.staff-layout .todo__text .table-meta {
+  margin-top: 0.1rem;
+}
+
+/* Financial reports documents checklist (admin/financial.ejs), same row layout as the to-do list. */
+.staff-layout .doc-checklist {
+  margin-bottom: 0.4rem;
+}
+.staff-layout .doc-checklist__mark {
+  display: inline-grid;
+  place-items: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 50%;
+  font-weight: 700;
+  color: #fff;
+  background: var(--danger);
+}
+.staff-layout .doc-checklist__row--published .doc-checklist__mark { background: #2f7a28; }
+.staff-layout .doc-checklist__row--saved .doc-checklist__mark { background: #b5770f; }
+
 /* Plain (card-free) sections: role table on Staff & access / Help, story steps on Stories. */
 .staff-layout .role-guide,
 .staff-layout .story-steps {

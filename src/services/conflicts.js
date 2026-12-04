@@ -95,7 +95,7 @@ function createConflicts({ db }) {
       const phoneByMetric = new Map((s.metrics || []).map((m) => [m.metric_type_id, m.metric_value]));
       const usedMetrics = n.metrics.filter((m) => officeByMetric.has(m.metric_type_id) || phoneByMetric.has(m.metric_type_id));
       const rows = [
-        { field: "Project or business", office: entry.program_name, phone: n.program.get(s.program_id) || "Unknown project" },
+        { field: "Program", office: entry.program_name, phone: n.program.get(s.program_id) || "Unknown program" },
         { field: "Kind of entry", office: entry.type_name, phone: n.type.get(s.entry_type_id) || "Unknown kind" },
         { field: "Date", office: entry.entry_date, phone: s.entry_date || "Not sent" },
         ...usedMetrics.map((m) => ({ field: label(m.metric_name), office: metricText(m, officeByMetric.get(m.metric_type_id)), phone: metricText(m, phoneByMetric.get(m.metric_type_id)) })),

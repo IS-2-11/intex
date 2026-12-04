@@ -50,7 +50,7 @@ function createReviewRouter({ db, csrf, storage, now = () => Date.now() }) {
   router.get("/review", read, async (req, res) => {
     const tab = Object.hasOwn(TABS, str(req.query.tab)) ? req.query.tab : "pending";
     const [list, counts, conflictCount] = await Promise.all([reviews.listQueue(tab, pageOf(req)), reviews.tabCounts(), conflicts.countOpen()]);
-    res.render("admin/review", { title: "Reports", ...list, counts, conflictCount, tab, tabs: TABS, saved: Object.hasOwn(TABS, str(req.query.saved)) ? TABS[req.query.saved] : null });
+    res.render("admin/review", { title: "Field reports", ...list, counts, conflictCount, tab, tabs: TABS, saved: Object.hasOwn(TABS, str(req.query.saved)) ? TABS[req.query.saved] : null });
   });
 
   for (const decision of ["approve", "request-changes"]) {
@@ -73,9 +73,9 @@ function createReviewRouter({ db, csrf, storage, now = () => Date.now() }) {
       status: Object.hasOwn(TABS, str(req.query.status)) ? req.query.status : "",
       pillar: parseId(req.query.pillar), program: parseId(req.query.program), from: date(req.query.from), to: date(req.query.to),
     };
-    const [list, programs, pillars] = await Promise.all([reviews.listEntries({ ...filter, page: pageOf(req) }), reviews.listPrograms(), reviews.listPillars()]);
+    const [list, programs, pillars, counts] = await Promise.all([reviews.listEntries({ ...filter, page: pageOf(req) }), reviews.listPrograms(), reviews.listPillars(), reviews.tabCounts()]);
     const query = new URLSearchParams(Object.entries(filter).filter(([, v]) => v).map(([k, v]) => [k, String(v)])).toString();
-    res.render("admin/entries", { title: "Field entries", ...list, filter, query, programs, pillars, tabs: TABS });
+    res.render("admin/entries", { title: "Field reports", ...list, filter, query, programs, pillars, tabs: TABS, counts });
   });
 
   router.get("/entries/:id", read, async (req, res) => {

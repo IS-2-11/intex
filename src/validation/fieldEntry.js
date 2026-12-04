@@ -51,7 +51,7 @@ function validateEntry(body, lookups, nowMs = Date.now()) {
   else bad("client_uuid", "client_uuid must be a UUID.");
 
   if (isInt(body.program_id) && lookups.programIds.has(body.program_id)) v.program_id = body.program_id;
-  else bad("program_id", "Choose a project or business.");
+  else bad("program_id", "Choose a program.");
 
   const entryType = isInt(body.entry_type_id) ? lookups.entryTypes.get(body.entry_type_id) : null;
   if (entryType) v.entry_type_id = body.entry_type_id;
@@ -159,7 +159,7 @@ function validateResubmit(body, lookups, entry, nowMs = Date.now()) {
   else bad("base_version", "base_version must be a whole number.");
 
   if (isInt(body.program_id) && lookups.programIds.has(body.program_id)) v.program_id = body.program_id;
-  else bad("program_id", "Choose a project or business.");
+  else bad("program_id", "Choose a program.");
 
   if (!validDate(body.entry_date)) bad("entry_date", "Enter a real date.");
   else if (body.entry_date < "2020-01-01") bad("entry_date", "That date is too long ago.");
