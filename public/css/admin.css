@@ -912,6 +912,7 @@
   margin: 0.75rem 0 1.25rem;
 }
 .staff-layout .staff-user-tools > details { min-width: 0; margin: 0; }
+.staff-layout .staff-user-tools .add-record[open] > summary { display: inline-flex; }
 .staff-user-tools > .role-guide-toggle > summary {
   display: flex;
   width: fit-content;
