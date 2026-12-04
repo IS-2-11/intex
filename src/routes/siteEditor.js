@@ -11,7 +11,7 @@ const express = require("express");
 const { requireRole, requirePublish, requireCsrf } = require("../middleware/auth");
 const { createSiteText, renderMarkup, GROUPS, KEY_RE, groupOf, groupForPath } = require("../services/siteText");
 const {
-  MAX_QUESTIONS, LABEL_LIMIT, OPTIONAL, PROMPTS, TYPES, readInquiryForm, describeInquiryForm, inquiryFormView,
+  MAX_QUESTIONS, LABEL_LIMIT, MAX_OPTIONS, readOptions, OPTIONAL, PROMPTS, TYPES, readInquiryForm, describeInquiryForm, inquiryFormView,
   newFormSlug, formKey, formPath, slugFromPath, isFormKey, listInquiryForms,
   FIELD_WIDTHS, FORM_WIDTHS, TEXT_HEIGHTS, inquiryWidgets, updateInquiryLayout,
 } = require("../services/inquiryForm");
@@ -133,7 +133,7 @@ function createSiteEditorRouter({ db, csrf, storage }) {
       optional: OPTIONAL, prompts: PROMPTS, questionTypes: TYPES, labelLimit: LABEL_LIMIT,
       widgets: inquiryWidgets(form), fieldWidths: FIELD_WIDTHS, formWidths: FORM_WIDTHS, textHeights: TEXT_HEIGHTS,
       layoutToken: layoutToken(directory.draft[formKey(slug)]),
-      canAdd: form.questions.length < MAX_QUESTIONS, error, saved,
+      canAdd: form.questions.length < MAX_QUESTIONS, maxOptions: MAX_OPTIONS, error, saved,
     });
   };
   router.get(INQUIRY_FORM_PATH, admin, async (req, res) => {
@@ -201,7 +201,13 @@ function createSiteEditorRouter({ db, csrf, storage }) {
         if (!await db.schema.hasColumn("inquiry", "custom_answers")) {
           return error("Apply the inquiry answers database migration before adding custom questions.");
         }
-        const question = { label, type, required: req.body.required === "1" };
+        // Choice questions carry their own options (one per line in the editor); other types store none.
+        const options = type === "choice" ? readOptions(req.body.options) : null;
+        if (options && options.length < 2) {
+          return error(`List at least two options for a choice question, one per line (up to ${MAX_OPTIONS}).`);
+        }
+        const question = { label, type, required: req.body.required === "1", ...(options ? { options } : {}) };
+        if (current && !options) delete current.options;
         if (current) Object.assign(current, question);
         else form.questions.push({ id: crypto.randomBytes(6).toString("hex"), ...question });
       }

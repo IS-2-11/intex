@@ -3,7 +3,8 @@
   <%- include('../partials/back-link', { href: '/admin/site-editor', label: 'Site editor' }) %>
   <%# Beta label: see inquiry-form-editor.ejs. %>
   <h1>Form editor (beta)</h1>
-  <p class="notice" role="note"><strong>Beta.</strong> The Form editor is still being tested. Changes stay in a draft until another administrator approves them; the live form does not change until then. After approval, open the public Contact or inquiry form and check it looks right.</p>
+  <%# Same publish wording as inquiry-form-editor.ejs; it follows the second-admin switch. %>
+  <p class="notice" role="note">Form changes and new forms are saved as drafts. The public form changes only after the draft is published from the Inquiry review page<% if (siteSecondAdmin()) { %> by a different administrator<% } %>.</p>
   <% if (error) { %><div class="alert" role="alert"><p><%= error %></p></div><% } %>
 
   <h2>Visitor forms</h2>

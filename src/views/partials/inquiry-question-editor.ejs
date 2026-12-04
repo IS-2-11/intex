@@ -15,6 +15,13 @@
       <% }) %>
     </select>
   </div>
+  <%# Options are a plain textarea (one per line) so no browser script is needed; the server ignores them
+      unless the answer format is "Choice". %>
+  <div class="field">
+    <label for="q-options-<%= question.id %>">Options for "Choice (pick one)"</label>
+    <p class="form__hint" id="q-options-hint-<%= question.id %>">One option per line, at least two (up to <%= maxOptions %>). Leave empty for other formats.</p>
+    <textarea id="q-options-<%= question.id %>" name="options" rows="4" aria-describedby="q-options-hint-<%= question.id %>"><%= (question.options || []).join('\n') %></textarea>
+  </div>
   <label class="check-inline"><input name="required" type="checkbox" value="1"<% if (question.required) { %> checked<% } %>> Require an answer</label>
   <div class="user-actions">
     <button class="btn" type="submit" name="action" value="save">Save question draft</button>
