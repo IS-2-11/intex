@@ -23,8 +23,8 @@ Menu names below are the ones in the left-hand staff menu.
 
 | Role | Can do |
 |---|---|
-| Admin | Everything editors can do, plus **Staff & access** (add or deactivate people, change roles, reset two-step sign in), the **Activity log**, CSV export and correcting field reports |
-| Editor | Review field reports, work inquiries, save drafts and publish website text, stories and programs, record and withdraw consent |
+| Admin | Everything Staff can do, plus the **Site editor** (page text, Business manager, Form editor) and approving other admins' site drafts, all of **Staff & access** (any role, deactivate, reset two-step sign in or password), the **Activity log**, CSV export and correcting field reports |
+| Staff (`editor`) | Review field reports, work inquiries, save drafts and publish stories and programs, upload accountability documents, record and withdraw consent, and add Viewer or Field accounts (only those two roles) |
 | Viewer | Look at everything above, but not change, approve or publish anything |
 | Field | Use the field app (`/field`) to send reports from a phone; nothing else |
 
@@ -64,8 +64,29 @@ Things to know:
 
 ## 4. Publishing website text, stories and programs
 
-Covers the website pages (home highlight, About introduction), stories and programs (business
-profiles). Only editors and admins can save or publish.
+There are two tools. The **Site editor** (admins only) changes the text and pictures on the public
+pages themselves. **Stories** and **Programs** (Staff and admins) hold the stories and the business
+and program profiles.
+
+### Site editor (admins): edit a public page in place, with a second approval
+
+1. Open **Site editor** and choose the page (Home, About, Get involved, Contact, Our businesses,
+   Impact map, Stories, Yearly financial reports, Project board, Inquiry form, Privacy, Accessibility,
+   or the Footer). The real page opens in edit mode; only that page's text can be changed.
+2. Click any outlined text and type. Use `**bold**` for bold and `[words](https://...)` for a link.
+   Background pictures can be replaced (they are saved as WebP). Click **Save draft**. Nothing on the
+   public site changes yet.
+3. Click **Submit for review**. A **different admin** opens **Site editor**, checks the draft, and
+   clicks **Approve and publish** (it goes live) or **Send back** with a note. The person who submitted a draft
+   cannot approve it. **Throw away this draft** deletes a draft.
+4. **Business manager** (under Site editor) edits each business page. Deleting a business page is a
+   request that another admin reviews before it happens.
+5. **Form editor** (under Site editor) changes the inquiry form: add your own questions (short text,
+   long text or yes/no, required or optional) and drag or resize them to arrange the layout. Answers
+   to your questions show on the inquiry page in **Inquiries**. Form changes go through the same
+   draft and approval steps.
+
+### Stories and programs (Staff and admins): drafts and version history
 
 - **Save draft** keeps your text without changing the public site.
 - **Publish live** puts the draft on the public site.
@@ -75,8 +96,16 @@ profiles). Only editors and admins can save or publish.
 - New stories and programs start hidden. Nothing is public until someone publishes it.
 - Every save, publish and restore is recorded in the activity log.
 
-Where: **Website pages** for page text; **Programs** for business profiles; stories and other lists
-under **Records & lists**.
+Where: **Stories** and **Programs** in the staff menu; other lists under **Records & lists**.
+
+### Accountability documents (yearly financial reports page)
+
+- Open **Records & lists > Accountability documents**, add or edit a row, and click **Choose PDF to
+  upload** (Staff and admins, PDF only, up to 20 MB). Tick **Published** when it is ready; until then
+  only signed-in staff can open it.
+- The public **Yearly financial reports** page lists each published document with a **Download** link,
+  and **Download all <year> documents (ZIP)** bundles that year's files. The same ZIP button is on the
+  staff **Financial reports** page, for attaching to a donor reply.
 
 ![Editing the home page highlight: the draft form, Save draft and the version history](images/admin-guide/publish-draft.jpg)
 
@@ -106,11 +135,13 @@ Every message sent through the public contact form appears under **Inquiries**.
 - If the AI service is off or busy, the site shows labeled keyword-based suggestions and a simple
   template reply instead. Inquiries are never blocked.
 
-### Email limit right now
+### Email right now
 
-The site is still in Amazon's email test mode, so it can only email addresses that have been
-verified there. Other emails are recorded as "skipped". SR&C asks Amazon for full access once it
-moves the site to its own domain.
+Email reaches any address. The site sends through the team's Gmail account (an app password set on
+the server), and falls back to Amazon SES when that is not set. Amazon SES alone is still in test
+mode (verified addresses only). Before real use, SR&C should send from its own domain with SPF,
+DKIM and DMARC; see the runbook, section 7. Confirmation emails can land in spam (BYU mail does
+this), so tell people to check.
 
 ## 6. Photo consent
 
@@ -147,6 +178,6 @@ above is recorded in the **Activity log**.
 - The numbers on the home and pillar pages are calculated from **approved** field reports, each shown
   with an "as of" date.
 - **For now the live site uses clearly labeled SAMPLE data**: field reports and programs marked
-  "(sample)", sample inquiries from `name+sample@example.com` addresses, and fictional profiles on
-  the About page. They must be removed before real use; see the runbook,
+  "(sample)", sample inquiries from `name+sample@example.com` addresses, fictional profiles on
+  the About page, and sample accountability PDFs with a "SAMPLE DOCUMENT" band on every page. They must be removed before real use; see the runbook,
   [Removing the sample data](runbook.md#9-removing-the-sample-data).
