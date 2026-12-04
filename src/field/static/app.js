@@ -39,8 +39,10 @@ function newEntry() {
   };
 }
 
-// A fix for an entry the office marked "Needs update". It replaces the phone's old copy (same
-// client_uuid), keeps the kind of entry and the place, and goes to the server's resubmit address.
+// A fix for an entry the office marked "Needs update", or (12-04) a change to one that is still
+// waiting for review. It replaces the phone's old copy (same client_uuid), keeps the kind of entry
+// and the place, and goes to the server's resubmit address. Approved reports cannot be changed from
+// the phone: their numbers may already be public, so the office edits those.
 async function startFix(r) {
   if (!app.lookups) return toast("Connect to the internet once so the app can load your projects.");
   const old = await db.get("entries", r.client_uuid);
@@ -50,16 +52,23 @@ async function startFix(r) {
   for (const m of r.fix.metrics) metrics[m.metric_type_id] = String(m.value);
   openForm({
     client_uuid: r.client_uuid, mode: "fix", base_version: r.version_no, resubmit_id: crypto.randomUUID(), review_note: r.review_note || "",
+    fix_reason: r.review_status === "Needs update" ? "office" : "own",
     existing_photos: r.photos || 0, status: "draft", created_at: nowIso(), device_created_at: nowIso(), updated_at: nowIso(),
     program_id: r.fix.program_id, entry_type_id: r.fix.entry_type_id, entry_date: r.entry_date, metrics, note: r.fix.note || "",
     location: null, photos: [], confirmed: false, error: "",
   });
 }
 
-// The office wants changes and this phone has no fix for this version yet.
+// The office wants changes (or the report is still waiting for review) and this phone has no fix for this version yet.
 const canFix = (r, local) => Boolean(r?.fix) && !(local?.mode === "fix" && local.base_version === r.version_no);
 
 // ------------------------------------------------------------------ top bar and banner
+// Background Sync (Chrome/Android): ask the browser to wake the service worker when the connection
+// is back, so waiting reports go even if the app is closed. Harmless where it is not supported.
+async function askForBackgroundSend() {
+  try { const reg = await navigator.serviceWorker?.ready; await reg?.sync?.register("srca-outbox"); } catch { /* not supported or not allowed */ }
+}
+
 function renderNet() {
   const online = navigator.onLine;
   const pill = $("net");
@@ -86,6 +95,16 @@ async function renderCounts() {
   const busy = sync.isRunning();
   $("sync-now").disabled = busy;
   $("sync-now").textContent = busy ? "Sending..." : "Send now";
+  // A progress bar while a round is sending several reports ("Sending 3 of 10"): useful on a slow
+  // connection, and it makes the offline-then-reconnect demo easy to follow.
+  const pr = sync.state.progress;
+  const bar = $("send-progress");
+  bar.hidden = !(busy && pr && pr.total > 0);
+  if (!bar.hidden) {
+    bar.querySelector("progress").max = pr.total;
+    bar.querySelector("progress").value = pr.done;
+    bar.querySelector("span").textContent = `Sending ${Math.min(pr.done + 1, pr.total)} of ${pr.total}`;
+  }
 }
 
 // ------------------------------------------------------------------ home lists
@@ -114,6 +133,14 @@ function localCard(e, serverRow) {
   if (e.status === "draft" || (e.status === "failed" && !e.confirmed)) {
     row.append(el("button", { type: "button", className: "btn btn--small", textContent: e.status === "draft" ? "Continue" : "Fix it", onclick: () => openForm(e) }));
   }
+  // Still waiting on the phone and not sent yet: it can be changed before it goes (back to a draft).
+  if (e.status === "queued" && !e.confirmed && !sync.isRunning()) {
+    row.append(el("button", { type: "button", className: "btn btn--small", textContent: "Edit", onclick: async () => {
+      const fresh = await db.get("entries", e.client_uuid); // the sender may have picked it up meanwhile
+      if (!fresh || fresh.status !== "queued" || fresh.confirmed) return renderAll();
+      fresh.status = "draft"; await db.put("entries", fresh); openForm(fresh);
+    } }));
+  }
   if (e.status === "failed" && e.confirmed) {
     row.append(el("button", { type: "button", className: "btn btn--small", textContent: "Try again", onclick: async () => { e.status = "queued"; e.error = ""; await db.put("entries", e); renderAll(); sync.syncNow({ resetBackoff: true }); } }));
   }
@@ -125,13 +152,16 @@ function localCard(e, serverRow) {
 }
 
 function fixButton(r) {
-  return el("button", { type: "button", className: "btn btn--small", textContent: "Fix and resend", onclick: () => startFix(r) });
+  return el("button", { type: "button", className: "btn btn--small", textContent: r.review_status === "Needs update" ? "Fix and resend" : "Edit and resend", onclick: () => startFix(r) });
 }
 
+// The office's answer as a coloured badge like the phone's own ones (walkthrough 12-04: "Office:
+// waiting for review" read as if the office was waiting).
+const REVIEW = { Pending: ["Waiting for review", "◷", "review-pending"], Approved: ["Approved", "✓", "review-approved"], "Needs update": ["Needs update", "!", "review-needs"] };
 function reviewBits(r) {
-  const box = el("div");
-  const label = r.review_status === "Pending" ? "Waiting for review" : r.review_status === "Approved" ? "✓ Approved" : r.review_status === "Needs update" ? "! Needs update" : r.review_status;
-  box.append(el("p", { className: "card__meta", textContent: `Office: ${label}` }));
+  const box = el("div", { className: "review" });
+  const [text, icon, cls] = REVIEW[r.review_status] || [r.review_status, "", "review-pending"];
+  box.append(el("span", { className: `badge badge--${cls}` }, el("span", { ariaHidden: "true", textContent: `${icon} ` }), text));
   if (r.review_note) box.append(el("p", { className: "review-note", textContent: r.review_note }));
   return box;
 }
@@ -195,12 +225,16 @@ async function openForm(e) {
   if (e.status === "failed") { e.status = "draft"; e.error = ""; } // fixing a rejected entry: back to a draft
   app.entry = e;
   const fixing = e.mode === "fix";
-  $("form-h").textContent = fixing ? "Fix and resend" : e.status === "draft" && isBlank(e) ? "New field report" : "Field report";
+  const ownEdit = fixing && e.fix_reason === "own";
+  $("form-h").textContent = fixing ? (ownEdit ? "Edit and resend" : "Fix and resend") : e.status === "draft" && isBlank(e) ? "New field report" : "Field report";
   $("errors").hidden = true;
   $("fix-note").hidden = !fixing;
+  $("fix-note-h").textContent = ownEdit ? "This report is waiting for review" : "The office asked for changes";
+  $("fix-note-text").hidden = ownEdit;
   $("fix-note-text").textContent = fixing ? (e.review_note || "No note from the office.") : "";
   $("gps-box").hidden = fixing;
   $("submit-btn").textContent = fixing ? "Resend to office" : "Submit report";
+  if (!fixing && navigator.onLine) refreshFromServer().then(() => { if (app.entry === e) rebuildChoices(); }); // newest program list
   $("photo-hint").textContent = fixing
     ? `You can add ${Math.max(0, MAX_PHOTOS - (e.existing_photos || 0))} more photo(s). They are made smaller on your phone to save data.`
     : "Up to 5 photos. They are made smaller on your phone to save data.";
@@ -247,6 +281,17 @@ async function closeForm() {
   app.entry = null;
   show("home");
   renderAll();
+}
+
+// The program list may arrive (or change) while the form is already open: redraw the choices,
+// keeping what the worker already picked (it lives in app.entry, not in the inputs).
+function rebuildChoices() {
+  if (!app.entry || $("view-form").hidden) return;
+  const fixing = app.entry.mode === "fix";
+  buildTypeChoices();
+  for (const input of $("type-choices").querySelectorAll("input")) input.disabled = fixing;
+  buildProgramSelect();
+  renderMetrics();
 }
 
 function buildTypeChoices() {
@@ -309,19 +354,26 @@ function renderGps(progress) {
   else if (e.location?.source === "gps") { box.classList.add("gps--ok"); text.textContent = `GPS saved. Accurate to about ${Math.round(e.location.accuracy_m)} m.`; }
   else if (e.location?.source === "program") {
     box.classList.add("gps--fallback");
-    const reasons = { permission_denied: "location is turned off for this app", unavailable: "the phone could not get a good position", timeout: "the phone took too long", unsupported: "this phone cannot do GPS" };
+    const reasons = { permission_denied: "location is turned off for this app", unavailable: "the phone could not get a good position", timeout: "the phone could not find you in time", unsupported: "this phone cannot do GPS" };
     const place = programOf(e.program_id)?.location_name;
-    text.textContent = `No GPS because ${reasons[e.location.gps_error] || "of a problem"}. We will use the project's place${place ? `: ${place}` : ""}.`;
+    // Airplane mode and buildings make GPS slow: without mobile data and Wi-Fi the phone has to find
+    // the satellites on its own, which can take a minute or more (walkthrough 12-04).
+    const slow = (e.location.gps_error === "timeout" || e.location.gps_error === "unavailable")
+      ? (navigator.onLine === false ? " GPS is slow in airplane mode or indoors. Go outside and tap Try GPS again (it waits longer)." : " Indoors GPS is weak. Go outside and tap Try GPS again (it waits longer).")
+      : e.location.gps_error === "permission_denied" ? " Turn on location for this app in the phone's settings, then tap Try GPS again." : "";
+    text.textContent = `No GPS because ${reasons[e.location.gps_error] || "of a problem"}. We will use the project's place${place ? `: ${place}` : ""}.${slow}`;
   } else text.textContent = "GPS not tried yet.";
   $("gps-retry").disabled = app.gpsBusy;
 }
 
-async function startGps() {
+// The first try waits 15 s so a worker is not held up; "Try GPS again" waits 45 s, long enough for a
+// phone in airplane mode (no network help) to find the satellites outdoors.
+async function startGps(ev) {
   const e = app.entry;
   const run = ++app.gpsRun;
   app.gpsBusy = true;
   renderGps();
-  const result = await captureGps((a) => { if (run === app.gpsRun) renderGps(a); });
+  const result = await captureGps((a) => { if (run === app.gpsRun) renderGps(a); }, ev ? 45000 : undefined);
   if (run !== app.gpsRun) return;
   app.gpsBusy = false;
   e.location = result.source === "gps"
@@ -343,7 +395,10 @@ function photoCard(p, index) {
   li.querySelector(".photo__thumb").src = p.thumb;
   li.querySelector(".photo__thumb").alt = `Photo ${index + 1}`;
   li.querySelector(".photo__storage").textContent = p.upload_status === "uploaded" ? "Uploaded" : "On this phone";
-  li.querySelector(".photo__meta").textContent = `Photo ${index + 1} · ${Math.round(p.bytes / 1024)} KB`;
+  // Show how much smaller the photo became: sizes vary a lot with how detailed (and how dark/noisy)
+  // a picture is, and a photo from the gallery may already be small. (Walkthrough 12-04 question.)
+  const from = p.original_bytes ? ` (made smaller from ${p.original_bytes >= 1048576 ? `${(p.original_bytes / 1048576).toFixed(1)} MB` : `${Math.round(p.original_bytes / 1024)} KB`})` : "";
+  li.querySelector(".photo__meta").textContent = `Photo ${index + 1} · ${Math.round(p.bytes / 1024)} KB${from}`;
   li.querySelector('[data-f="shows_people"]').checked = p.shows_people;
   li.querySelector('[data-f="shows_minor"]').checked = p.shows_minor;
   li.querySelector('[data-f="consent_method"]').value = p.consent_method || "";
@@ -387,7 +442,7 @@ async function addFiles(files) {
       await db.put("photos", { photo_uuid: uuid, entry_uuid: e.client_uuid, blob: out.blob });
       const taken = file.lastModified && file.lastModified <= Date.now() ? new Date(file.lastModified).toISOString() : nowIso();
       // Fail closed: assume people are shown until the worker says otherwise.
-      e.photos.push({ photo_uuid: uuid, mime: out.mime, bytes: out.bytes, width: out.width, height: out.height, thumb: out.thumb, taken_at: taken, shows_people: true, shows_minor: false, consent_method: "", people: [blankPerson()], upload_status: "local" });
+      e.photos.push({ photo_uuid: uuid, mime: out.mime, bytes: out.bytes, original_bytes: file.size || null, width: out.width, height: out.height, thumb: out.thumb, taken_at: taken, shows_people: true, shows_minor: false, consent_method: "", people: [blankPerson()], upload_status: "local" });
       await persist();
       renderPhotos();
     } catch (err) {
@@ -509,9 +564,12 @@ async function submitForm(ev) {
   app.entry = null;
   show("home");
   const what = e.mode === "fix" ? "Fix saved on phone." : "Saved on phone.";
-  toast(navigator.onLine ? `${what} Sending now...` : `${what} It will send when the internet is back.`);
+  toast(navigator.onLine ? `${what} Sending now...` : `${what} It will send by itself when the internet is back.`);
   await renderAll();
-  sync.syncNow({ resetBackoff: true });
+  askForBackgroundSend();
+  await sync.syncNow({ resetBackoff: true });
+  // The phone said "online" but nothing got through (common with airplane mode + Wi-Fi): say so.
+  if (navigator.onLine && sync.waitingForInternet()) toast("No internet right now. Your report is safe on this phone and will send by itself.");
 }
 
 function onFormInput(ev) {
@@ -548,7 +606,7 @@ async function refreshFromServer() {
   if (!navigator.onLine) return;
   try {
     const r = await sync.getJson("/field/api/lookups");
-    if (r.status === 200) { app.lookups = r.data; await db.setMeta("lookups", r.data); }
+    if (r.status === 200) { app.lookups = r.data; await db.setMeta("lookups", r.data); rebuildChoices(); }
     else if (r.status === 401) { sync.state.authNeeded = true; }
     const m = await sync.getJson("/field/api/my-entries");
     if (m.status === 200) { app.mine = m.data.entries; await db.setMeta("mine", app.mine); }
@@ -564,7 +622,15 @@ async function tidyOld() {
 
 // ------------------------------------------------------------------ start
 async function init() {
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/field/sw.js", { scope: "/field" }).catch(() => {});
+  // Module service worker first (it can send reports in the background); browsers that cannot run
+  // one get the classic copy, which still makes the app work offline.
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/field/sw.js", { scope: "/field", type: "module" })
+      .catch(() => navigator.serviceWorker.register("/field/sw.js?classic=1", { scope: "/field" }))
+      .catch(() => {});
+    // The service worker sent reports while this page was open or in the background: redraw.
+    navigator.serviceWorker.addEventListener("message", (ev) => { if (ev.data?.type === "outbox-changed") refreshFromServer().then(renderAll); });
+  }
   navigator.storage?.persist?.().catch(() => {}); // ask the browser not to clear our data when space is low
 
   app.lookups = (await db.getMeta("lookups")) || null;
@@ -578,23 +644,24 @@ async function init() {
   $("back").onclick = closeForm;
   $("save-draft").onclick = saveDraftExplicit;
   $("sync-now").onclick = () => sync.syncNow({ resetBackoff: true });
-  window.addEventListener("beforeinstallprompt", (ev) => {
+  // "Install app" lives in a card on the home screen, not next to Send now in the top bar (walkthrough
+  // 12-04: it pushed Send now aside). "Not now" hides it for 7 days.
+  const hideInstall = () => { app.installPrompt = null; $("install-card").hidden = true; };
+  window.addEventListener("beforeinstallprompt", async (ev) => {
     ev.preventDefault();
     app.installPrompt = ev;
-    $("install-app").hidden = false;
+    const later = await db.getMeta("install_later_until").catch(() => 0);
+    $("install-card").hidden = Boolean(later && later > Date.now());
   });
-  window.addEventListener("appinstalled", () => {
-    app.installPrompt = null;
-    $("install-app").hidden = true;
-  });
+  window.addEventListener("appinstalled", hideInstall);
   $("install-app").onclick = async () => {
     if (!app.installPrompt) return;
     app.installPrompt.prompt();
     await app.installPrompt.userChoice.catch(() => null);
-    app.installPrompt = null;
-    $("install-app").hidden = true;
+    hideInstall();
   };
-  $("gps-retry").onclick = startGps;
+  $("install-later").onclick = async () => { hideInstall(); await db.setMeta("install_later_until", Date.now() + 7 * 86400000); };
+  $("gps-retry").onclick = (ev) => startGps(ev);
   $("photo-camera").onclick = () => $("file-camera").click();
   $("photo-gallery").onclick = () => $("file-gallery").click();
   for (const id of ["file-camera", "file-gallery"]) $(id).onchange = (ev) => { const files = ev.target.files; addFiles(files).finally(() => { ev.target.value = ""; }); };

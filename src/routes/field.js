@@ -71,13 +71,15 @@ function createFieldRouter({ db, config, storage, guardPage, guardApi, geocoder 
   const swSource = fs.readFileSync(SW_FILE, "utf8")
     .replace("__VERSION__", version)
     .replace("__ASSETS__", JSON.stringify(listShellAssets()));
+  // The classic copy (no import, no Background Sync) for browsers without module service workers.
+  const swClassic = swSource.replace(/\/\/ MODULE-ONLY-START[\s\S]*?\/\/ MODULE-ONLY-END\n?/g, "");
 
   // ---- 1. public files ----
   router.get("/sw.js", (req, res) => {
     // Never cached by the browser, so a new release is noticed within a day at most (usually at once).
     // Service-Worker-Allowed lets a script at /field/sw.js control the page "/field" itself
     // (its default scope would be "/field/", which does not include "/field").
-    res.set({ "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache", "Service-Worker-Allowed": "/field" }).send(swSource);
+    res.set({ "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache", "Service-Worker-Allowed": "/field" }).send(req.query.classic === "1" ? swClassic : swSource);
   });
   router.get("/manifest.webmanifest", (req, res) => {
     res.set({ "Content-Type": "application/manifest+json; charset=utf-8", "Cache-Control": "no-cache" }).send(JSON.stringify(manifest()));
@@ -136,7 +138,7 @@ function createFieldRouter({ db, config, storage, guardPage, guardApi, geocoder 
     });
   });
 
-  // The worker's fix for their own entry that the office marked "Needs update". It goes back to
+  // The worker's change to their own entry: one the office marked "Needs update", or one still "Pending" (12-04). It goes back to
   // "Pending"; new photos are then sent with PUT /photos/:photo_uuid as usual. Repeats are safe.
   api.post("/entries/:client_uuid/resubmit", express.json({ limit: "64kb", type: "application/json" }), async (req, res) => {
     const uuid = req.params.client_uuid.toLowerCase();

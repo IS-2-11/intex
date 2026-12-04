@@ -9,6 +9,17 @@
 //     when the entry AND all its photos are confirmed. (Small thumbnails stay.)
 //   - if the app dies mid-way, status "syncing" is treated as "queued" on the next start and the
 //     whole thing simply runs again.
+//
+// When it tries (12-04 walkthrough fixes):
+//   - never while the phone says it is offline (airplane mode): nothing is tried, and the "online"
+//     event, a connection change, or a cheap 5-second check of navigator.onLine starts it again;
+//   - after "no internet" (a failed connection costs no data) it looks again every few seconds, at
+//     most every 10 s, so reconnecting is noticed quickly even when the phone never fired "online";
+//   - only a busy server (429 / 5xx) gets the long backoff, up to 5 minutes, to go easy on it;
+//   - the service worker (sw.js) can run the same sender with backgroundSend() when the browser
+//     says the connection is back, even after the app was closed (Background Sync, Chrome/Android).
+// This file is loaded by the page AND by the service worker, so it must not touch `document` or
+// `window` except inside startAutoSync() (page only).
 import * as db from "./db.js";
 
 const HEADERS = { "X-Requested-With": "srca-field" }; // the server's CSRF rule for the API
@@ -17,6 +28,8 @@ const PHOTO_TIMEOUT_MS = 180000; // a 400 KB photo on a bad connection can take 
 const BASE_DELAY_MS = 2000;
 const MAX_DELAY_MS = 5 * 60 * 1000;
 const IDLE_RETRY_MS = 30000; // while something is waiting, look again at least this often
+const OFFLINE_MAX_DELAY_MS = 10000; // after "no internet": look again at least this often (costs no data)
+const OFFLINE_POLL_MS = 5000; // while the phone says offline: re-check navigator.onLine (no request)
 
 const events = new EventTarget();
 export const onChange = (fn) => events.addEventListener("change", fn);
@@ -24,8 +37,10 @@ const emit = () => events.dispatchEvent(new Event("change"));
 
 let running = false;
 let failures = 0; // consecutive failed rounds: drives the backoff
+let lastStop = ""; // why the last round stopped: "offline" | "server" | "auth" | ""
 let timer = null;
-export const state = { authNeeded: false, lastError: "" };
+// progress: { done, total } while a round is sending, so the screen can show "Sending 3 of 10".
+export const state = { authNeeded: false, lastError: "", progress: null };
 
 class NetworkError extends Error {}
 
@@ -114,9 +129,9 @@ async function sendEntry(e) {
         }
         await save(e);
       } else if (r.status === 401) {
-        state.authNeeded = true; return "stop";
+        state.authNeeded = true; lastStop = "auth"; return "stop";
       } else if (r.status === 429 || r.status >= 500) {
-        e.error = "The office server is busy. We will try again."; return "stop";
+        e.error = "The office server is busy. We will try again."; lastStop = "server"; return "stop";
       } else {
         e.status = "failed"; e.error = messageOf(r.data, "The server could not accept this entry."); await save(e); return "failed";
       }
@@ -133,8 +148,9 @@ async function sendEntry(e) {
         await save(e);
         await db.del("photos", p.photo_uuid); // only now: the server has confirmed this photo
       } else if (r.status === 401) {
-        state.authNeeded = true; return "stop";
+        state.authNeeded = true; lastStop = "auth"; return "stop";
       } else if (r.status === 429 || r.status >= 500) {
+        lastStop = "server";
         e.error = r.status === 503 ? "Photo storage is not ready yet. We will try again." : "The office server is busy. We will try again."; return "stop";
       } else if (r.status === 413) {
         // Too big for the server. Name the real problem instead of a vague "not accepted"; the photo
@@ -148,25 +164,51 @@ async function sendEntry(e) {
     await save(e);
     return "ok";
   } catch (err) {
-    if (err instanceof NetworkError) { e.error = "No internet right now. We will try again."; return "stop"; }
+    if (err instanceof NetworkError) { e.error = "No internet right now. It will send by itself when the connection is back."; lastStop = "offline"; return "stop"; }
     throw err;
   }
 }
 
+const isWaiting = (e) => e.status === "queued" || e.status === "syncing";
+
 async function runOnce() {
-  const entries = (await db.all("entries"))
-    .filter((e) => e.status === "queued" || e.status === "syncing")
+  const entries = (await db.all("entries")).filter(isWaiting)
     .sort((a, b) => (a.device_created_at < b.device_created_at ? -1 : 1));
   let hadSuccess = false;
   let stopped = false;
-  for (const e of entries) {
-    e.status = "syncing"; e.error = ""; await save(e);
-    const result = await sendEntry(e);
-    if (result === "ok") hadSuccess = true;
-    if (result === "stop") { e.status = "queued"; state.lastError = e.error || ""; await save(e); stopped = true; break; }
+  lastStop = "";
+  state.progress = entries.length ? { done: 0, total: entries.length } : null;
+  try {
+    for (const listed of entries) {
+      // Read it again: the worker may have opened it for editing (back to "draft") since the list was made.
+      const e = await db.get("entries", listed.client_uuid);
+      if (!e || !isWaiting(e)) { state.progress.total--; continue; }
+      e.status = "syncing"; e.error = ""; await save(e);
+      const result = await sendEntry(e);
+      if (result === "ok") { hadSuccess = true; state.progress.done++; emit(); }
+      if (result === "stop") { e.status = "queued"; state.lastError = e.error || ""; await save(e); stopped = true; break; }
+    }
+  } finally {
+    state.progress = null;
   }
-  if (hadSuccess) { failures = 0; state.authNeeded = false; state.lastError = ""; }
-  if (stopped) failures++;
+  if (hadSuccess) { state.authNeeded = false; state.lastError = ""; }
+  if (stopped) failures++; else failures = 0;
+  if (hadSuccess && !stopped) lastStop = "";
+}
+
+// Runs one send round under the shared lock (the page and the service worker use the same lock name,
+// so they never send the same entries at the same time).
+async function runLocked() {
+  if (globalThis.navigator?.locks) await navigator.locks.request("srca-field-sync", { ifAvailable: true }, async (lock) => { if (lock) await runOnce(); });
+  else await runOnce();
+}
+
+// For the service worker's "sync" event. Throws while entries are still waiting for the internet,
+// which tells the browser to try the event again later; resolves when everything is sent, or when
+// waiting longer cannot help (signed out, or an entry the worker must fix).
+export async function backgroundSend() {
+  await runLocked();
+  if (lastStop === "offline" || lastStop === "server") throw new Error("still waiting to send");
 }
 
 export async function pendingCount() {
@@ -187,9 +229,8 @@ export async function syncNow({ resetBackoff = false } = {}) {
   clearTimeout(timer);
   emit();
   try {
-    // Two open tabs must not send the same entries at the same time.
-    if (navigator.locks) await navigator.locks.request("srca-field-sync", { ifAvailable: true }, async (lock) => { if (lock) await runOnce(); });
-    else await runOnce();
+    if (navigator.onLine === false) { lastStop = "offline"; return; } // airplane mode: do not even try
+    await runLocked(); // two open tabs (or a tab and the service worker) must not send the same entries at once
   } finally {
     running = false;
     emit();
@@ -199,17 +240,28 @@ export async function syncNow({ resetBackoff = false } = {}) {
 
 export const isRunning = () => running;
 
-// Look again later while anything is still waiting: soon after a failure (2 s, 4 s, 8 s ... up to
-// 5 min, with a little randomness so many phones do not all retry together), every 30 s otherwise.
+// Look again later while anything is still waiting:
+//   - phone says offline: just re-check navigator.onLine every 5 s (no request, no data);
+//   - no internet last time: 2 s, 4 s, 8 s, then every 10 s (a failed connection costs no data);
+//   - server busy: 2 s, 4 s, 8 s ... up to 5 min, so a struggling server gets room;
+//   - otherwise every 30 s. A little randomness keeps many phones from retrying in step.
 async function schedule() {
   clearTimeout(timer);
   if (state.authNeeded || (await pendingCount()) === 0) return;
-  const backoff = failures ? Math.min(MAX_DELAY_MS, BASE_DELAY_MS * 2 ** (failures - 1)) * (0.75 + Math.random() * 0.5) : IDLE_RETRY_MS;
-  timer = setTimeout(() => { if (navigator.onLine !== false) syncNow(); else schedule(); }, backoff);
+  let delay;
+  if (navigator.onLine === false) delay = OFFLINE_POLL_MS;
+  else if (!failures) delay = IDLE_RETRY_MS;
+  else delay = Math.min(lastStop === "server" ? MAX_DELAY_MS : OFFLINE_MAX_DELAY_MS, BASE_DELAY_MS * 2 ** (failures - 1)) * (0.75 + Math.random() * 0.5);
+  timer = setTimeout(() => { if (navigator.onLine !== false) syncNow(); else schedule(); }, delay);
 }
 
 export function startAutoSync() {
   addEventListener("online", () => syncNow({ resetBackoff: true }));
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") syncNow(); });
+  // Some phones change networks (Wi-Fi <-> mobile data) without an "online" event.
+  navigator.connection?.addEventListener?.("change", () => { if (navigator.onLine !== false) syncNow({ resetBackoff: true }); });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") syncNow({ resetBackoff: true }); });
   syncNow();
 }
+
+// Was the last round stopped by "no internet"? (The screen uses it to say so honestly.)
+export const waitingForInternet = () => lastStop === "offline";

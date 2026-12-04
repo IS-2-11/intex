@@ -27,10 +27,13 @@
     </div>
     <div class="top__row top__sync">
       <span id="counts" class="top__counts" role="status">Nothing waiting</span>
-      <div class="row">
-        <button type="button" id="install-app" class="btn btn--light" hidden>Install app</button>
-        <button type="button" id="sync-now" class="btn btn--light" disabled>Send now</button>
-      </div>
+      <%# Only "Send now" up here; "Install app" moved to a card on the home screen (walkthrough 12-04). %>
+      <button type="button" id="sync-now" class="btn btn--light" disabled>Send now</button>
+    </div>
+    <%# Shown only while several reports are being sent (static/app.js renderCounts). %>
+    <div id="send-progress" class="send-progress" role="status" hidden>
+      <span>Sending</span>
+      <progress max="1" value="0"></progress>
     </div>
   </header>
   <div id="banner" class="banner" role="status" hidden></div>
@@ -44,6 +47,14 @@
       <h2 id="home-h">Your field reports</h2>
       <p id="hello" class="hello"></p>
       <button type="button" id="new-entry" class="btn btn--big" disabled>New field report</button>
+      <%# Offered only when the browser allows installing (beforeinstallprompt), below the main action. %>
+      <div id="install-card" class="install-card" hidden>
+        <p>Install the app on this phone: it opens from the home screen and works with no internet.</p>
+        <div class="row">
+          <button type="button" id="install-app" class="btn btn--small">Install app</button>
+          <button type="button" id="install-later" class="linkbtn">Not now</button>
+        </div>
+      </div>
       <h3 class="list-h">On this phone</h3>
       <ul id="local-list" class="cards"></ul>
       <p id="local-empty" class="hint">No entries on this phone yet.</p>
@@ -58,9 +69,9 @@
       <h2 id="form-h" tabindex="-1">New field report</h2>
       <div id="errors" class="errors" role="alert" tabindex="-1" hidden></div>
       <div id="fix-note" class="fix-note" hidden>
-        <p class="fix-note__h">The office asked for changes</p>
+        <p id="fix-note-h" class="fix-note__h">The office asked for changes</p>
         <p id="fix-note-text" class="review-note"></p>
-        <p class="hint">Fix what they asked, then tap Resend to office. The kind of report and the place stay as they were. Photos you already sent stay with the report.</p>
+        <p class="hint">Make your changes, then tap Resend to office. The kind of report and the place stay as they were. Photos you already sent stay with the report.</p>
       </div>
 
       <form id="entry-form" novalidate autocomplete="off">
@@ -71,7 +82,8 @@
 
         <fieldset class="step">
           <legend>Visit details</legend>
-          <label class="field">Focus area (pillar)
+          <%# Optional filter only: it shortens the program list. The program decides the focus area. %>
+          <label class="field">Focus area (optional, shortens the program list)
             <select id="pillar"></select>
           </label>
           <label class="field">Program

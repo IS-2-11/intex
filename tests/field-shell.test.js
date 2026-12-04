@@ -79,6 +79,15 @@ test("service worker: scope header, no caching, version and every shell file lis
   for (const f of ["/field/static/app.js", "/field/static/app.css", "/field/static/sync.js", "/field/static/db.js", "/field/static/icon-192.png", "/field/manifest.webmanifest"]) {
     assert.ok(res.text.includes(f), `sw.js should precache ${f}`);
   }
+  // Module version (default): imports the shared sender and handles Background Sync (12-04).
+  assert.match(res.text, /import \{ backgroundSend \} from "\/field\/static\/sync\.js"/);
+  assert.match(res.text, /addEventListener\("sync"/);
+  // Classic fallback for browsers without module service workers: same caching, no import, no sync.
+  const classic = await request(ctx.app).get("/field/sw.js?classic=1");
+  assert.equal(classic.status, 200);
+  assert.doesNotMatch(classic.text, /^import |^\/\/ MODULE-ONLY-START|addEventListener\("sync"/m);
+  assert.match(classic.text, /addEventListener\("fetch"/);
+  assert.ok(classic.text.includes("/field/static/sync.js"), "classic copy still precaches the app files");
   // The files are reachable without a login (the browser fetches them itself).
   const closed = makeTestApp(DB_ENV);
   try {

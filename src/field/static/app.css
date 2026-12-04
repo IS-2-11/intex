@@ -131,3 +131,16 @@ body { background: #f7f5ef; }
 .badge--synced { background: #e5f3eb; }
 @media (max-width: 40rem) { .banner { margin-inline: 1rem; } }
 @media (forced-colors: active) { .field select { appearance: auto; background-image: none; } }
+
+/* Walkthrough fixes 12-04 */
+/* Progress bar while several reports are sending ("Sending 3 of 10"). */
+.send-progress { display: flex; align-items: center; gap: .6rem; max-width: 38rem; margin: .35rem auto 0; color: #e0f1ef; font-size: .95rem; }
+.send-progress progress { flex: 1; height: .6rem; accent-color: var(--sky); }
+/* Install offer: a quiet card under "New field report", not a button in the top bar. */
+.install-card { border: 1px dashed var(--line); border-radius: .6rem; padding: .6rem .8rem; margin: .8rem 0 0; background: var(--mist); }
+.install-card p { margin: 0; }
+/* The office's review as a coloured badge, like the phone's own statuses. */
+.review { margin-top: .4rem; }
+.badge--review-pending { color: #12658a; background: #e3f2f9; }
+.badge--review-approved { color: var(--ok); background: #e5f3eb; }
+.badge--review-needs { color: var(--warn); background: #fff0cf; }
