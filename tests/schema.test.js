@@ -42,11 +42,11 @@ const val = async (sql, params) => (await admin.query(sql, params)).rows[0]?.v;
 const id = (table, col, where, param) => val(`SELECT ${col} AS v FROM ${table} WHERE ${where}`, [param]);
 const bad = (sql, params, pattern) => assert.rejects(() => admin.query(sql, params), pattern);
 
-test("the 54 workbook tables plus the session table exist and are owned by srac_owner", async () => {
+test("the 54 workbook tables plus the session and staff_preference tables exist and are owned by srac_owner", async () => {
   assert.equal(TABLES.length, 54);
   const { rows } = await admin.query("SELECT tablename, tableowner FROM pg_tables WHERE schemaname = 'public'");
   const names = rows.map((r) => r.tablename).sort();
-  assert.deepEqual(names, [...TABLES, "session"].sort());
+  assert.deepEqual(names, [...TABLES, "session", "staff_preference"].sort()); // staff_preference: db/migrations/003
   for (const r of rows) assert.equal(r.tableowner, "srac_owner", r.tablename);
 });
 

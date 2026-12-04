@@ -41,7 +41,10 @@
           <div class="field"><label for="cg-last">Guardian last name</label><input id="cg-last" name="guardian_last" type="text" maxlength="80"></div>
         </div>
         <div class="field"><label for="cg-rel">Guardian relationship</label><input id="cg-rel" name="guardian_relationship" type="text" maxlength="50"></div>
-        <button class="btn btn--small" type="submit">Save consent</button>
+        <div class="user-actions">
+          <button class="btn btn--small" type="submit">Save consent</button>
+          <a class="btn btn--small btn--outline" href="/admin/consent">Cancel</a>
+        </div>
       </form>
     </details>
   <% } %>

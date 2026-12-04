@@ -20,6 +20,7 @@ const { createInquiryRouter } = require("./src/routes/inquiry");
 const { createSession, loadUser, staffCsrf, requireRole } = require("./src/middleware/auth");
 const { readPreferences, createPreferencesRouter } = require("./src/middleware/preferences");
 const { createAuthRouter } = require("./src/routes/auth");
+const { createAccountRouter } = require("./src/routes/account");
 const { createAdminRouter } = require("./src/routes/admin");
 const { createPasswords } = require("./src/services/passwords");
 const { createMfa } = require("./src/services/mfa");
@@ -168,6 +169,8 @@ function createApp({
   // Live (or, for an admin in edit/preview mode, draft) site text for every page that renders a view.
   const siteText = siteTextLocals({ db });
   app.use((req, res, next) => (req.method === "GET" && !/^\/(field|photos|site-images|files|api|health)(\/|$)/.test(req.path) ? siteText(req, res, next) : next()));
+  // Account page + every signed-in page's display settings (text size, theme, photo): src/routes/account.js.
+  app.use("/", createAccountRouter({ db, csrf: staffCsrfInstance, users, passwords, storage: photoStorage }));
   app.use("/", createAuthRouter({ db, config, csrf: staffCsrfInstance, users, passwords, mfa, mailer, inviteLinks, now }));
   app.use("/admin", createAdminRouter({ db, csrf: staffCsrfInstance, users, mailer, inviteLinks, now }));
   app.use("/admin", createCrmRouter({ db, csrf: staffCsrfInstance, mailer, triage, now }));

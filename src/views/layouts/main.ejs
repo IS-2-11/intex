@@ -9,12 +9,15 @@
   The ?v=... on CSS/JS links is a manual cache-buster: change it when the file changes.
 -%>
 <%
-  const staffLayout = Boolean(user && (pageClass === 'page-admin' || currentPath === '/account/password'));
+  const staffLayout = Boolean(user && (pageClass === 'page-admin' || currentPath === '/account' || currentPath.startsWith('/account/')));
+  // The signed-in user's Account page settings (src/routes/account.js) apply to staff pages only.
+  const prefs = staffLayout ? (locals.userPrefs || {}) : {};
+  const htmlClass = [prefs.text_size && prefs.text_size !== 'normal' ? `text-${prefs.text_size}` : '', prefs.theme && prefs.theme !== 'light' ? `theme-${prefs.theme}` : ''].filter(Boolean).join(' ');
   const authLayout = pageClass === 'page-auth' && !staffLayout;
   const extraText = !staffLayout && !authLayout ? siteExtraText(typeof business === 'undefined' ? null : business.program_id) : null;
 %>
 <!doctype html>
-<html lang="en">
+<html lang="<%= prefs.language || 'en' %>"<% if (htmlClass) { %> class="<%= htmlClass %>"<% } %>>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -24,11 +27,10 @@
   <link rel="icon" href="/assets/brand-icon-color.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/site.css?v=demo-content-9">
   <%# Staff pages load admin.css on top of site.css so the SaaS workspace stays visually separate from the public site. -%>
-  <% if (staffLayout) { %><link rel="stylesheet" href="/css/admin.css?v=staff-portal-20"><% } %>
-  <% if (!staffLayout) { %>
-    <script src="/js/nav-dropdowns.js?v=top-nav-2" defer></script>
-    <script src="/js/site-menu.js?v=2" defer></script>
-  <% } %>
+  <% if (staffLayout) { %><link rel="stylesheet" href="/css/admin.css?v=staff-portal-21"><% } %>
+  <% if (!staffLayout) { %><script src="/js/nav-dropdowns.js?v=top-nav-2" defer></script><% } %>
+  <%# site-menu.js also runs the staff hamburger menu on phones (partials/staff-nav.ejs, variant 'panel'). -%>
+  <script src="/js/site-menu.js?v=2" defer></script>
   <% if (pageClass === 'page-home' || pageClass === 'page-about' || pageClass === 'page-involved' || pageClass === 'page-stories' || pageClass === 'page-contact' || pageClass === 'page-businesses') { %><script src="/js/home-effects.js?v=home-effects-3" defer></script><% } %>
   <% if (siteEditMode && !staffLayout) { %><link rel="stylesheet" href="/css/site-editor.css?v=2"><% } %>
   <% if (siteEditMode === 'edit' && !staffLayout) { %><script src="/js/site-editor.js?v=3" defer></script><% } %>
