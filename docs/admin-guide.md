@@ -161,17 +161,27 @@ this), so tell people to check.
 
    ![Add a user form on Staff & access with the role set to field](images/admin-guide/add-user.jpg)
 
-2. The page shows a **temporary password once**. Give it to the worker privately (in person or by
-   phone, not in a group chat). If you lose it, click **New temporary password** on their row.
-3. With signal, the worker opens `/field` on their phone (Chrome), signs in, and sets up two-step
-   sign in with an authenticator app on that phone. They land straight in the field app.
-4. They wait until the app says "Hello, (their name)". This saves the app and the project list on
+2. The page says **Invite sent to (their email)**. Nobody sees a password: the worker gets an email
+   with a one-time **Choose your password** link (it works once and expires in 72 hours). If email
+   is off or the email failed, the page shows the link **once** instead: copy it and send it to the
+   worker privately (in person or a direct message, not a group chat).
+3. If the link expired or got lost, click **Resend invite** on their row (admins only). It emails
+   a fresh link, with the same "show it once" fallback.
+4. With signal, the worker opens the link on their phone (Chrome), chooses a password (12+
+   characters), then signs in at `/field` and sets up two-step sign in with an authenticator app
+   on that phone. They land straight in the field app.
+5. They wait until the app says "Hello, (their name)". This saves the app and the project list on
    the phone so it works without signal. Optional: Chrome menu, **Add to Home screen**.
-5. Ask them to change the temporary password the next time they have signal. The field app has no
-   link for this, so they open `/account/password` on the phone.
+
+**New temporary password** on a row still works for someone who can't get email: it shows a
+password once, which you give them privately; they change it at `/account/password`.
+
+To find someone quickly, use the **Search** box above the list (part of a name or email) and the
+**Role** and **Status** filters. The search stays in place after you click an action on a row.
 
 When someone leaves, click **Deactivate** on their row. Reports they already sent stay. Every step
-above is recorded in the **Activity log**.
+above is recorded in the **Activity log** (invite emails are logged as sent / skipped / failed,
+never with the address or the link).
 
 ## 8. Where the public numbers come from
 

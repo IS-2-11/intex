@@ -9,7 +9,7 @@ const { getStaffFinancialOverview } = require("../services/financialReports");
 
 const PAGE_SIZE = 50;
 
-function createAdminRouter({ db, csrf, users, mailer, now = () => Date.now() }) {
+function createAdminRouter({ db, csrf, users, mailer, inviteLinks, now = () => Date.now() }) {
   const router = express.Router();
   const staff = requireRole("admin", "editor", "viewer");
   const adminOnly = requireRole("admin");
@@ -87,12 +87,25 @@ function createAdminRouter({ db, csrf, users, mailer, now = () => Date.now() }) 
     }
   }
 
+  // Search + filters for the Staff users page, read from the query string (GET form, like the
+  // other staff lists). Only known values are kept; q is trimmed and capped at 100 characters.
+  // The same query string is added to every action form on the page, so after "Change role" etc.
+  // the page re-renders with the same search instead of jumping back to the full list.
+  function userFilters(req) {
+    const q = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 100) : "";
+    const role = ["admin", "editor", "viewer", "field"].includes(req.query.role) ? req.query.role : "";
+    const status = ["active", "inactive"].includes(req.query.status) ? req.query.status : "";
+    const qs = new URLSearchParams(Object.entries({ q, role, status }).filter(([, v]) => v)).toString();
+    return { q, role, status, qs: qs ? `?${qs}` : "" };
+  }
+
   async function renderUsers(req, res, { status = 200, error = null, notice = null, created = null, addOpen = false } = {}) {
     const admin = isAdmin(req);
-    const [all, allRoles, adminStatus] = await Promise.all([users.list(), users.listRoles(), admin ? users.adminStatus() : { warn: false }]);
+    const filters = userFilters(req);
+    const [all, allRoles, adminStatus] = await Promise.all([users.list(filters), users.listRoles(), admin ? users.adminStatus() : { warn: false }]);
     const list = admin ? all : all.filter((u) => LIMITED_ROLES.includes(u.role_name));
     const roles = admin ? allRoles : allRoles.filter((r) => LIMITED_ROLES.includes(r.role_name));
-    res.status(status).render("admin/users", { title: "Staff users", list, roles, adminStatus, error, notice, created, canManageAccounts: admin, addOpen });
+    res.status(status).render("admin/users", { title: "Staff users", list, roles, adminStatus, error, notice, created, canManageAccounts: admin, addOpen, filters });
   }
 
   router.get("/users", manageUsers, (req, res) => renderUsers(req, res));
@@ -111,11 +124,25 @@ function createAdminRouter({ db, csrf, users, mailer, now = () => Date.now() }) 
     }
   };
 
+  // Emails a fresh one-time "choose your password" link and returns what the page should show:
+  // { email, sent: true } when the email went out, or { email, link } so the admin can pass the
+  // link on privately when email is off (dev, tests) or the send failed / SES sandbox refused it.
+  // The link is only ever put on this one response page; it is not stored or logged.
+  async function sendInvite(req, userId) {
+    const target = await users.findById(userId);
+    if (!target) throw new users.RuleError("User not found.");
+    if (!target.is_active) throw new users.RuleError("Reactivate this user before sending an invite.");
+    const link = inviteLinks.linkFor(target);
+    const outcome = await mailer.sendStaffInvite({ userId, link, actorId: req.user.user_id });
+    return outcome === "sent" ? { email: target.email, sent: true } : { email: target.email, link, outcome };
+  }
+
+  // New user: no password is shown any more. They get an invite email (sendInvite above).
   router.post("/users", manageUsers, checkCsrf, async (req, res) => {
     try {
       await checkScope(req, { roleId: req.body.role_id });
       const r = await users.create(req.user.user_id, { email: req.body.email, firstName: req.body.first_name, lastName: req.body.last_name, roleId: req.body.role_id });
-      return renderUsers(req, res, { status: 201, created: { email: String(req.body.email).trim().toLowerCase(), password: r.tempPassword } });
+      return renderUsers(req, res, { status: 201, created: { ...(await sendInvite(req, r.userId)), invite: true } });
     } catch (err) {
       if (err instanceof users.RuleError) return renderUsers(req, res, { status: 422, error: err.message, addOpen: true });
       throw err;
@@ -129,6 +156,9 @@ function createAdminRouter({ db, csrf, users, mailer, now = () => Date.now() }) 
   router.post("/users/:id/deactivate", adminOnly, checkCsrf, act((req, id) => users.setActive(req.user.user_id, id, false), "User deactivated. Any open session ends on their next click."));
   router.post("/users/:id/reactivate", adminOnly, checkCsrf, act((req, id) => users.setActive(req.user.user_id, id, true), "User reactivated."));
   router.post("/users/:id/reset-mfa", adminOnly, checkCsrf, act(async (req, id) => { await users.resetMfa(req.user.user_id, id); mailer.notifyStaff(id, "mfa_reset", req.user.user_id); }, "Two-step sign in reset. They will set it up again at their next sign in."));
+  // "Resend invite": admin only (like the other sign-in resets). Works for any active user, e.g.
+  // someone who never used their first link or who forgot their password.
+  router.post("/users/:id/send-invite", adminOnly, checkCsrf, act(async (req, id) => ({ notice: null, created: { ...(await sendInvite(req, id)), invite: true, resend: true } })));
   router.post("/users/:id/reset-password", adminOnly, checkCsrf, act(async (req, id) => {
     const target = await users.findById(id);
     const password = await users.resetPassword(req.user.user_id, id);

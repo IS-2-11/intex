@@ -243,6 +243,40 @@ function createMailer({ db, config, transport, now = () => Date.now(), logger = 
     );
   }
 
+  // Staff invite ("choose your password" link). Unlike notifyStaff this one is AWAITED by the
+  // admin request, because the page must know the outcome: if the email was not sent, the admin
+  // is shown the link once instead so the new user can still get in. Returns "sent", "skipped"
+  // (email off, or SES sandbox refused the address) or "failed". The audit row holds the outcome
+  // only: never the address, never the link (the link is a password-equivalent secret).
+  function sendStaffInvite({ userId, link, actorId = null }) {
+    return track(
+      (async () => {
+        let outcome = "failed";
+        try {
+          const user = await db("staff_user as u").join("role as r", "r.role_id", "u.role_id").where("u.user_id", userId)
+            .first("u.email", "u.first_name", "r.role_name");
+          if (!user) return "failed";
+          if (!email.enabled) {
+            outcome = "skipped";
+          } else {
+            const content = templates.staffInvite({ firstName: user.first_name, email: user.email, roleName: user.role_name, link });
+            try {
+              await withTimeout(transport.send({ to: user.email, replyTo: email.replyTo || undefined, ...content }), SEND_TIMEOUT_MS);
+              outcome = "sent";
+            } catch (err) {
+              outcome = isSandboxRejection(err) ? "skipped" : "failed";
+              if (outcome === "failed") warn(`staff invite failed for ${maskAddress(user.email)}`, err);
+            }
+          }
+          await audit(db, { userId: actorId ?? userId, action: "update", recordId: userId, details: { event: "staff_invite", outcome } });
+        } catch (err) {
+          warn("staff invite error", err);
+        }
+        return outcome;
+      })()
+    );
+  }
+
   function notifyInquiryOwner({ ownerUserId, inquiryId, actorId }) {
     return track(
       (async () => {
@@ -280,7 +314,7 @@ function createMailer({ db, config, transport, now = () => Date.now(), logger = 
     );
   }
 
-  return { enqueueInquiryEmails, enqueueStaffReply, processQueue, kick, start, stop, idle, notifyStaff, notifyInquiryOwner, transport };
+  return { enqueueInquiryEmails, enqueueStaffReply, processQueue, kick, start, stop, idle, notifyStaff, notifyInquiryOwner, sendStaffInvite, transport };
 }
 
 module.exports = { createMailer };

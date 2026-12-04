@@ -401,7 +401,7 @@ test("open redirect: next must be a same-site path", async () => {
 });
 
 // ---------- user administration ----------
-test("admin creates a user (temporary password shown once), changes role, deactivates and reactivates; audit rows are written", async () => {
+test("admin creates a user (invite link shown once when email is off), changes role, deactivates and reactivates; audit rows are written", async () => {
   const admin = await addUser("admin");
   const agent = await signIn(admin.email);
   const token = async () => extractToken((await agent.get("/admin/users")).text);
@@ -414,12 +414,19 @@ test("admin creates a user (temporary password shown once), changes role, deacti
 
   const created = await agent.post("/admin/users").type("form").send({ _csrf: await token(), email, first_name: "Nia", last_name: "Tester", role_id: roleId });
   assert.equal(created.status, 201);
-  const temp = created.text.match(/class="temp-password">([^<]+)</)[1];
-  assert.ok(temp.length >= 16);
+  // Email is off in tests, so the page shows the one-time invite link instead of a password.
+  const link = created.text.match(/class="temp-password invite-link">([^<]+)</)[1].replace(/&amp;/g, "&");
   const row = await ctx.db("staff_user").where({ email }).first();
-  assert.ok(!row.password_hash.includes(temp));
   assert.match(row.password_hash, /^\$2[aby]\$04\$/); // bcrypt (cost 4 in tests)
-  assert.ok(!(await agent.get("/admin/users")).text.includes(temp), "password is not shown again");
+  assert.ok(!(await agent.get("/admin/users")).text.includes(link), "link is not shown again");
+  // the new user chooses a password from the link
+  const temp = "nia chooses a long passphrase";
+  const path = link.slice(link.indexOf("/set-password"));
+  const setter = request.agent(ctx.app);
+  const form = await setter.get(path);
+  assert.equal(form.status, 200);
+  const inviteToken = new URL(link).searchParams.get("token");
+  assert.equal((await setter.post("/set-password").type("form").send({ _csrf: extractToken(form.text), token: inviteToken, new_password: temp, confirm_password: temp })).status, 303);
 
   const dup = await agent.post("/admin/users").type("form").send({ _csrf: await token(), email: email.toUpperCase(), first_name: "A", last_name: "B", role_id: roleId });
   assert.equal(dup.status, 422);
