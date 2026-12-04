@@ -192,6 +192,7 @@ demo with real database rows, all invented and clearly marked:
   only shown through the `photo_publishable` view, like field photos.
 - Yearly spending for 2025 and 2026 (USD) for the financial reports dashboard. `load` refuses if real spending
   already exists for those years.
+- 4 fictional named contacts for the Contact page (`name.sample@example.org` emails; staff group, so not on About).
 - The six fictional About-page profiles (`scripts/sample-profiles.js`) if they are not there yet.
 
 Run `status` first. On the live site, run it on the Beanstalk server like the CRM script above (swap the script
