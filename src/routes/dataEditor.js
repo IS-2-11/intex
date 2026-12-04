@@ -13,6 +13,7 @@ const { createDataEditor } = require("../services/dataEditor");
 const { createRecordVersions, isVersioned } = require("../services/recordVersions");
 const { listPublishedBusinesses } = require("../services/publicImpact");
 const { createBusinessPageDeletion } = require("../services/businessPageDeletion");
+const { secondAdminRequired } = require("../services/siteText"); // deletion wording follows the second-admin switch
 
 const BUSINESS_PAGES_PATH = "/site-editor/business-pages";
 
@@ -25,7 +26,7 @@ function noticeFor(query, label) {
     case "draft": return `Draft saved (version ${v}). The public website has not changed.`;
     case "published": return `Published version ${v}. It is now live on the website.`;
     case "restored": return `Version ${from} was copied into a new draft (version ${v}). The public website has not changed.`;
-    case "deletion-requested": return "Deletion requested. A different administrator must review it.";
+    case "deletion-requested": return secondAdminRequired() ? "Deletion requested. A different administrator must review it." : "Deletion requested. Approve it under Business page deletion requests.";
     case "deletion-approved": return "Business page deleted. Its program record and history are kept.";
     case "deletion-declined": return "Deletion declined. The business page was not changed.";
     case "unpublished": return `Taken off the public website. Your ${label} and its history are kept.`;
