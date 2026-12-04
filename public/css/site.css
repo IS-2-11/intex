@@ -627,6 +627,8 @@ textarea { resize: vertical; min-height: 9rem; }
 .contact-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1.6rem 2rem; margin: 0; padding: 0; list-style: none; }
 .contact-row { display: flex; gap: 1rem; align-items: flex-start; padding-top: 1rem; border-top: 1px solid var(--line); }
 .contact-row .contact-portrait { flex: none; width: 5rem; height: 5rem; margin: 0; border-radius: 50%; }
+.contact-portrait--monogram { display: grid; place-items: center; background: var(--navy); color: #fff; font: 700 1.5rem/1 var(--serif); }
+.contact-people .sample-tag { display: inline-block; padding: .05rem .45rem; border-radius: 999px; background: #fff; color: var(--muted); font-size: .8rem; font-weight: 700; }
 .contact-row h3 { margin-bottom: .1em; }
 .contact-row p { margin-bottom: .3rem; }
 .contact-general { padding-block: clamp(2rem, 5vw, 3.2rem); }

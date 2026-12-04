@@ -86,6 +86,12 @@ test("load writes real rows, the public pages show them, and remove undoes every
   assert.match(profile.text, /Sample business/);
   assert.match(profile.text, /<li><a href="\/businesses\/gizo-timberworks">Gizo Timberworks<\/a><\/li>/);
 
+  // Contact page: four sample named contacts with working mailto links.
+  const contact = await request(ctx.app).get("/contact");
+  assert.equal((contact.text.match(/href="mailto:[a-z.]+\.sample@example\.org"/g) || []).length, 4);
+  assert.match(contact.text, /Mere Tapo/);
+  assert.doesNotMatch(contact.text, /Named contact details are pending confirmation/);
+
   // Financial reports: both years.
   const reports = await request(ctx.app).get("/financial-reports?year=2025");
   assert.match(reports.text, /2026/);
@@ -103,7 +109,8 @@ test("load writes real rows, the public pages show them, and remove undoes every
   assert.equal(removed.spendingRows, SPENDING.length);
   assert.equal(removed.republishedBusinesses, 1);
   const left = await countSample(ctx.db);
-  assert.deepEqual({ ...left, profiles: 0 }, { businesses: 0, projects: 0, entries: 0, stories: 0, photos: 0, spendingRows: 0, profiles: 0 });
+  assert.deepEqual({ ...left, profiles: 0 }, { businesses: 0, projects: 0, entries: 0, stories: 0, photos: 0, spendingRows: 0, contacts: 0, profiles: 0 });
+  assert.equal(removed.contacts, 4);
   assert.equal((await ctx.db("program").where({ program_id: oldBusinessId }).first("is_published")).is_published, true);
   assert.equal(Number((await ctx.db("spending").count({ n: "*" }).first()).n), 0);
 });

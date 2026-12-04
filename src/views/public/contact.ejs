@@ -40,10 +40,12 @@
           <li class="contact-row" data-reveal>
             <% if (/^\/assets\/[a-z0-9_-]+\.(webp|jpe?g|png)$/i.test(c.photo_path)) { %>
               <img class="contact-portrait" src="<%= c.photo_path %>" alt="" width="96" height="96" loading="lazy">
+            <% } else { %>
+              <span class="contact-portrait contact-portrait--monogram" aria-hidden="true"><%= `${c.first_name.charAt(0)}${c.last_name.charAt(0)}` %></span>
             <% } %>
             <div>
               <h3><%= c.first_name %> <%= c.last_name %></h3>
-              <p class="table-meta"><%= c.role_title %></p>
+              <p class="table-meta"><%= c.role_title %><% if (/\.sample@example\.org$/i.test(c.public_email)) { %> · <span class="sample-tag">Sample</span><% } %></p>
               <% if (c.contact_topics) { %><p><%= c.contact_topics %></p><% } %>
               <p><a href="mailto:<%= c.public_email %>"><%= c.public_email %></a></p>
             </div>

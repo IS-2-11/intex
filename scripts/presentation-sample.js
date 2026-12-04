@@ -1,6 +1,6 @@
 // Loads (or removes) the PRESENTATION sample set: branded sample businesses with monthly reports,
-// two published stories per pillar (each with consent and a stock photo), and two years of yearly
-// spending for the financial reports page. Also loads the fictional About-page profiles
+// two published stories per pillar (each with consent and a stock photo), four named contacts for the
+// Contact page, and two years of yearly spending for the financial reports page. Also loads the fictional About-page profiles
 // (scripts/sample-profiles.js) if they are not there yet.
 //
 //   node scripts/presentation-sample.js load      add everything (refuses if it is already there)
@@ -19,6 +19,7 @@
 //   - photos: photo_uuid starts with "presentation-sample-";
 //   - stories: one of the titles below on a sample entry; consents: only those linked to sample
 //     stories/photos, and every one has "(sample)" in its last name;
+//   - contacts: team_member rows whose public_email ends in .sample@example.org;
 //   - spending: the exact (year, category, area, amount) rows below; `load` refuses if real spending
 //     already exists for those years, so the dashboard never mixes real and invented figures.
 // `load` hides (unpublishes) other businesses marked "[Sample]" or "[Demo]" so only one set of sample
@@ -150,6 +151,23 @@ const SPENDING = [
 ];
 const SPENDING_YEARS = [...new Set(SPENDING.map((r) => r[0]))];
 
+// ---------------------------------------------------------------------------------------------
+// Named contacts for the Contact page ("Talk to a person"): fictional staff rows (member_group
+// 'staff', so they are not on the About page). Every email is name.sample@example.org, which can never
+// receive mail and is how `remove` finds them; staff swap in real people in Records & lists.
+// ---------------------------------------------------------------------------------------------
+const CONTACT_EMAIL_LIKE = "%.sample@example.org";
+const CONTACTS = [
+  ["Mere", "Tapo", "Partnerships and Donor Relations", "Giving, foundations and corporate partnerships", "mere.tapo.sample@example.org"],
+  ["Joseph", "Haga", "University Programs Coordinator", "University partnerships and student projects", "joseph.haga.sample@example.org"],
+  ["Lydia", "Rapasia", "Field Programs and Volunteers", "Volunteering, mentoring and visiting a project", "lydia.rapasia.sample@example.org"],
+  ["Samuel", "Kiko", "Business Development Lead", "Our businesses, buying their products and business mentoring", "samuel.kiko.sample@example.org"],
+].map(([first_name, last_name, role_title, contact_topics, public_email], i) => ({
+  first_name, last_name, role_title, contact_topics, public_email, member_group: "staff", is_public_contact: true, sort_order: 200 + i,
+  bio: "Fictional sample contact for the presentation.",
+}));
+const sampleContacts = (db) => db("team_member").whereRaw("public_email LIKE ?", [CONTACT_EMAIL_LIKE]);
+
 const pad = (n) => String(n).padStart(12, "0");
 const sampleUuid = (i) => `${UUID_PREFIX}${pad(i + 1)}`;
 const count = async (q) => Number((await q.count({ n: "*" }).first()).n);
@@ -178,6 +196,7 @@ async function countSample(db) {
     stories: await count(sampleStories(db)),
     photos: await count(samplePhotos(db)),
     spendingRows: await count(sampleSpending(db)),
+    contacts: await count(sampleContacts(db)),
     profiles: (await sampleProfiles.countSample(db)).profiles,
   };
 }
@@ -316,13 +335,16 @@ async function load(db, { storage, photoDir = PHOTO_DIR, now = Date.now() } = {}
       fiscal_year: year, category, pillar_id: area ? need(L.pillar[area], `pillar ${area}`) : null, amount_usd: amount,
     })));
 
+    // 6. Named contacts for the Contact page (skipped if they are already there).
+    const contactsAdded = (await count(sampleContacts(trx))) ? 0 : (await trx("team_member").insert(CONTACTS), CONTACTS.length);
+
     // Upload the photo files last, still inside the transaction: if storage fails, nothing is saved.
     for (const u of uploads) await storage.put({ key: u.key, body: u.body, contentType: "image/webp" });
 
     await audit(trx, { userId: null, action: "create", tableName: "program", details: {
-      event: "presentation_sample_load", businesses: BUSINESSES.length, stories: STORIES.length, photos, spendingRows: SPENDING.length, hiddenProgramIds: hidden,
+      event: "presentation_sample_load", businesses: BUSINESSES.length, stories: STORIES.length, photos, spendingRows: SPENDING.length, contacts: contactsAdded, hiddenProgramIds: hidden,
     } });
-    return { businesses: BUSINESSES.length, stories: STORIES.length, photos, spendingRows: SPENDING.length, hiddenBusinesses: hidden.length };
+    return { businesses: BUSINESSES.length, stories: STORIES.length, photos, spendingRows: SPENDING.length, contacts: contactsAdded, hiddenBusinesses: hidden.length };
   });
 
   // The fictional About-page profiles live in their own script; add them if they are missing.
@@ -373,15 +395,17 @@ async function remove(db) {
     const spendingIds = await sampleSpending(trx).pluck("s.spending_id");
     const spendingRows = await del("spending", "spending_id", spendingIds);
 
+    const contacts = await sampleContacts(trx).del();
+
     // Publish again the businesses that `load` hid.
     const loads = await trx("audit_log").whereRaw("details->>'event' = ?", ["presentation_sample_load"]).pluck("details");
     const hidden = [...new Set(loads.flatMap((d) => (typeof d === "string" ? JSON.parse(d) : d)?.hiddenProgramIds || []))];
     const republished = hidden.length ? await trx("program").whereIn("program_id", hidden).update({ is_published: true }) : 0;
 
-    if (stories || photos || entries || programs || spendingRows) {
-      await audit(trx, { userId: null, action: "delete", tableName: "program", details: { event: "presentation_sample_remove", stories, photos, entries, programs, spendingRows, republished } });
+    if (stories || photos || entries || programs || spendingRows || contacts) {
+      await audit(trx, { userId: null, action: "delete", tableName: "program", details: { event: "presentation_sample_remove", stories, photos, entries, programs, spendingRows, contacts, republished } });
     }
-    return { programs, entries, stories, photos, consents, spendingRows, republishedBusinesses: republished, keptPrograms: programIds.length - removable.length };
+    return { programs, entries, stories, photos, consents, spendingRows, contacts, republishedBusinesses: republished, keptPrograms: programIds.length - removable.length };
   });
 }
 
@@ -423,4 +447,4 @@ async function main() {
 
 if (require.main === module) main();
 
-module.exports = { load, remove, countSample, BUSINESSES, STORIES, SPENDING, UUID_PREFIX, PHOTO_PREFIX, webpSize };
+module.exports = { load, remove, countSample, BUSINESSES, STORIES, SPENDING, CONTACTS, UUID_PREFIX, PHOTO_PREFIX, webpSize };
