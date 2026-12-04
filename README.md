@@ -204,6 +204,27 @@ node scripts/presentation-sample.js load     # add everything; refuses if it is 
 node scripts/presentation-sample.js remove   # undo everything (profiles: scripts/sample-profiles.js remove)
 ```
 
+### Demo extras (financial documents, email history, one sync conflict, AI triage)
+
+`scripts/demo-extras.js` fills the last empty screens for a client demo. Run `crm-sample.js` and `field-sample.js`
+(or `presentation-sample.js`) first. Everything is invented and labelled sample; nothing is emailed and no staff
+accounts are created. It runs as the app login (`srac_app`), which can write every table it touches.
+
+- 15 published sample documents on `/financial-reports` (titles end "(sample)"; all point to one placeholder PDF,
+  `public/assets/sample-docs/sample-document.pdf`).
+- One logged staff reply (plus its note) on 7 sample inquiries, so the CRM inquiry page has email history.
+- One undecided sync conflict on a sample field entry, so `/admin/conflicts` and the compare screen show an item.
+- `triage`: runs the app's own AI triage on sample inquiries that have none (keyword rules when AI is off).
+
+```bash
+node scripts/demo-extras.js status   # count what is there
+node scripts/demo-extras.js load     # documents, email history, conflict; refuses if already loaded
+node scripts/demo-extras.js triage   # AI triage on sample inquiries (live: uses the configured provider and its daily cap)
+node scripts/demo-extras.js remove   # delete exactly what load and triage added
+```
+
+On the live site, ask Charlie first and run it on the Beanstalk server like the CRM script above (swap the script name).
+
 ## Field app (offline-first PWA at /field)
 
 Field staff record visits, numbers, GPS and photos on a phone with poor internet. It is plain
