@@ -43,10 +43,21 @@
     <p class="story-empty">There are no public stories in this focus area yet. Please check back as reviewed stories are shared.</p>
   <% } %>
 
-  <nav class="story-switcher" aria-label="Explore stories from another focus area">
-    <span>Explore another focus area</span>
-    <a href="/stories/education">Education</a>
-    <a href="/stories/basic-needs">Basic needs</a>
-    <a href="/stories/jobs">Jobs</a>
+  <nav class="story-switcher" aria-labelledby="story-switcher-heading">
+    <h2 id="story-switcher-heading" class="story-switcher__heading">Explore another focus area</h2>
+    <ul class="story-switcher__list">
+      <% [
+        { slug: 'education', label: 'Education', blurb: 'Learning, reading and school support' },
+        { slug: 'basic-needs', label: 'Basic needs', blurb: 'Clean water, sanitation and shelter' },
+        { slug: 'jobs', label: 'Jobs', blurb: 'Livelihoods, skills and small businesses' },
+      ].filter((p) => p.slug !== pillar.slug).forEach((p) => { %>
+        <li>
+          <a class="story-switcher__tile story-switcher__tile--<%= p.slug %>" href="/stories/<%= p.slug %>">
+            <span class="story-switcher__label"><%= p.label %> stories <span aria-hidden="true">→</span></span>
+            <span class="story-switcher__blurb"><%= p.blurb %></span>
+          </a>
+        </li>
+      <% }) %>
+    </ul>
   </nav>
 </section>
