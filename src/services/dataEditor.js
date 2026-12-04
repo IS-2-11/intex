@@ -416,9 +416,10 @@ async function validateDocumentYear(trx, data) {
 }
 
 function createDataEditor({ db }) {
-  async function loadTableView(tableName) {
+  async function loadTableView(tableName, query = {}) {
     const def = getTableDef(tableName);
     if (!def) return null;
+    const filters = parseListFilters(def, query);
     const fkLookups = {};
     await Promise.all(
       def.fields
@@ -427,7 +428,8 @@ function createDataEditor({ db }) {
           fkLookups[f.name] = await db(f.table).orderBy(f.labelCol).select(f.valueCol, f.labelCol);
         })
     );
-    const rows = await db(tableName).orderBy(def.pk, "desc").limit(100);
+    // Filters run in the database first, then the 100-row cap, so a search finds older records too.
+    const rows = await applyListFilters(db, db(tableName), def, filters).orderBy(def.pk, "desc").limit(100);
     let consentOptions = [];
     const consentLinks = {};
     if (def.consentLinks) {
@@ -439,7 +441,7 @@ function createDataEditor({ db }) {
         : [];
       for (const l of links) (consentLinks[l.story_id] ||= []).push(l.consent_id);
     }
-    return { tableName, def, fkLookups, rows, consentOptions, consentLinks };
+    return { tableName, def, fkLookups, rows, consentOptions, consentLinks, filters, filterFields: filterableFields(def) };
   }
 
   async function createRow(actorId, tableName, body, { canPublish }) {
@@ -543,8 +545,52 @@ function createDataEditor({ db }) {
   return { listTables, getTableDef, loadTableView, createRow, updateRow, deleteRow, ValidationError };
 }
 
+// ---------- list search and filters (GET /admin/data/:table?q=...&f_program_type=...) ----------
+// q matches every text field of the table (ILIKE, case-insensitive) and the label of every lookup
+// (fk) field, so "Honiara" or "Guadalcanal" finds a program by location or province. Each select,
+// lookup and yes/no field can also be filtered exactly; the query key is "f_" + the field name (so it
+// never looks like a field of the add/edit form on the same page). Every value
+// is checked against the field's allowed values and passed to Knex as a bound parameter.
+const filterableFields = (def) => def.fields.filter((f) => ["select", "fk", "boolean"].includes(f.type));
+
+function parseListFilters(def, query = {}) {
+  const out = { q: "", fields: {} };
+  const q = typeof query.q === "string" ? query.q.trim().slice(0, 100) : "";
+  out.q = q;
+  for (const f of filterableFields(def)) {
+    const raw = query[`f_${f.name}`];
+    if (typeof raw !== "string" || raw === "") continue;
+    if (f.type === "select" && f.options.includes(raw)) out.fields[f.name] = raw;
+    else if (f.type === "fk" && /^\d{1,9}$/.test(raw)) out.fields[f.name] = Number(raw);
+    else if (f.type === "boolean" && (raw === "yes" || raw === "no")) out.fields[f.name] = raw;
+  }
+  return out;
+}
+
+function applyListFilters(db, builder, def, filters) {
+  for (const [name, value] of Object.entries(filters.fields)) {
+    const f = def.fields.find((x) => x.name === name);
+    if (f.type === "boolean") {
+      if (value === "yes") builder.where(name, true);
+      else builder.where((w) => w.where(name, false).orWhereNull(name));
+    } else builder.where(name, value);
+  }
+  if (filters.q) {
+    const pattern = `%${filters.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const textFields = def.fields.filter((f) => f.type === "text" || f.type === "textarea");
+    const fkFields = def.fields.filter((f) => f.type === "fk");
+    builder.where((w) => {
+      for (const f of textFields) w.orWhereILike(f.name, pattern);
+      for (const f of fkFields) w.orWhereIn(f.name, db(f.table).select(f.valueCol).whereILike(f.labelCol, pattern));
+    });
+  }
+  return builder;
+}
+
+const hasActiveFilters = (filters) => Boolean(filters && (filters.q || Object.keys(filters.fields).length));
+
 // The helpers below are shared with recordVersions.js (drafts + publish for stories and programs).
 module.exports = {
-  createDataEditor, TABLES, ValidationError, VERSIONED_TABLES,
+  createDataEditor, TABLES, ValidationError, VERSIONED_TABLES, parseListFilters, hasActiveFilters,
   coerceBody, fillProgramCoords, validateTableRules, parseConsentIds, validateConsentLinks, saveConsentLinks, friendlyPgError,
 };
